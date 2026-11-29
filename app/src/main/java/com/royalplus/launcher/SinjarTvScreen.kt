@@ -332,7 +332,6 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                 return
             }
             selectedChannel = channel
-            videoHeight = 0
             status = "جارٍ مزامنة ${channel.name}..."
             scope.launch {
                 runCatching {
@@ -358,7 +357,6 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
         }
         if (channel.group == "RAMI NETWORK") {
             selectedChannel = channel
-            videoHeight = 0
             status = "جارٍ الاتصال بقناة RAMİ TV..."
             scope.launch {
                 runCatching { syncRamiNetworkChannel(channel) }
