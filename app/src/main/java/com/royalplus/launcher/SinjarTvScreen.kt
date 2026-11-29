@@ -234,7 +234,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             .onFailure { if (cloudRamiChannels.isEmpty()) status = "تعذر تحميل قنوات RAMİ TV المشتركة" }
         // Keep polling low to stay within the free Worker request allowance.
         while (true) {
-            delay(2 * 60 * 60 * 1000L)
+            delay(4 * 60 * 60 * 1000L)
             runCatching { refreshCloudRamiChannels() }
                 .onFailure { /* Preserve the last successful catalog snapshot. */ }
         }
