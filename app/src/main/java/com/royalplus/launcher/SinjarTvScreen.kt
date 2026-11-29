@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -685,6 +686,21 @@ private fun SinjarPlayerPane(
                 }
             }
             .focusable()
+            // Any touch interaction reveals the overlay and restarts its five-second timeout.
+            // Observe pointer events without consuming them so channel swipe gestures still work.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press ||
+                            event.type == PointerEventType.Release ||
+                            event.changes.any { it.pressed }
+                        ) {
+                            controlsTimerKey++
+                        }
+                    }
+                }
+            }
             .pointerInput(visibleChannels, selectedChannel, channelMenuVisible) {
                 var horizontalDrag = 0f
                 detectHorizontalDragGestures(
@@ -776,7 +792,10 @@ private fun SinjarPlayerPane(
         // Transparent controls are layered over the video; they never reserve a top strip.
         if (controlsVisible) {
             IconButton(
-                onClick = onToggleFullscreen,
+                onClick = {
+                    controlsTimerKey++
+                    onToggleFullscreen()
+                },
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(42.dp)
             ) {
                 Icon(
