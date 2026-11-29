@@ -1009,7 +1009,6 @@ internal fun RoyalHomeScreen(
                             RoyalSettingsNavigationItem(Icons.Rounded.Schedule, when (selectedLanguage) { "en" -> "Date & time"; "tr" -> "Tarih ve saat"; else -> "التاريخ والساعة" }, selectedSettingsCategory == "clock") { navigateSettingsSection("clock") }
                             RoyalSettingsNavigationItem(Icons.Rounded.Language, when (selectedLanguage) { "en" -> "Language & fonts"; "tr" -> "Dil ve yazı tipleri"; else -> "اللغة والخطوط" }, selectedSettingsCategory == "language") { navigateSettingsSection("language") }
                             RoyalSettingsNavigationItem(Icons.Rounded.Wifi, when (selectedLanguage) { "en" -> "Network & device"; "tr" -> "Ağ ve cihaz"; else -> "الشبكة والجهاز" }, selectedSettingsCategory == "device") { navigateSettingsSection("device") }
-                            RoyalSettingsNavigationItem(Icons.Rounded.WbSunny, "ROYAL RELAX", selectedSettingsCategory == "relax") { navigateSettingsSection("relax") }
                             RoyalSettingsNavigationItem(Icons.Rounded.Mic, when (selectedLanguage) { "en" -> "Privacy & permissions"; "tr" -> "Gizlilik ve izinler"; else -> "الخصوصية والأذونات" }, selectedSettingsCategory == "privacy") { navigateSettingsSection("privacy") }
                             RoyalSettingsNavigationItem(Icons.Rounded.Refresh, when (selectedLanguage) { "en" -> "Share & updates"; "tr" -> "Paylaşım ve güncellemeler"; else -> "مشاركة التطبيق والتحديثات" }, selectedSettingsCategory == "share") { navigateSettingsSection("share") }
                             RoyalSettingsNavigationItem(Icons.Rounded.Info, when (selectedLanguage) { "en" -> "About & support"; "tr" -> "Hakkında ve destek"; else -> "حول التطبيق والدعم" }, selectedSettingsCategory == "about") { navigateSettingsSection("about") }
@@ -1047,7 +1046,6 @@ internal fun RoyalHomeScreen(
                                 "clock" -> if (selectedLanguage == "en") "Date & time" else if (selectedLanguage == "tr") "Tarih ve saat" else "التاريخ والساعة"
                                 "language" -> if (selectedLanguage == "en") "Language & fonts" else if (selectedLanguage == "tr") "Dil ve yazı tipleri" else "اللغة والخطوط"
                                 "device" -> if (selectedLanguage == "en") "Network & device" else if (selectedLanguage == "tr") "Ağ ve cihaz" else "الشبكة والجهاز"
-                                "relax" -> "ROYAL RELAX"
                                 "privacy" -> if (selectedLanguage == "en") "Privacy & permissions" else if (selectedLanguage == "tr") "Gizlilik ve izinler" else "الخصوصية والأذونات"
                                 "share" -> if (selectedLanguage == "en") "Share & updates" else if (selectedLanguage == "tr") "Paylaşım ve güncellemeler" else "مشاركة التطبيق والتحديثات"
                                 else -> if (selectedLanguage == "en") "About & support" else if (selectedLanguage == "tr") "Hakkında ve destek" else "حول التطبيق والدعم"
@@ -1681,10 +1679,6 @@ internal fun RoyalHomeScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(14.dp))
-                        }
-                        if (selectedSettingsCategory == "relax") {
-                            RoyalRelaxSettingsSection(selectedLanguage)
-                            Spacer(Modifier.height(14.dp))
                         }
                         if (selectedSettingsCategory == "about") {
                         RoyalAboutSettingsSection(language = selectedLanguage)
