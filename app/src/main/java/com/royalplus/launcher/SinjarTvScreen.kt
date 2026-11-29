@@ -112,6 +112,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     var ramiNetworkChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
     var remoteCatalogSources by remember { mutableStateOf<List<RemotePlaylistSource>>(emptyList()) }
     var remoteCatalogChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
+    var cloudRamiChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
     var remoteCatalogRefreshMinutes by remember { mutableStateOf(15) }
     var favoriteUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
     var savedSourceCount by remember { mutableStateOf(0) }
@@ -224,6 +225,22 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     }
 
     LaunchedEffect(Unit) {
+        suspend fun refreshCloudRamiChannels() {
+            cloudRamiChannels = withContext(Dispatchers.IO) {
+                RamiTvCloudCatalog.loadChannels()
+            }
+        }
+        runCatching { refreshCloudRamiChannels() }
+            .onFailure { if (cloudRamiChannels.isEmpty()) status = "تعذر تحميل قنوات RAMİ TV المشتركة" }
+        // Keep polling low to stay within the free Worker request allowance.
+        while (true) {
+            delay(4 * 60 * 60 * 1000L)
+            runCatching { refreshCloudRamiChannels() }
+                .onFailure { /* Preserve the last successful catalog snapshot. */ }
+        }
+    }
+
+    LaunchedEffect(Unit) {
         runCatching { refreshRemoteCatalog() }
             .onFailure { if (selectedChannel == null) status = "تعذر تحديث الكتالوج المركزي" }
         while (true) {
@@ -307,6 +324,37 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     }
 
     fun playChannel(channel: RSTVChannel) {
+        if ("rami-cloud-tv" in channel.sourceIds) {
+            val channelId = channel.tvgId?.removePrefix("rami-cloud-")
+                ?.toIntOrNull()?.toString()
+            if (channelId == null) {
+                status = "معرّف قناة RAMİ TV المشتركة غير صالح."
+                return
+            }
+            selectedChannel = channel
+            status = "جارٍ مزامنة ${channel.name}..."
+            scope.launch {
+                runCatching {
+                    val playback = withContext(Dispatchers.IO) {
+                        RamiTvCloudCatalog.loadPlayback(channelId)
+                    }
+                    val orderedUrls = (playback.videos.drop(playback.itemIndex) +
+                        playback.videos.take(playback.itemIndex)).map { it.url }
+                    player.repeatMode = Player.REPEAT_MODE_ALL
+                    player.setMediaItems(
+                        orderedUrls.map { MediaItem.fromUri(it) },
+                        0,
+                        (playback.offsetSeconds * 1000.0).toLong()
+                    )
+                    player.prepare()
+                    player.playWhenReady = true
+                    status = "متصل بقناة ${channel.name} • التوقيت الموحد UTC"
+                }.onFailure {
+                    status = "تعذر تشغيل ${channel.name}: ${it.message ?: "خطأ اتصال"}"
+                }
+            }
+            return
+        }
         if (channel.group == "RAMI NETWORK") {
             selectedChannel = channel
             status = "جارٍ الاتصال بقناة RAMİ TV..."
@@ -321,6 +369,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             return
         }
         selectedChannel = channel
+        player.repeatMode = Player.REPEAT_MODE_OFF
         status = "جارٍ تشغيل ${channel.name}..."
         val httpFactory = DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(channel.httpHeaders)
@@ -387,9 +436,9 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
 
 
     val visibleChannels = when (section) {
-        SinjarSection.LIVE -> (channels + remoteCatalogChannels).distinctBy { it.streamUrl }
+        SinjarSection.LIVE -> (channels + remoteCatalogChannels + cloudRamiChannels).distinctBy { it.streamUrl }
         SinjarSection.RAMI -> ramiNetworkChannels
-        SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + ramiNetworkChannels)
+        SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + cloudRamiChannels + ramiNetworkChannels)
             .distinctBy { it.streamUrl }
             .filter { it.streamUrl in favoriteUrls }
         SinjarSection.SOURCES -> emptyList()
