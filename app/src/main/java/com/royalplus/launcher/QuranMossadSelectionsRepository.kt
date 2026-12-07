@@ -36,7 +36,7 @@ internal object QuranMossadSelectionsRepository {
         QuranMossadSelection("araf_196_206", 7, 196, 206, "سورة الأعراف • الآيات 196–206", "https://download.tvquran.com/download/selections/372/6214962203a7b.mp3", "تلاوات خاشعة"),
         QuranMossadSelection("imran_1_14", 3, 1, 14, "سورة آل عمران • الآيات 1–14", "https://download.tvquran.com/download/selections/372/6214955a11d95.mp3", "تلاوات نادرة"),
         QuranMossadSelection("ibrahim_42_47", 14, 42, 47, "سورة إبراهيم • الآيات 42–47", "https://download.tvquran.com/download/selections/372/62149512104b5.mp3", "تلاوات خاشعة"),
-        QuranMossadSelection("muzzammil_full", 73, 1, 20, "سورة المزمل • كاملة", "https://download.tvquran.com/download/recitations/372/303/073.mp3", "سور كاملة"),
+        QuranMossadSelection("muzzammil_full_official", 73, 1, 20, "سورة المزمل • كاملة", "https://download.tvquran.com/download/recitations/372/303/073.mp3", "سور كاملة"),
         QuranMossadSelection("sajdah_full", 32, 1, 30, "سورة السجدة • كاملة", "https://download.tvquran.com/download/recitations/372/303/032.mp3", "سور كاملة"),
         QuranMossadSelection("naba_full", 78, 1, 40, "سورة النبأ • كاملة", "https://download.tvquran.com/download/recitations/372/303/078.mp3", "سور كاملة"),
         QuranMossadSelection("ala_full", 87, 1, 19, "سورة الأعلى • كاملة", "https://download.tvquran.com/download/recitations/372/303/087.mp3", "سور كاملة"),
