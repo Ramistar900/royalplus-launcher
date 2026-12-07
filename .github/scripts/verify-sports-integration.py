@@ -82,7 +82,8 @@ assert '.rpc("consume_royalplus_sports_request")' in backend
 assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
-assert "const cacheKey = `${resource}:${view || \"default\"}:${canonicalQuery}`" in backend
+assert 'const cacheKey = resource === "standings"' in backend
+assert "standings:espn-v1" in backend
 assert "API_SPORTS_KEY" in backend and "x-apisports-key" in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
@@ -104,13 +105,17 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert 'cacheKey = `${resource}:${view || "default"}:${canonicalQuery}`' in backend
+assert "standings:espn-v1" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
 assert "countryCode = /^[A-Z]{3}$/.test(code)" in backend
 assert "resource === \"standings\"" in backend
-assert "resource !== \"fifa_rankings\"" in backend
+assert "fetchEspnStandings" in backend
+assert "ESPN_STANDINGS_LEAGUES" in backend
+assert '"uefa.champions"' in backend
+assert '"afc.asian.cup"' in backend
+assert 'resource === "fixtures"' in backend
 assert "limit: 100" in backend and "limit: 90" not in backend
 assert "100 - v_rolling_count" in quota_migration
 assert "v_rolling_count < 100 and v_daily_count < 100 and v_minute_count < 8" in quota_migration
