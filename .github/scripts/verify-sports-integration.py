@@ -112,6 +112,10 @@ assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
 assert "countryCode = /^[A-Z]{3}$/.test(code)" in backend
 assert "resource === \"standings\"" in backend
 assert "fetchEspnStandings" in backend
+assert "fetchSofaScoreStandings" in backend
+assert '"425": {' in backend and 'tournamentId: "17243"' in backend
+assert "site.web.api.espn.com" in backend
+assert "img.sofascore.com" in sports
 assert "ESPN_STANDINGS_LEAGUES" in backend
 assert '"uefa.champions"' in backend
 assert '"afc.asian.cup"' in backend
