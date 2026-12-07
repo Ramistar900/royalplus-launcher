@@ -14,7 +14,7 @@ screen = SCREEN.read_text(encoding="utf-8")
 assert len(re.findall(r"QuranMossadSelection\(", repository)) == 23
 full_surahs = {
     "sajdah_full": "032.mp3",
-    "muzzammil_full": "073.mp3",
+    "muzzammil_full_official": "073.mp3",
     "naba_full": "078.mp3",
     "ala_full": "087.mp3",
     "ghashiya_full": "088.mp3",
@@ -35,5 +35,7 @@ assert "player.pause()" in screen
 assert "player.start()" in screen
 assert "prepared.start()" in screen
 assert "isPreparing = false" in screen
+assert 'connection.contentType' in repository
+assert 'setRequestProperty("Referer", "https://tvquran.com/")' in repository
 
 print("Sheikh Abdulrahman Mossad audio catalog: 17 selections + 7 full surahs; playback and dynamic count guards passed.")
