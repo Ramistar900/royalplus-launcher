@@ -135,7 +135,7 @@ async function fetchSofaScoreStandings(
     String(item.year ?? item.name ?? "").startsWith(seasonPrefix)
   ) ?? seasons.find((item) => String(item.year ?? item.name ?? "").startsWith(String(season)));
   const seasonId = String(selectedSeason?.id ?? "");
-  if (!/^\\d{1,12}$/.test(seasonId)) throw new Error("standings_season_unavailable");
+  if (!/^\d{1,12}$/.test(seasonId)) throw new Error("standings_season_unavailable");
 
   const standingsResponse = await fetch(
     `${base}/unique-tournament/${source.tournamentId}/season/${seasonId}/standings/total`,
@@ -149,7 +149,7 @@ async function fetchSofaScoreStandings(
   const normalizedGroups = tables.map((table) => {
     const rows = Array.isArray(table.rows) ? table.rows as Record<string, unknown>[] : [];
     const rawName = String(table.name ?? "").trim();
-    const groupName = /^\\d{2}\\/\\d{2}$/.test(rawName) || !rawName
+    const groupName = /^\d{2}\/\d{2}$/.test(rawName) || !rawName
       ? "Overall standings"
       : rawName;
     return rows.map((row, index) => {
