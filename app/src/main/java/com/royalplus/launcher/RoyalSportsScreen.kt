@@ -113,7 +113,11 @@ internal object RoyalSportsProviderImageCache {
             (uri.path.endsWith(".png", ignoreCase = true) || uri.path.endsWith(".svg", ignoreCase = true))
         val fifaFlag = uri.host.equals("api.fifa.com", ignoreCase = true) &&
             uri.path.matches(Regex("/api/v3/picture/flags-sq-2/[A-Z]{3}"))
-        secure && (apiSportsImage || fifaFlag)
+        val espnTeamImage = uri.host.equals("a.espncdn.com", ignoreCase = true) &&
+            (uri.path.startsWith("/i/teamlogos/soccer/") ||
+                uri.path.startsWith("/i/leaguelogos/soccer/")) &&
+            uri.path.endsWith(".png", ignoreCase = true)
+        secure && (apiSportsImage || fifaFlag || espnTeamImage)
     }.getOrDefault(false)
 
     suspend fun load(url: String): Bitmap? = withContext(Dispatchers.IO) {
