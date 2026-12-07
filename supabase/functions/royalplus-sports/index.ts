@@ -69,9 +69,13 @@ function collectEspnStandings(
     : [];
   if (entries.length > 0) {
     const tableName = String(standings?.name ?? "").trim();
-    const resolvedName = tableName.toLowerCase() === "overall"
+    const isNamedGroup = /^(group\\s+|league phase$|final group$)/i.test(name);
+    const isSeasonLabel = /^\\d{4}[-/]\\d{2}/.test(name);
+    const resolvedName = isNamedGroup
+      ? name
+      : tableName.toLowerCase() === "overall" || isSeasonLabel
       ? "Overall standings"
-      : tableName || (/^\d{4}[-/]\d{2}/.test(name) ? "Overall standings" : name || inheritedName || "Overall standings");
+      : tableName || name || inheritedName || "Overall standings";
     groups.push({ name: resolvedName, entries });
     return;
   }
