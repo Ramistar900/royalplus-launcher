@@ -11,7 +11,7 @@ screen = SCREEN.read_text(encoding="utf-8")
 
 # Preserve the 17 existing selections and include the seven full-surah recordings
 # published in Sheikh Abdulrahman Mossad's TVQuran collection.
-assert len(re.findall(r"QuranMossadSelection\\(", repository)) == 23
+assert len(re.findall(r"QuranMossadSelection\(", repository)) == 23
 full_surahs = {
     "sajdah_full": "032.mp3",
     "muzzammil_full": "073.mp3",
