@@ -238,7 +238,7 @@ private object RoyalSportsRankingRepository {
         val envelope = RoyalSportsRepository.loadSportsJson(
             context,
             "resource=standings&league=${competition.id}&season=${competition.season}",
-            "standings_${competition.id}_${competition.season}"
+            "standings_v2_${competition.id}_${competition.season}"
         )
         val data = envelope.optJSONObject("data") ?: envelope
         val response = data.optJSONArray("response") ?: JSONArray()
