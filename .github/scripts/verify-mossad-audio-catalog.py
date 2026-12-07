@@ -5,9 +5,13 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsRepository.kt"
 SCREEN = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsScreen.kt"
+AUDIO_REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranAudioRepository.kt"
+QURAN_READER = ROOT / "app/src/main/java/com/royalplus/launcher/QuranReaderScreen.kt"
 
 repository = REPOSITORY.read_text(encoding="utf-8")
 screen = SCREEN.read_text(encoding="utf-8")
+audio_repository = AUDIO_REPOSITORY.read_text(encoding="utf-8")
+quran_reader = QURAN_READER.read_text(encoding="utf-8")
 
 # Preserve the 17 existing selections and include the seven full-surah recordings
 # published in Sheikh Abdulrahman Mossad's TVQuran collection.
@@ -28,6 +32,15 @@ for selection_id, filename in full_surahs.items():
 # Counts stay tied to the catalog so future additions cannot leave a stale 17-item label.
 assert "QuranMossadSelectionsRepository.selections.size" in screen
 assert "7 سور كاملة" in screen
+
+assert "val fullSurahSelections = selections.filter" in repository
+assert "fun fullSurahSelection(surahNumber: Int)" in repository
+assert 'if (readerKey == "mossad")' in audio_repository
+assert "QuranMossadSelectionsRepository.download(context, selection)" in audio_repository
+assert "QuranMossadSelectionsRepository.fullSurahSelection(it.number)" in quran_reader
+assert "تنزيل السور الكاملة المتاحة لهذا القارئ" in quran_reader
+assert "QuranMossadSelectionsRepository.selections.size" in quran_reader
+assert "/ 17" not in quran_reader
 
 # Downloaded audio must support proper pause/resume and protect the async prepare state.
 assert "var isPreparing by remember" in screen
