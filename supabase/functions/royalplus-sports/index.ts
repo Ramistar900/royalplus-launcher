@@ -69,8 +69,8 @@ function collectEspnStandings(
     : [];
   if (entries.length > 0) {
     const tableName = String(standings?.name ?? "").trim();
-    const isNamedGroup = /^(group\\s+|league phase$|final group$)/i.test(name);
-    const isSeasonLabel = /^\\d{4}[-/]\\d{2}/.test(name);
+    const isNamedGroup = /^(group\s+|league phase$|final group$)/i.test(name);
+    const isSeasonLabel = /^\d{4}[-/]\d{2}/.test(name);
     const resolvedName = isNamedGroup
       ? name
       : tableName.toLowerCase() === "overall" || isSeasonLabel
