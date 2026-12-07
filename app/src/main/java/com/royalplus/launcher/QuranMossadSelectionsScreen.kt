@@ -55,16 +55,19 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
     var downloadingId by remember { mutableStateOf<String?>(null) }
     var playingId by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    var isPreparing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("نزّل التلاوة أولاً لتصبح متاحة للتشغيل دون إنترنت") }
 
     DisposableEffect(player) {
         player.setOnCompletionListener {
             isPlaying = false
+            isPreparing = false
             playingId = null
             status = "انتهت التلاوة"
         }
         player.setOnErrorListener { _, _, _ ->
             isPlaying = false
+            isPreparing = false
             playingId = null
             status = "تعذر تشغيل الملف الصوتي"
             true
@@ -102,9 +105,9 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("مختارات عبد الرحمن مسعد", color = RoyalColors.Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("17 تلاوة مختارة • حفص عن عاصم", color = RoyalColors.Pearl, fontSize = 11.sp)
+                    Text("${QuranMossadSelectionsRepository.selections.size} تلاوة • 7 سور كاملة • حفص عن عاصم", color = RoyalColors.Pearl, fontSize = 11.sp)
                 }
-                Text("${downloaded.size}/17", color = RoyalColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("${downloaded.size}/${QuranMossadSelectionsRepository.selections.size}", color = RoyalColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             Text(
@@ -167,33 +170,59 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                                             downloadingId = null
                                         }
                                     } else {
-                                        val file = QuranMossadSelectionsRepository.fileFor(context.applicationContext, selection)
-                                        if (!file.isFile || file.length() <= 1_024) {
-                                            downloaded = QuranMossadSelectionsRepository.downloadedIds(context.applicationContext)
-                                            status = "الملف غير مكتمل؛ أعد تنزيل التلاوة"
-                                        } else {
+                                        if (isCurrent && isPreparing) {
+                                            status = "جارٍ تجهيز التلاوة…"
+                                        } else if (isCurrent && isPlaying) {
                                             runCatching {
-                                                player.reset()
-                                                player.setAudioAttributes(
-                                                    AudioAttributes.Builder()
-                                                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                        .build()
-                                                )
-                                                player.setDataSource(file.absolutePath)
-                                                player.setOnPreparedListener { prepared ->
-                                                    prepared.start()
-                                                    playingId = selection.id
-                                                    isPlaying = true
-                                                    status = "تعمل الآن دون إنترنت • ${selection.title}"
-                                                }
-                                                player.prepareAsync()
-                                                playingId = selection.id
+                                                player.pause()
                                                 isPlaying = false
-                                                status = "جارٍ تجهيز التلاوة…"
+                                                status = "متوقفة مؤقتاً • ${selection.title}"
                                             }.onFailure {
-                                                playingId = null
-                                                status = "تعذر فتح ملف التلاوة"
+                                                isPlaying = false
+                                                status = "تعذر إيقاف التلاوة مؤقتاً"
+                                            }
+                                        } else if (isCurrent && !isPlaying && !isPreparing) {
+                                            runCatching {
+                                                player.start()
+                                                isPlaying = true
+                                                status = "تعمل الآن دون إنترنت • ${selection.title}"
+                                            }.onFailure {
+                                                isPlaying = false
+                                                status = "تعذر استئناف التلاوة"
+                                            }
+                                        } else {
+                                            val file = QuranMossadSelectionsRepository.fileFor(context.applicationContext, selection)
+                                            if (!file.isFile || file.length() <= 1_024) {
+                                                downloaded = QuranMossadSelectionsRepository.downloadedIds(context.applicationContext)
+                                                status = "الملف غير مكتمل؛ أعد تنزيل التلاوة"
+                                            } else {
+                                                runCatching {
+                                                    player.reset()
+                                                    player.setAudioAttributes(
+                                                        AudioAttributes.Builder()
+                                                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                                                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                            .build()
+                                                    )
+                                                    player.setDataSource(file.absolutePath)
+                                                    playingId = selection.id
+                                                    isPlaying = false
+                                                    isPreparing = true
+                                                    player.setOnPreparedListener { prepared ->
+                                                        isPreparing = false
+                                                        prepared.start()
+                                                        playingId = selection.id
+                                                        isPlaying = true
+                                                        status = "تعمل الآن دون إنترنت • ${selection.title}"
+                                                    }
+                                                    player.prepareAsync()
+                                                    status = "جارٍ تجهيز التلاوة…"
+                                                }.onFailure {
+                                                    isPreparing = false
+                                                    isPlaying = false
+                                                    playingId = null
+                                                    status = "تعذر فتح ملف التلاوة"
+                                                }
                                             }
                                         }
                                     }
