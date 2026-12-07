@@ -37,6 +37,13 @@ const ESPN_STANDINGS_LEAGUES: Record<string, string> = {
   "17": "afc.asian.cup",
 };
 
+const SOFASCORE_STANDINGS_LEAGUES: Record<string, { tournamentId: string; pagePath: string }> = {
+  "425": {
+    tournamentId: "17243",
+    pagePath: "/football/tournament/syria/premier-league/17243",
+  },
+};
+
 function espnStat(entry: Record<string, unknown>, names: string[]): number | null {
   const stats = Array.isArray(entry.stats)
     ? entry.stats as Record<string, unknown>[]
@@ -98,6 +105,110 @@ function espnStableTeamId(rawId: unknown, teamName: string): number {
     hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
   }
   return 1_000_000_000 + ((hash >>> 0) % 1_000_000_000);
+}
+
+async function fetchSofaScoreStandings(
+  leagueId: string,
+  season: string,
+): Promise<Record<string, unknown>> {
+  const source = SOFASCORE_STANDINGS_LEAGUES[leagueId];
+  if (!source) throw new Error("standings_source_unsupported");
+  const base = "https://www.sofascore.com/api/v1";
+  const headers = {
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9,ar;q=0.8",
+    "Origin": "https://www.sofascore.com",
+    "Referer": `https://www.sofascore.com${source.pagePath}`,
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+  };
+  const seasonsResponse = await fetch(
+    `${base}/unique-tournament/${source.tournamentId}/seasons`,
+    { headers, signal: AbortSignal.timeout(15000) },
+  );
+  if (!seasonsResponse.ok) throw new Error("standings_provider_error");
+  const seasonsBody = await seasonsResponse.json() as Record<string, unknown>;
+  const seasons = Array.isArray(seasonsBody.seasons)
+    ? seasonsBody.seasons as Record<string, unknown>[]
+    : [];
+  const seasonPrefix = `${String(Number(season) % 100).padStart(2, "0")}/`;
+  const selectedSeason = seasons.find((item) =>
+    String(item.year ?? item.name ?? "").startsWith(seasonPrefix)
+  ) ?? seasons.find((item) => String(item.year ?? item.name ?? "").startsWith(String(season)));
+  const seasonId = String(selectedSeason?.id ?? "");
+  if (!/^\\d{1,12}$/.test(seasonId)) throw new Error("standings_season_unavailable");
+
+  const standingsResponse = await fetch(
+    `${base}/unique-tournament/${source.tournamentId}/season/${seasonId}/standings/total`,
+    { headers, signal: AbortSignal.timeout(15000) },
+  );
+  if (!standingsResponse.ok) throw new Error("standings_provider_error");
+  const body = await standingsResponse.json() as Record<string, unknown>;
+  const tables = Array.isArray(body.standings)
+    ? body.standings as Record<string, unknown>[]
+    : [];
+  const normalizedGroups = tables.map((table) => {
+    const rows = Array.isArray(table.rows) ? table.rows as Record<string, unknown>[] : [];
+    const rawName = String(table.name ?? "").trim();
+    const groupName = /^\\d{2}\\/\\d{2}$/.test(rawName) || !rawName
+      ? "Overall standings"
+      : rawName;
+    return rows.map((row, index) => {
+      const team = row.team && typeof row.team === "object"
+        ? row.team as Record<string, unknown>
+        : {};
+      const teamId = team.id ?? row.teamId;
+      const teamName = String(team.name ?? team.shortName ?? "—").trim();
+      const goalsFor = asNumber(row.scoresFor) ?? 0;
+      const goalsAgainst = asNumber(row.scoresAgainst) ?? 0;
+      const promotion = row.promotion && typeof row.promotion === "object"
+        ? row.promotion as Record<string, unknown>
+        : {};
+      const descriptions = Array.isArray(row.descriptions)
+        ? row.descriptions.map((item) => {
+          if (typeof item === "string") return item;
+          if (!item || typeof item !== "object") return "";
+          const detail = item as Record<string, unknown>;
+          return String(detail.description ?? detail.text ?? detail.name ?? "");
+        }).filter(Boolean).join(" ")
+        : "";
+      return {
+        rank: asNumber(row.position) ?? index + 1,
+        team: {
+          id: espnStableTeamId(teamId, teamName),
+          name: teamName,
+          logo: teamId ? `https://img.sofascore.com/api/v1/team/${encodeURIComponent(String(teamId))}/image` : "",
+        },
+        group: groupName,
+        all: {
+          played: asNumber(row.matches) ?? 0,
+          win: asNumber(row.wins) ?? 0,
+          draw: asNumber(row.draws) ?? 0,
+          lose: asNumber(row.losses) ?? 0,
+          goals: { for: goalsFor, against: goalsAgainst },
+        },
+        goalsDiff: asNumber(row.scoresDiff) ?? goalsFor - goalsAgainst,
+        points: asNumber(row.points) ?? 0,
+        description: [String(promotion.text ?? ""), descriptions].filter(Boolean).join(" • "),
+      };
+    }).filter((entry) => entry.team.name !== "—");
+  }).filter((group) => group.length > 0);
+  if (normalizedGroups.length === 0) throw new Error("standings_data_empty");
+  const firstTable = tables[0] ?? {};
+  const tournament = firstTable.tournament && typeof firstTable.tournament === "object"
+    ? firstTable.tournament as Record<string, unknown>
+    : {};
+  return {
+    response: [{
+      league: {
+        id: Number(leagueId),
+        name: String(tournament.name ?? "Syrian Premier League"),
+        logo: "",
+        season: Number(season),
+        standings: normalizedGroups,
+      },
+    }],
+    source: "SofaScore",
+  };
 }
 
 async function fetchEspnStandings(
@@ -487,7 +598,11 @@ Deno.serve(async (req: Request) => {
     if (resource === "fifa_rankings") {
       payload = await fetchFifaRanking(params.get("gender") ?? "1");
     } else if (resource === "standings") {
-      payload = await fetchEspnStandings(params.get("league") ?? "", params.get("season") ?? "");
+      const leagueId = params.get("league") ?? "";
+      const season = params.get("season") ?? "";
+      payload = ESPN_STANDINGS_LEAGUES[leagueId]
+        ? await fetchEspnStandings(leagueId, season)
+        : await fetchSofaScoreStandings(leagueId, season);
     } else {
       const upstreamUrl = new URL(
         resource === "standings"
