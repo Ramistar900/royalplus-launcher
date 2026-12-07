@@ -306,8 +306,8 @@ private object RoyalSportsRankingRepository {
         }
 
         RoyalSportsStandings(
-            league = league.optString("name", competition.name),
-            leagueLogo = league.optString("logo", competition.logoUrl),
+            league = league.optString("name", "").ifBlank { competition.name },
+            leagueLogo = league.optString("logo", "").ifBlank { competition.logoUrl },
             season = league.optInt("season", competition.season),
             updatedAt = cacheUpdatedAt,
             groups = groups
@@ -344,6 +344,9 @@ internal fun RoyalSportsRankingsScreen(
     LaunchedEffect(selectedKind, selectedCompetitionId, refreshSequence) {
         loading = true
         error = null
+        standings = null
+        fifaTeams = emptyList()
+        fifaDate = ""
         try {
             when (selectedKind) {
                 RoyalSportsRankingKind.NATIONAL_TEAMS -> {
