@@ -67,9 +67,15 @@ internal object QuranMossadSelectionsRepository {
                     readTimeout = 45_000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "ROYALPlusLauncher/1.0")
-                    setRequestProperty("Accept", "audio/mpeg,*/*")
+                    setRequestProperty("Referer", "https://tvquran.com/")
+                    setRequestProperty("Accept", "audio/mpeg,application/octet-stream,*/*")
                 }
                 if (connection.responseCode !in 200..299) return@withContext null
+                val contentType = connection.contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+                if (contentType.isNotBlank() &&
+                    !contentType.startsWith("audio/") &&
+                    contentType != "application/octet-stream"
+                ) return@withContext null
                 connection.inputStream.use { input ->
                     FileOutputStream(temporary).use { output ->
                         input.copyTo(output, 64 * 1024)
