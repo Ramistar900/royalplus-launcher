@@ -71,7 +71,7 @@ function collectEspnStandings(
     const tableName = String(standings?.name ?? "").trim();
     const resolvedName = tableName.toLowerCase() === "overall"
       ? "Overall standings"
-      : tableName || (/^\\d{4}[-/]\\d{2}/.test(name) ? "Overall standings" : name || inheritedName || "Overall standings");
+      : tableName || (/^\d{4}[-/]\d{2}/.test(name) ? "Overall standings" : name || inheritedName || "Overall standings");
     groups.push({ name: resolvedName, entries });
     return;
   }
