@@ -280,7 +280,7 @@ internal fun QuranReaderScreen(
                     Text(if (selectedReader == "mossad") "المقاطع المختارة المنزّلة لعبد الرحمن مسعد" else "السور المنزّلة للقارئ المحدد فقط", color = RoyalColors.Pearl, fontSize = 10.sp)
                 }
                 Text(
-                    if (selectedReader == "mossad") "${QuranMossadSelectionsRepository.downloadedIds(context.applicationContext).size} / 17" else "${downloadedAudioSurahs.size} / 114",
+                    if (selectedReader == "mossad") "${QuranMossadSelectionsRepository.downloadedIds(context.applicationContext).size} / ${QuranMossadSelectionsRepository.selections.size}" else "${downloadedAudioSurahs.size} / 114",
                     color = RoyalColors.Pearl,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -665,7 +665,7 @@ internal fun QuranReaderScreen(
                         }
                     }
                     Text(
-                        "المقاطع المتاحة فقط • يظهر النص العثماني أثناء الاستماع، ولا تتوفر مزامنة توقيت الآيات لهذه المقاطع.",
+                        "المقاطع المختارة والسور الكاملة المتاحة • يظهر النص العثماني أثناء الاستماع، ولا تتوفر مزامنة توقيت الآيات لهذه التلاوات.",
                         color = RoyalColors.Muted,
                         fontSize = 9.sp
                     )
@@ -1033,10 +1033,10 @@ internal fun QuranReaderScreen(
                     item {
                         Spacer(Modifier.height(5.dp))
                         QuranReaderAction(
-                            label = if (downloadAllInProgress) "إيقاف تنزيل السور" else if (selectedReader == "mossad") "المتاح لهذا القارئ مقاطع مختارة فقط" else "تنزيل جميع سور هذا القارئ",
+                            label = if (downloadAllInProgress) "إيقاف تنزيل السور" else if (selectedReader == "mossad") "تنزيل السور الكاملة المتاحة لهذا القارئ" else "تنزيل جميع سور هذا القارئ",
                             modifier = Modifier.fillMaxWidth(),
                             selected = downloadAllInProgress,
-                            enabled = selectedReader != "mossad" || downloadAllInProgress
+                            enabled = true
                         ) {
                             if (downloadAllInProgress) {
                                 downloadAllInProgress = false
@@ -1046,8 +1046,16 @@ internal fun QuranReaderScreen(
                                 downloadAllInProgress = true
                                 downloadProgress = "يبدأ تنزيل السور المتاحة لهذا القارئ…"
                                 screenScope.launch {
-                                    var completed = downloadedAudioSurahs.size
-                                    for (chapter in surahs) {
+                                    val chaptersToDownload = if (batchReader == "mossad") {
+                                        surahs.filter {
+                                            QuranMossadSelectionsRepository.fullSurahSelection(it.number) != null
+                                        }
+                                    } else surahs
+                                    val total = chaptersToDownload.size
+                                    var completed = downloadedAudioSurahs.count { number ->
+                                        chaptersToDownload.any { it.number == number }
+                                    }
+                                    for (chapter in chaptersToDownload) {
                                         if (!downloadAllInProgress || selectedReader != batchReader) break
                                         if (chapter.number in downloadedAudioSurahs) continue
                                         val result = QuranAudioRepository.downloadTrack(
@@ -1059,11 +1067,11 @@ internal fun QuranReaderScreen(
                                             downloadedAudioSurahs = downloadedAudioSurahs + chapter.number
                                             completed += 1
                                         }
-                                        downloadProgress = "تم تنزيل $completed من 114 سورة"
+                                        downloadProgress = "تم تنزيل $completed من $total سورة متاحة"
                                     }
                                     downloadAllInProgress = false
                                     if (selectedReader == batchReader && downloadProgress != "تم إيقاف التنزيل بناءً على طلبك") {
-                                        downloadProgress = "انتهت محاولة التنزيل • المتاح الآن $completed من 114"
+                                        downloadProgress = "انتهت محاولة التنزيل • المتاح الآن $completed من $total"
                                     }
                                 }
                             }
