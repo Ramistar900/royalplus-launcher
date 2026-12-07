@@ -277,7 +277,7 @@ internal fun QuranReaderScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("مكتبتي الصوتية", color = RoyalColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(if (selectedReader == "mossad") "المقاطع المختارة المنزّلة لعبد الرحمن مسعد" else "السور المنزّلة للقارئ المحدد فقط", color = RoyalColors.Pearl, fontSize = 10.sp)
+                    Text(if (selectedReader == "mossad") "التلاوات والسور الكاملة المنزّلة لعبد الرحمن مسعد" else "السور المنزّلة للقارئ المحدد فقط", color = RoyalColors.Pearl, fontSize = 10.sp)
                 }
                 Text(
                     if (selectedReader == "mossad") "${QuranMossadSelectionsRepository.downloadedIds(context.applicationContext).size} / ${QuranMossadSelectionsRepository.selections.size}" else "${downloadedAudioSurahs.size} / 114",
