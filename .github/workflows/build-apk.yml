@@ -221,9 +221,6 @@ jobs:
       - name: Verify Sheikh Abdulrahman Mossad audio catalog and playback
         run: python3 .github/scripts/verify-mossad-audio-catalog.py
 
-      - name: Verify Sheikh Abdulrahman Mossad audio catalog and playback
-        run: python3 .github/scripts/verify-mossad-audio-catalog.py
-
       - name: Download pinned SMaLL-100 tokenizer test fixture
         run: |
           set -euo pipefail
@@ -461,6 +458,9 @@ jobs:
 
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
+
+      - name: Verify Sheikh Abdulrahman Mossad audio catalog and playback
+        run: python3 .github/scripts/verify-mossad-audio-catalog.py
 
       - name: Download and verify offline Quran text
         run: |
