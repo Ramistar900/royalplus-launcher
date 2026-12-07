@@ -45,6 +45,11 @@ internal object QuranMossadSelectionsRepository {
         QuranMossadSelection("maun_full", 107, 1, 7, "سورة الماعون • كاملة", "https://download.tvquran.com/download/recitations/372/303/107.mp3", "سور كاملة")
     )
 
+    val fullSurahSelections = selections.filter { it.category == "سور كاملة" }
+
+    fun fullSurahSelection(surahNumber: Int): QuranMossadSelection? =
+        fullSurahSelections.firstOrNull { it.surahNumber == surahNumber }
+
     fun downloadedIds(context: Context): Set<String> =
         selections.asSequence().filter { fileFor(context, it).let { file -> file.isFile && file.length() > 1_024 } }
             .map { it.id }.toSet()
