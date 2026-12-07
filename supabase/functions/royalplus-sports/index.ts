@@ -218,7 +218,9 @@ async function fetchEspnStandings(
   const slug = ESPN_STANDINGS_LEAGUES[leagueId];
   if (!slug) throw new Error("standings_source_unsupported");
   const url = new URL(`https://site.web.api.espn.com/apis/v2/sports/soccer/${slug}/standings`);
-  url.searchParams.set("season", season);
+  // ESPN resolves the active 2026/27 season by default; explicit season=2026
+  // is inconsistently served for several domestic leagues, so pin only archives.
+  if (season !== "2026") url.searchParams.set("season", season);
   url.searchParams.set("region", "us");
   url.searchParams.set("lang", "en");
   const upstream = await fetch(url, {
