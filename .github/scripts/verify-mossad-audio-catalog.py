@@ -37,6 +37,8 @@ assert "val fullSurahSelections = selections.filter" in repository
 assert "fun fullSurahSelection(surahNumber: Int)" in repository
 assert 'if (readerKey == "mossad")' in audio_repository
 assert "QuranMossadSelectionsRepository.download(context, selection)" in audio_repository
+assert "downloadedFile(context, readerKey, it)" in audio_repository
+assert "chaptersToDownload = if (batchReader == \"mossad\")" in quran_reader
 assert "QuranMossadSelectionsRepository.fullSurahSelection(it.number)" in quran_reader
 assert "تنزيل السور الكاملة المتاحة لهذا القارئ" in quran_reader
 assert "QuranMossadSelectionsRepository.selections.size" in quran_reader
