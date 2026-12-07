@@ -383,7 +383,7 @@ jobs:
               esac
             done < <(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
             gh release upload "$TAG" "$ARM64_APK" "$ARM32_APK" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
+            echo "Reused the existing draft release; replaced its APK assets with this run\x27s verified builds."
           else
             gh release create "$TAG" "$ARM64_APK" "$ARM32_APK" --repo "$GITHUB_REPOSITORY" --draft --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
