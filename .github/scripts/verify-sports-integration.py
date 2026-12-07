@@ -17,6 +17,7 @@ for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION,
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
+rankings = RANKINGS.read_text(encoding="utf-8")
 alerts = ALERTS.read_text(encoding="utf-8")
 home = HOME.read_text(encoding="utf-8")
 
