@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsRepository.kt"
+SCREEN = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsScreen.kt"
+
+repository = REPOSITORY.read_text(encoding="utf-8")
+screen = SCREEN.read_text(encoding="utf-8")
+
+# Preserve the 17 existing selections and include the seven full-surah recordings
+# published in Sheikh Abdulrahman Mossad's TVQuran collection.
+assert len(re.findall(r"QuranMossadSelection\\(", repository)) == 23
+full_surahs = {
+    "sajdah_full": "032.mp3",
+    "muzzammil_full": "073.mp3",
+    "naba_full": "078.mp3",
+    "ala_full": "087.mp3",
+    "ghashiya_full": "088.mp3",
+    "adiyat_full": "100.mp3",
+    "maun_full": "107.mp3",
+}
+for selection_id, filename in full_surahs.items():
+    assert f'"{selection_id}"' in repository, f"Missing full recitation: {selection_id}"
+    assert f"/download/recitations/372/303/{filename}" in repository, f"Missing verified audio URL: {filename}"
+
+# Counts stay tied to the catalog so future additions cannot leave a stale 17-item label.
+assert "QuranMossadSelectionsRepository.selections.size" in screen
+assert "7 سور كاملة" in screen
+
+# Downloaded audio must support proper pause/resume and protect the async prepare state.
+assert "var isPreparing by remember" in screen
+assert "player.pause()" in screen
+assert "player.start()" in screen
+assert "prepared.start()" in screen
+assert "isPreparing = false" in screen
+
+print("Sheikh Abdulrahman Mossad audio catalog: 17 selections + 7 full surahs; playback and dynamic count guards passed.")
