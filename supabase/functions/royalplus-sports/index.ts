@@ -68,7 +68,11 @@ function collectEspnStandings(
     ? standings.entries as Record<string, unknown>[]
     : [];
   if (entries.length > 0) {
-    groups.push({ name: name || inheritedName || "Overall standings", entries });
+    const tableName = String(standings?.name ?? "").trim();
+    const resolvedName = tableName.toLowerCase() === "overall"
+      ? "Overall standings"
+      : tableName || (/^\\d{4}[-/]\\d{2}/.test(name) ? "Overall standings" : name || inheritedName || "Overall standings");
+    groups.push({ name: resolvedName, entries });
     return;
   }
   if (Array.isArray(item.children)) {
@@ -98,7 +102,7 @@ async function fetchEspnStandings(
 ): Promise<Record<string, unknown>> {
   const slug = ESPN_STANDINGS_LEAGUES[leagueId];
   if (!slug) throw new Error("standings_source_unsupported");
-  const url = new URL(`https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`);
+  const url = new URL(`https://site.web.api.espn.com/apis/v2/sports/soccer/${slug}/standings`);
   url.searchParams.set("season", season);
   url.searchParams.set("region", "us");
   url.searchParams.set("lang", "en");
@@ -150,7 +154,9 @@ async function fetchEspnStandings(
       },
       goalsDiff,
       points,
-      description: String(entry.note ?? ""),
+      description: entry.note && typeof entry.note === "object"
+        ? String((entry.note as Record<string, unknown>).description ?? (entry.note as Record<string, unknown>).text ?? "")
+        : String(entry.note ?? ""),
     };
   }).filter((entry) => entry.team.name !== "—"));
   if (normalizedGroups.every((group) => group.length === 0)) {
@@ -428,7 +434,11 @@ Deno.serve(async (req: Request) => {
     return json({
       data: cached.payload,
       cache: { hit: true, stale: false, cached_at: cached.cached_at },
-      quota: { limit: 100, cache_hit: true },
+      quota: resource === "standings"
+        ? { source: "ESPN", cache_hit: true }
+        : resource === "fifa_rankings"
+        ? { source: "FIFA", cache_hit: true }
+        : { limit: 100, cache_hit: true },
     });
   }
 
