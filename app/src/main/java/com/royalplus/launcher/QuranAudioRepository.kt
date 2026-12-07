@@ -42,6 +42,14 @@ internal object QuranAudioRepository {
         surahNumber: Int
     ): QuranAudioTrack? {
         require(surahNumber in 1..114)
+        if (readerKey == "mossad") {
+            val selection = QuranMossadSelectionsRepository.fullSurahSelection(surahNumber) ?: return null
+            return QuranAudioTrack(
+                audioUrl = selection.sourceUrl,
+                timings = emptyList(),
+                timingAvailable = false
+            )
+        }
         val targetName = when (readerKey) {
             "afasy" -> listOf("مشاري العفاسي", "Mishary Alafasi", "Mishary Rashid Alafasy")
             "maher" -> listOf("ماهر المعيقلي", "Maher Al Meaqli", "Maher Al-Muaiqly")
@@ -93,6 +101,9 @@ internal object QuranAudioRepository {
     }
 
     fun downloadedSurahNumbers(context: Context, readerKey: String): Set<Int> {
+        if (readerKey == "mossad") {
+            return (1..114).filter { downloadedFile(context, readerKey, it) != null }.toSet()
+        }
         val directory = audioDirectory(context, readerKey)
         return directory.listFiles()
             .orEmpty()
@@ -104,6 +115,13 @@ internal object QuranAudioRepository {
 
     fun downloadedFile(context: Context, readerKey: String, surahNumber: Int): File? {
         if (surahNumber !in 1..114) return null
+        if (readerKey == "mossad") {
+            val sharedFile = File(audioDirectory(context, readerKey), "%03d.mp3".format(surahNumber))
+            if (sharedFile.isFile && sharedFile.length() >= MIN_VALID_AUDIO_BYTES) return sharedFile
+            val selection = QuranMossadSelectionsRepository.fullSurahSelection(surahNumber) ?: return null
+            val selectionFile = QuranMossadSelectionsRepository.fileFor(context, selection)
+            return selectionFile.takeIf { it.isFile && it.length() >= MIN_VALID_AUDIO_BYTES }
+        }
         val file = File(audioDirectory(context, readerKey), "%03d.mp3".format(surahNumber))
         return file.takeIf { it.isFile && it.length() >= MIN_VALID_AUDIO_BYTES }
     }
@@ -132,6 +150,19 @@ internal object QuranAudioRepository {
         downloadedFile(context, readerKey, surahNumber)?.let { existing ->
             return@withContext loadDownloadedTrack(context, readerKey, surahNumber)
                 ?: QuranAudioTrack(existing.absolutePath, emptyList(), false, existing)
+        }
+
+        if (readerKey == "mossad") {
+            val selection = QuranMossadSelectionsRepository.fullSurahSelection(surahNumber)
+                ?: return@withContext null
+            val file = QuranMossadSelectionsRepository.download(context, selection)
+                ?: return@withContext null
+            return@withContext QuranAudioTrack(
+                audioUrl = file.absolutePath,
+                timings = emptyList(),
+                timingAvailable = false,
+                localFile = file
+            )
         }
 
         val sourceTrack = loadTrack(context, readerKey, surahNumber) ?: return@withContext null
