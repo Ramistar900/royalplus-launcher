@@ -297,6 +297,390 @@ async function fetchEspnStandings(
 }
 
 
+
+type EspnFixtureLeague = { slug: string; country: string };
+
+const ESPN_FIXTURE_LEAGUES: EspnFixtureLeague[] = [
+  { slug: "eng.1", country: "England" },
+  { slug: "esp.1", country: "Spain" },
+  { slug: "ita.1", country: "Italy" },
+  { slug: "ger.1", country: "Germany" },
+  { slug: "fra.1", country: "France" },
+  { slug: "tur.1", country: "Türkiye" },
+  { slug: "ksa.1", country: "Saudi Arabia" },
+  { slug: "uefa.champions", country: "Europe" },
+  { slug: "uefa.europa", country: "Europe" },
+  { slug: "uefa.nations", country: "Europe" },
+  { slug: "fifa.world", country: "International" },
+  { slug: "uefa.euro", country: "Europe" },
+  { slug: "caf.nations", country: "Africa" },
+  { slug: "conmebol.america", country: "South America" },
+  { slug: "afc.asian.cup", country: "Asia" },
+];
+
+function espnFixtureStatus(status: Record<string, unknown>): string {
+  const type = status.type && typeof status.type === "object"
+    ? status.type as Record<string, unknown>
+    : {};
+  const state = String(type.state ?? "").toLowerCase();
+  const detail = String(type.detail ?? type.shortDetail ?? type.description ?? "").toLowerCase();
+  const period = asNumber(status.period) ?? 0;
+  if (/postponed/.test(detail) || String(type.name ?? "").toLowerCase().includes("postponed")) return "PST";
+  if (/cancel/.test(detail) || String(type.name ?? "").toLowerCase().includes("canceled")) return "CANC";
+  if (/half.?time|halftime/.test(detail)) return "HT";
+  if (/extra.?time/.test(detail)) return "ET";
+  if (/penalt/.test(detail)) return "P";
+  if (state === "post" || type.completed === true) return "FT";
+  if (state === "pre") return "NS";
+  if (state === "in") return period === 1 ? "1H" : period === 2 ? "2H" : "LIVE";
+  return "NS";
+}
+
+function espnFixtureElapsed(status: Record<string, unknown>): number | null {
+  const match = String(status.displayClock ?? "").match(/(\\d{1,3})/);
+  if (match) return Number(match[1]);
+  const clock = asNumber(status.clock);
+  return clock === null ? null : Math.floor(clock / 60);
+}
+
+function espnFixtureToApiFootball(
+  event: Record<string, unknown>,
+  league: Record<string, unknown>,
+  country: string,
+): Record<string, unknown> | null {
+  const competitions = Array.isArray(event.competitions)
+    ? event.competitions as Record<string, unknown>[]
+    : [];
+  const competition = competitions[0] ?? {};
+  const competitors = Array.isArray(competition.competitors)
+    ? competition.competitors as Record<string, unknown>[]
+    : [];
+  const home = competitors.find((team) => String(team.homeAway ?? "").toLowerCase() === "home");
+  const away = competitors.find((team) => String(team.homeAway ?? "").toLowerCase() === "away");
+  if (!home || !away) return null;
+  const homeTeam = home.team && typeof home.team === "object" ? home.team as Record<string, unknown> : {};
+  const awayTeam = away.team && typeof away.team === "object" ? away.team as Record<string, unknown> : {};
+  const statusValue = competition.status && typeof competition.status === "object"
+    ? competition.status as Record<string, unknown>
+    : event.status && typeof event.status === "object"
+    ? event.status as Record<string, unknown>
+    : {};
+  const statusType = statusValue.type && typeof statusValue.type === "object"
+    ? statusValue.type as Record<string, unknown>
+    : {};
+  const leagueLogos = Array.isArray(league.logos) ? league.logos as Record<string, unknown>[] : [];
+  const homeLogos = Array.isArray(homeTeam.logos) ? homeTeam.logos as Record<string, unknown>[] : [];
+  const awayLogos = Array.isArray(awayTeam.logos) ? awayTeam.logos as Record<string, unknown>[] : [];
+  const notes = Array.isArray(competition.notes) ? competition.notes as Record<string, unknown>[] : [];
+  const venue = competition.venue && typeof competition.venue === "object" ? competition.venue as Record<string, unknown> : {};
+  const address = venue.address && typeof venue.address === "object" ? venue.address as Record<string, unknown> : {};
+  const homeName = String(homeTeam.displayName ?? homeTeam.name ?? homeTeam.shortDisplayName ?? "—");
+  const awayName = String(awayTeam.displayName ?? awayTeam.name ?? awayTeam.shortDisplayName ?? "—");
+  const leagueName = String(league.name ?? league.abbreviation ?? "Football");
+  const season = event.season && typeof event.season === "object"
+    ? asNumber((event.season as Record<string, unknown>).year) ?? 0
+    : 0;
+  return {
+    fixture: {
+      id: asNumber(event.id) ?? espnStableTeamId(event.uid ?? event.date, homeName + awayName),
+      date: String(event.date ?? competition.date ?? ""),
+      status: {
+        short: espnFixtureStatus(statusValue),
+        long: String(statusType.detail ?? statusType.description ?? statusType.shortDetail ?? ""),
+        elapsed: espnFixtureElapsed(statusValue),
+      },
+      venue: { name: String(venue.fullName ?? ""), city: String(address.city ?? "") },
+      referee: null,
+      timezone: "UTC",
+      timestamp: null,
+      periods: { first: null, second: null },
+      round: String(notes[0]?.headline ?? notes[0]?.text ?? ""),
+    },
+    league: {
+      id: asNumber(league.id) ?? 0,
+      name: leagueName,
+      country,
+      logo: String(leagueLogos.find((item) => typeof item.href === "string")?.href ?? ""),
+      flag: "",
+      season,
+      round: String(notes[0]?.headline ?? ""),
+    },
+    teams: {
+      home: {
+        id: espnStableTeamId(homeTeam.id ?? home.id, homeName),
+        name: homeName,
+        logo: String(homeTeam.logo ?? homeLogos.find((item) => typeof item.href === "string")?.href ?? ""),
+        winner: home.winner === true,
+      },
+      away: {
+        id: espnStableTeamId(awayTeam.id ?? away.id, awayName),
+        name: awayName,
+        logo: String(awayTeam.logo ?? awayLogos.find((item) => typeof item.href === "string")?.href ?? ""),
+        winner: away.winner === true,
+      },
+    },
+    goals: { home: asNumber(home.score), away: asNumber(away.score) },
+  };
+}
+
+function normalizedHtmlText(value: string): string {
+  return value
+    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;|&apos;/gi, "'")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&mdash;/gi, "—")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+async function fetchAfcSyriaStandings(season: string): Promise<Record<string, unknown>> {
+  const [pageResponse, teamsResponse] = await Promise.all([
+    fetch("https://www.the-afc.com/en/livescores/asian_leagues/association/MA37", {
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "Mozilla/5.0 (compatible; ROYALPlusSports/1.0)",
+      },
+      signal: AbortSignal.timeout(15000),
+    }),
+    fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l=Syrian_Premier_League", {
+      headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
+      signal: AbortSignal.timeout(12000),
+    }).catch(() => null),
+  ]);
+  if (!pageResponse.ok) throw new Error("standings_provider_error");
+  const html = await pageResponse.text();
+  const tableMatch = html.match(/<table\\b[^>]*>([\\s\\S]*?)<\\/table>/i);
+  if (!tableMatch) throw new Error("standings_data_empty");
+  const rawRows = [...tableMatch[1].matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
+  const teamBody = teamsResponse?.ok
+    ? await teamsResponse.json().catch(() => ({})) as Record<string, unknown>
+    : {};
+  const teamCatalog = Array.isArray(teamBody.teams) ? teamBody.teams as Record<string, unknown>[] : [];
+  const normalize = (value: string) => value.toLowerCase()
+    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+  const aliases: Record<string, string> = {
+    alkarama: "alkaramah",
+    alhorriya: "hurriya",
+    alnwaair: "nawair",
+    alnwair: "nawair",
+    qamishlisc: "qamishli",
+    alahlidamascus: "damascusalahi",
+    alfoutoua: "alfotuwa",
+    altaliya: "taliya",
+    hutteensc: "hutteen",
+  };
+  const standingsRows: Record<string, unknown>[] = [];
+  for (const rawRow of rawRows.slice(1)) {
+    const cells = [...rawRow[1].matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map((match) => match[1]);
+    if (cells.length < 4) continue;
+    const firstCellText = normalizedHtmlText(cells[0]);
+    const rankText = cells[0].match(/<p[^>]*>\\s*(\\d+)\\s*<\\/p>/i)?.[1] ?? firstCellText.match(/^\\d+/)?.[0] ?? "";
+    const rank = Number(rankText);
+    const teamName = firstCellText.replace(/^\\d+\\s*/, "").trim();
+    const played = Number(normalizedHtmlText(cells[1]));
+    const goalsDiff = Number(normalizedHtmlText(cells[2]));
+    const points = Number(normalizedHtmlText(cells[3]));
+    if (!Number.isFinite(rank) || !teamName || !Number.isFinite(played) || !Number.isFinite(goalsDiff) || !Number.isFinite(points)) continue;
+    const mappedKey = aliases[normalize(teamName)] ?? normalize(teamName);
+    const team = teamCatalog.find((candidate) => {
+      const names = [candidate.strTeam, candidate.strTeamAlternate]
+        .filter((value): value is string => typeof value === "string")
+        .map(normalize);
+      return names.some((name) => name === mappedKey || name.includes(mappedKey) || mappedKey.includes(name));
+    });
+    const teamId = asNumber(team?.idAPIfootball) ?? asNumber(team?.idTeam) ?? espnStableTeamId(teamName, teamName);
+    standingsRows.push({
+      rank,
+      team: { id: teamId, name: teamName, logo: String(team?.strBadge ?? "") },
+      group: "Overall standings",
+      all: { played, win: -1, draw: -1, lose: -1, goals: { for: -1, against: -1 } },
+      goalsDiff,
+      points,
+      description: "",
+    });
+  }
+  if (standingsRows.length < 10) throw new Error("standings_data_empty");
+  return {
+    response: [{
+      league: {
+        id: 425,
+        name: "Syrian Premier League",
+        country: "Syria",
+        logo: "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png",
+        season: Number(season) || 2026,
+        standings: [standingsRows.sort((a, b) => Number(a.rank) - Number(b.rank))],
+      },
+    }],
+    source: "AFC",
+  };
+}
+
+async function fetchTheSportsDbSyriaFixtures(date: string): Promise<Record<string, unknown>[]> {
+  const url = new URL("https://www.thesportsdb.com/api/v1/json/123/eventsday.php");
+  url.searchParams.set("d", date);
+  url.searchParams.set("s", "Soccer");
+  url.searchParams.set("l", "5256");
+  const response = await fetch(url, {
+    headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) return [];
+  const body = await response.json() as Record<string, unknown>;
+  const events = Array.isArray(body.events) ? body.events as Record<string, unknown>[] : [];
+  return events.map((event) => {
+    const timestamp = String(event.strTimestamp ?? "");
+    const dateTime = timestamp
+      ? (/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(timestamp) ? timestamp : timestamp + "Z")
+      : String(event.dateEvent ?? date) + "T" + String(event.strTime ?? "00:00:00") + "Z";
+    const homeName = String(event.strHomeTeam ?? "—");
+    const awayName = String(event.strAwayTeam ?? "—");
+    return {
+      fixture: {
+        id: asNumber(event.idEvent) ?? espnStableTeamId(event.idEvent, homeName + awayName),
+        date: dateTime,
+        status: {
+          short: String(event.strStatus ?? "NS").toUpperCase(),
+          long: String(event.strStatus ?? "Not Started"),
+          elapsed: asNumber(event.intProgress ?? event.intElapsed),
+        },
+        venue: { name: String(event.strVenue ?? ""), city: String(event.strCity ?? "") },
+        referee: null,
+        timezone: "UTC",
+        timestamp: null,
+        periods: { first: null, second: null },
+        round: String(event.intRound ?? ""),
+      },
+      league: {
+        id: 425,
+        name: "Syrian Premier League",
+        country: "Syria",
+        logo: String(event.strLeagueBadge ?? "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png"),
+        flag: "",
+        season: Number(String(event.strSeason ?? "2026").slice(0, 4)),
+        round: String(event.intRound ?? ""),
+      },
+      teams: {
+        home: {
+          id: asNumber(event.idHomeTeam) ?? espnStableTeamId(event.idHomeTeam, homeName),
+          name: homeName,
+          logo: String(event.strHomeTeamBadge ?? ""),
+          winner: false,
+        },
+        away: {
+          id: asNumber(event.idAwayTeam) ?? espnStableTeamId(event.idAwayTeam, awayName),
+          name: awayName,
+          logo: String(event.strAwayTeamBadge ?? ""),
+          winner: false,
+        },
+      },
+      goals: { home: asNumber(event.intHomeScore), away: asNumber(event.intAwayScore) },
+    };
+  });
+}
+
+async function fetchEspnFixtures(
+  params: URLSearchParams,
+  view: string,
+): Promise<Record<string, unknown>> {
+  let timezone = params.get("timezone") || "UTC";
+  const today = (() => {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date());
+    } catch {
+      timezone = "UTC";
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date());
+    }
+  })();
+  const from = params.get("date") ?? params.get("from") ?? today;
+  const to = params.get("date") ?? params.get("to") ?? from;
+  const start = Date.parse(from + "T00:00:00Z");
+  const end = Date.parse(to + "T00:00:00Z");
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw new Error("fixture_date_range_invalid");
+  const dates: string[] = [];
+  for (let stamp = start; stamp <= end; stamp += 24 * 60 * 60 * 1000) {
+    dates.push(new Date(stamp).toISOString().slice(0, 10));
+  }
+  if (dates.length > 8) throw new Error("fixture_date_range_too_large");
+
+  const jobs = dates.flatMap((date) => ESPN_FIXTURE_LEAGUES.map((league) => ({ date, league })));
+  const fixtures: Record<string, unknown>[] = [];
+  let successfulScoreboards = 0;
+  let cursor = 0;
+  const workers = Array.from({ length: 8 }, async () => {
+    while (cursor < jobs.length) {
+      const job = jobs[cursor++];
+      try {
+        const url = new URL(`https://site.api.espn.com/apis/site/v2/sports/soccer/${job.league.slug}/scoreboard`);
+        url.searchParams.set("dates", job.date.replace(/-/g, ""));
+        const response = await fetch(url, {
+          headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; ROYALPlusSports/1.0)" },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok) continue;
+        const body = await response.json() as Record<string, unknown>;
+        successfulScoreboards++;
+        const league = (Array.isArray(body.leagues) ? body.leagues[0] : null) as Record<string, unknown> | null;
+        const events = Array.isArray(body.events) ? body.events as Record<string, unknown>[] : [];
+        if (!league) continue;
+        for (const event of events) {
+          const fixture = espnFixtureToApiFootball(event, league, job.league.country);
+          if (fixture) fixtures.push(fixture);
+        }
+      } catch {
+        // One unavailable ESPN competition must not blank the other competitions.
+      }
+    }
+  });
+  await Promise.all(workers);
+  if (successfulScoreboards === 0) throw new Error("fixtures_provider_unavailable");
+
+  for (const date of dates) {
+    try {
+      fixtures.push(...await fetchTheSportsDbSyriaFixtures(date));
+    } catch {
+      // Keep ESPN results available if the Syrian league source is unavailable.
+    }
+  }
+
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  const filtered = fixtures.filter((fixture) => {
+    const rawFixture = fixture.fixture as Record<string, unknown>;
+    const timestamp = Date.parse(String(rawFixture.date ?? ""));
+    if (!Number.isFinite(timestamp)) return false;
+    const localDate = formatter.format(new Date(timestamp));
+    return localDate >= from && localDate <= to;
+  });
+  const unique = new Map<string, Record<string, unknown>>();
+  for (const fixture of filtered) {
+    const rawFixture = fixture.fixture as Record<string, unknown>;
+    unique.set(String(rawFixture.id), fixture);
+  }
+  const response = [...unique.values()].sort((left, right) => {
+    const leftDate = Date.parse(String((left.fixture as Record<string, unknown>).date ?? ""));
+    const rightDate = Date.parse(String((right.fixture as Record<string, unknown>).date ?? ""));
+    return leftDate - rightDate;
+  });
+  return {
+    get: "fixtures",
+    parameters: { date: params.get("date"), from, to, timezone, view },
+    results: response.length,
+    response,
+    source: "ESPN+TheSportsDB",
+  };
+}
+
 function cacheTtlSeconds(
   resource: SportsResource,
   params: URLSearchParams,
