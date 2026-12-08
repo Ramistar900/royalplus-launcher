@@ -390,8 +390,8 @@ function espnFixtureToApiFootball(
   const leagueName = String(league.name ?? league.abbreviation ?? "Football");
   const shortStatus = espnFixtureStatus(statusValue);
   const rawDate = String(event.date ?? competition.date ?? "");
-  const fixtureDate = rawDate.replace(/T(\\d{2}:\\d{2})Z$/, "T$1:00Z")
-    .replace(/T(\\d{2}:\\d{2})([+-]\\d{2}:?\\d{2})$/, "T$1:00$2");
+  const fixtureDate = rawDate.replace(/T(\d{2}:\d{2})Z$/, "T$1:00Z")
+    .replace(/T(\d{2}:\d{2})([+-]\d{2}:?\d{2})$/, "T$1:00$2");
   const isNotStarted = shortStatus === "NS" || shortStatus === "PST" || shortStatus === "CANC";
   const season = event.season && typeof event.season === "object"
     ? asNumber((event.season as Record<string, unknown>).year) ?? 0
