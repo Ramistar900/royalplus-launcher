@@ -700,7 +700,7 @@ internal fun RoyalSportsScreen(language: String) {
             } finally {
                 loading = false
             }
-            delay(20 * 60 * 1000L)
+            delay(5 * 60 * 1000L)
         }
     }
 
