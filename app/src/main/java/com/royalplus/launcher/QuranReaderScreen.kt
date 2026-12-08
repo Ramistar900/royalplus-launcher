@@ -209,6 +209,10 @@ internal fun QuranReaderScreen(
     }
 
     LaunchedEffect(selectedSurah?.number, selectedReader) {
+        val keepMossadPlayback = selectedReader == "mossad" &&
+            selectedSurah?.number != null &&
+            activeAudioSurah == selectedSurah?.number &&
+            mossadController?.currentMediaItem?.mediaId?.startsWith("mossad:") == true
         if (activeAudioSurah > 0 &&
             (selectedReader != "mossad" || activeAudioSurah != selectedSurah?.number)
         ) {
@@ -219,12 +223,16 @@ internal fun QuranReaderScreen(
             runCatching { audioPlayer.reset() }
         }
         audioLoading = false
-        audioReady = false
-        audioPlaying = false
-        audioMessage = ""
+        audioReady = keepMossadPlayback
+        audioPlaying = keepMossadPlayback && mossadController?.isPlaying == true
+        audioMessage = if (keepMossadPlayback) {
+            "تستمر تلاوة عبد الرحمن مسعد عبر أقسام التطبيق"
+        } else ""
         currentAudioVerse = 0
-        activeAudioSurah = 0
-        activeTimings = emptyList()
+        if (!keepMossadPlayback) {
+            activeAudioSurah = 0
+            activeTimings = emptyList()
+        }
     }
 
     LaunchedEffect(Unit) {
