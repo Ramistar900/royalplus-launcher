@@ -388,15 +388,20 @@ function espnFixtureToApiFootball(
   const homeName = String(homeTeam.displayName ?? homeTeam.name ?? homeTeam.shortDisplayName ?? "—");
   const awayName = String(awayTeam.displayName ?? awayTeam.name ?? awayTeam.shortDisplayName ?? "—");
   const leagueName = String(league.name ?? league.abbreviation ?? "Football");
+  const shortStatus = espnFixtureStatus(statusValue);
+  const rawDate = String(event.date ?? competition.date ?? "");
+  const fixtureDate = rawDate.replace(/T(\\d{2}:\\d{2})Z$/, "T$1:00Z")
+    .replace(/T(\\d{2}:\\d{2})([+-]\\d{2}:?\\d{2})$/, "T$1:00$2");
+  const isNotStarted = shortStatus === "NS" || shortStatus === "PST" || shortStatus === "CANC";
   const season = event.season && typeof event.season === "object"
     ? asNumber((event.season as Record<string, unknown>).year) ?? 0
     : 0;
   return {
     fixture: {
       id: asNumber(event.id) ?? espnStableTeamId(event.uid ?? event.date, homeName + awayName),
-      date: String(event.date ?? competition.date ?? ""),
+      date: fixtureDate,
       status: {
-        short: espnFixtureStatus(statusValue),
+        short: shortStatus,
         long: String(statusType.detail ?? statusType.description ?? statusType.shortDetail ?? ""),
         elapsed: espnFixtureElapsed(statusValue),
       },
@@ -430,7 +435,7 @@ function espnFixtureToApiFootball(
         winner: away.winner === true,
       },
     },
-    goals: { home: asNumber(home.score), away: asNumber(away.score) },
+    goals: { home: isNotStarted ? null : asNumber(home.score), away: isNotStarted ? null : asNumber(away.score) },
   };
 }
 
