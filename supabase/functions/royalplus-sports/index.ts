@@ -610,7 +610,9 @@ async function fetchTheSportsDbLiveFixtures(): Promise<Record<string, unknown>[]
   });
   if (!response.ok) return [];
   const body = await response.json() as Record<string, unknown>;
-  const events = Array.isArray(body.livescore) ? body.livescore as Record<string, unknown>[] : [];
+  const events = Array.isArray(body.livescore)
+    ? (body.livescore as Record<string, unknown>[]).filter((event) => String(event.idLeague ?? "") === "5256")
+    : [];
   return events.map((event) => {
     const status = String(event.strStatus ?? "NS").toUpperCase();
     const timestamp = String(event.strTimestamp ?? "");
