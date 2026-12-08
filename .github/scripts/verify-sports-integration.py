@@ -68,7 +68,12 @@ assert "/functions/v1/royalplus-sports" in sports
 # Sports must be a first-party launcher destination; weather, audio and wallpapers are not replaced.
 assert "SPORTS" in home and "RoyalSportsScreen(language = selectedLanguage)" in home
 assert "sportsBall = true" in home and "royal_sports_luxe" in home
-assert "var selectedTab by remember { mutableStateOf(RoyalSportsTab.UPCOMING) }" in sports
+assert "var selectedTab by remember { mutableStateOf(RoyalSportsTab.LIVE) }" in sports
+assert 'arabic -> listOf("مباريات اليوم", "انتهت", "التصنيفات")' in sports
+assert "RoyalSportsTab.LIVE -> true" in sports
+assert "formatFixtureClock(fixture.date, TimeZone.getTimeZone(\"GMT\"))" in sports
+assert '"GMT "' in sports
+assert "جارية الآن • الشوط الأول" in sports and "جارية الآن • الشوط الثاني" in sports
 assert "Icons.Rounded.SportsSoccer" not in home
 assert "ACCESS_NETWORK_STATE" in manifest and "android.permission.INTERNET" in manifest
 assert 'android.permission.POST_NOTIFICATIONS' in manifest
@@ -84,7 +89,7 @@ assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
 assert 'const cacheKey = resource === "standings"' in backend
-assert "standings:espn-v1" in backend
+assert "standings:provider-v2" in backend
 assert "API_SPORTS_KEY" in backend and "x-apisports-key" in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
@@ -106,7 +111,7 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert "standings:espn-v1" in backend
+assert "standings:provider-v2" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
@@ -118,6 +123,9 @@ assert "fetchSofaScoreStandings" in backend
 assert '"X-Requested-With": "XMLHttpRequest"' in backend
 assert '"standings_v2_${competition.id}_${competition.season}"' in rankings
 assert '"425": {' in backend and 'tournamentId: "17243"' in backend
+assert 'requestedLeague === "425"' in backend
+assert "standings:provider-v2" in backend
+assert "upstreamUrl = new URL(\"https://v3.football.api-sports.io/standings\")" in backend
 assert "site.web.api.espn.com" in backend
 assert "img.sofascore.com" in sports
 assert "ESPN_STANDINGS_LEAGUES" in backend
