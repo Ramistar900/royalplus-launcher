@@ -5,17 +5,15 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsRepository.kt"
 SCREEN = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsScreen.kt"
-QURAN_READER = ROOT / "app/src/main/java/com/royalplus/launcher/QuranReaderScreen.kt"
 AUDIO_REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranAudioRepository.kt"
 QURAN_READER = ROOT / "app/src/main/java/com/royalplus/launcher/QuranReaderScreen.kt"
 
 repository = REPOSITORY.read_text(encoding="utf-8")
 screen = SCREEN.read_text(encoding="utf-8")
-quran_reader = QURAN_READER.read_text(encoding="utf-8")
 audio_repository = AUDIO_REPOSITORY.read_text(encoding="utf-8")
 quran_reader = QURAN_READER.read_text(encoding="utf-8")
 
-# Preserve the 17 existing selections and include the seven full-surah recordings
+# Preserve the existing selection catalog and include the seven full-surah recordings
 # published in Sheikh Abdulrahman Mossad's TVQuran collection.
 assert len(re.findall(r'QuranMossadSelection\("', repository)) == 23
 full_surahs = {
@@ -69,4 +67,4 @@ assert "isPreparing = false" in screen
 assert 'connection.contentType' in repository
 assert 'setRequestProperty("Referer", "https://tvquran.com/")' in repository
 
-print("Sheikh Abdulrahman Mossad audio catalog: 17 selections + 7 full surahs; playback and dynamic count guards passed.")
+print("Sheikh Abdulrahman Mossad audio catalog: 23 selections including seven full surahs; background playback and dynamic count guards passed.")
