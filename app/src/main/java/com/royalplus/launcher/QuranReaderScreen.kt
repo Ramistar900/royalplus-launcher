@@ -209,11 +209,12 @@ internal fun QuranReaderScreen(
     }
 
     LaunchedEffect(selectedSurah?.number, selectedReader) {
-        if (selectedReader == "mossad") {
-            if (activeAudioSurah > 0 && activeAudioSurah != selectedSurah?.number) {
-                runCatching { mossadController?.stop() }
-            }
-        } else {
+        if (activeAudioSurah > 0 &&
+            (selectedReader != "mossad" || activeAudioSurah != selectedSurah?.number)
+        ) {
+            runCatching { mossadController?.stop() }
+        }
+        if (selectedReader != "mossad") {
             runCatching { if (audioPlayer.isPlaying) audioPlayer.stop() }
             runCatching { audioPlayer.reset() }
         }
@@ -958,7 +959,7 @@ internal fun QuranReaderScreen(
                             audioMuted = shouldMute
                             runCatching {
                                 val volume = if (shouldMute) 0f else 1f
-                                if (selectedReader == "mossad") mossadController?.volume = volume
+                                if (selectedReader == "mossad") mossadController?.setVolume(volume)
                                 else audioPlayer.setVolume(volume, volume)
                             }
                         }.focusable(),
