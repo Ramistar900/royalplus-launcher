@@ -690,7 +690,7 @@ function cacheTtlSeconds(
 ): number {
   if (resource === "fifa_rankings") return 24 * 60 * 60;
   if (resource === "standings") return params.get("league") === "425" ? 6 * 60 * 60 : 20 * 60;
-  // Keep the shared 90/day provider budget bounded while preserving fresh live scores.
+  // Keep the shared free-source request budget bounded while preserving fresh live scores.
   if (view === "live" || params.get("live") === "all" || params.has("date")) return 5 * 60;
   if (view === "upcoming" || params.has("next")) return 3 * 60 * 60;
   if (view === "finished" || params.has("last")) return 6 * 60 * 60;
@@ -960,7 +960,7 @@ Deno.serve(async (req: Request) => {
           data: cached.payload,
           cache: { hit: true, stale: true, cached_at: cached.cached_at },
           quota: {
-            limit: 100,
+            limit: 1000,
             rolling_24h_remaining: budget.rolling_24h_remaining,
             utc_day_remaining: budget.utc_day_remaining,
             minute_remaining: budget.minute_remaining,
@@ -1022,7 +1022,7 @@ Deno.serve(async (req: Request) => {
         ? { source: params.get("league") === "425" ? "AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
         : {
           source: "ESPN+TheSportsDB",
-          limit: 100,
+          limit: 1000,
           rolling_24h_remaining: budget?.rolling_24h_remaining,
           utc_day_remaining: budget?.utc_day_remaining,
           minute_remaining: budget?.minute_remaining,
