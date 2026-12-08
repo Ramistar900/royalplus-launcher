@@ -113,7 +113,7 @@ async function fetchSofaScoreStandings(
 ): Promise<Record<string, unknown>> {
   const source = SOFASCORE_STANDINGS_LEAGUES[leagueId];
   if (!source) throw new Error("standings_source_unsupported");
-  const base = "https://www.sofascore.com/api/v1";
+  const base = "https://api.sofascore.com/api/v1";
   const headers = {
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9,ar;q=0.8",
@@ -1082,9 +1082,13 @@ Deno.serve(async (req: Request) => {
       if (ESPN_STANDINGS_LEAGUES[leagueId]) {
         payload = await fetchEspnStandings(leagueId, season);
       } else if (leagueId === "425") {
-        // The AFC's official Syrian Football Association page supplies all 14 teams.
-        // TheSportsDB is used only for available team badges; no suspended API key.
-        payload = await fetchAfcSyriaStandings(season);
+        // Prefer SofaScore's structured standings API. The AFC page parser remains
+        // an independent fallback if the JSON provider is temporarily unavailable.
+        try {
+          payload = await fetchSofaScoreStandings(leagueId, season);
+        } catch {
+          payload = await fetchAfcSyriaStandings(season);
+        }
       } else {
         payload = await fetchSofaScoreStandings(leagueId, season);
       }
