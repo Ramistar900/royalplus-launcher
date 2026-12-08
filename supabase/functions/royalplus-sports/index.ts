@@ -338,6 +338,8 @@ function espnFixtureStatus(status: Record<string, unknown>): string {
   if (/cancel/.test(detail) || String(type.name ?? "").toLowerCase().includes("canceled")) return "CANC";
   if (/half.?time|halftime/.test(detail)) return "HT";
   if (/extra.?time/.test(detail)) return "ET";
+  if (/(1st|first).*half/.test(detail)) return "1H";
+  if (/(2nd|second).*half/.test(detail)) return "2H";
   if (/penalt/.test(detail)) return "P";
   if (state === "post" || type.completed === true) return "FT";
   if (state === "pre") return "NS";
