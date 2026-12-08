@@ -451,7 +451,8 @@ Deno.serve(async (req: Request) => {
     return json({ error: "unsupported_resource" }, 400);
   }
   const resource = resourceValue as SportsResource;
-  if (resource === "fixtures" && !sportsKey) {
+  const requestedLeague = incoming.searchParams.get("league") ?? "";
+  if ((resource === "fixtures" || (resource === "standings" && requestedLeague === "425")) && !sportsKey) {
     return json({ error: "server_configuration_incomplete" }, 503);
   }
 
@@ -529,7 +530,7 @@ Deno.serve(async (req: Request) => {
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join("&");
   const cacheKey = resource === "standings"
-    ? `standings:espn-v1:${canonicalQuery}`
+    ? `standings:provider-v2:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
   if (cacheKey.length > 512) {
     return json({ error: "query_too_large" }, 400);
@@ -553,7 +554,7 @@ Deno.serve(async (req: Request) => {
       data: cached.payload,
       cache: { hit: true, stale: false, cached_at: cached.cached_at },
       quota: resource === "standings"
-        ? { source: "ESPN", cache_hit: true }
+        ? { source: params.get("league") === "425" ? "API-Sports" : "ESPN", cache_hit: true }
         : resource === "fifa_rankings"
         ? { source: "FIFA", cache_hit: true }
         : { limit: 100, cache_hit: true },
@@ -603,9 +604,37 @@ Deno.serve(async (req: Request) => {
     } else if (resource === "standings") {
       const leagueId = params.get("league") ?? "";
       const season = params.get("season") ?? "";
-      payload = ESPN_STANDINGS_LEAGUES[leagueId]
-        ? await fetchEspnStandings(leagueId, season)
-        : await fetchSofaScoreStandings(leagueId, season);
+      if (ESPN_STANDINGS_LEAGUES[leagueId]) {
+        payload = await fetchEspnStandings(leagueId, season);
+      } else if (leagueId === "425") {
+        // Syria's league was routed through SofaScore, which currently rejects
+        // server requests (403). Use the already-configured API-Football provider.
+        const upstreamUrl = new URL("https://v3.football.api-sports.io/standings");
+        upstreamUrl.search = canonicalQuery;
+        const upstream = await fetch(upstreamUrl, {
+          method: "GET",
+          headers: { "x-apisports-key": sportsKey! },
+          signal: AbortSignal.timeout(15000),
+        });
+        const bodyText = await upstream.text();
+        try {
+          payload = bodyText.trim() ? JSON.parse(bodyText) : {};
+        } catch {
+          throw new Error("standings_upstream_invalid_response");
+        }
+        if (!upstream.ok) throw new Error("standings_provider_error");
+        const resultRows = (payload as Record<string, unknown>).response;
+        if (!Array.isArray(resultRows) || resultRows.length === 0) {
+          throw new Error("standings_data_empty");
+        }
+        const first = resultRows[0] as Record<string, unknown>;
+        const league = first.league as Record<string, unknown> | undefined;
+        if (!Array.isArray(league?.standings) || league.standings.length === 0) {
+          throw new Error("standings_data_empty");
+        }
+      } else {
+        payload = await fetchSofaScoreStandings(leagueId, season);
+      }
     } else {
       const upstreamUrl = new URL(
         resource === "standings"
@@ -647,7 +676,7 @@ Deno.serve(async (req: Request) => {
       quota: resource === "fifa_rankings"
         ? { source: "FIFA", cache_ttl_seconds: ttlSeconds }
         : resource === "standings"
-        ? { source: "ESPN", cache_ttl_seconds: ttlSeconds }
+        ? { source: params.get("league") === "425" ? "API-Sports" : "ESPN", cache_ttl_seconds: ttlSeconds }
         : {
           limit: 100,
           rolling_24h_remaining: budget?.rolling_24h_remaining,
