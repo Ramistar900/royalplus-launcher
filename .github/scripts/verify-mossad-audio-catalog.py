@@ -46,9 +46,13 @@ assert "/ 17" not in quran_reader
 
 # Downloaded audio must support proper pause/resume and protect the async prepare state.
 assert "var isPreparing by remember" in screen
-assert "player.pause()" in screen
-assert "player.start()" in screen
-assert "prepared.start()" in screen
+assert "MediaController.Builder(context.applicationContext, token)" in screen
+assert "RoyalMusicPlaybackService::class.java" in screen
+assert "active.pause()" in screen or "controller?.pause()" in screen
+assert "active.play()" in screen or "controller?.play()" in screen
+assert "MediaController.releaseFuture(future)" in screen
+assert "onDispose" in screen
+assert "player.stop()" not in screen and "player.release()" not in screen
 assert "isPreparing = false" in screen
 assert 'connection.contentType' in repository
 assert 'setRequestProperty("Referer", "https://tvquran.com/")' in repository
