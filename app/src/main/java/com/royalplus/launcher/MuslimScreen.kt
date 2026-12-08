@@ -466,31 +466,50 @@ internal fun MuslimScreen(
             }
         }
 
-        // City selection is intentionally placed directly under the prayer timetable.
+        // Quick city choices are directly below the timetable for one-click switching.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(2, 3, 1, 13).forEach { cityIndex ->
+                val selected = selectedCityIndex == cityIndex
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) Color(0xFF3C321B) else Color(0xFF171B29))
+                        .border(1.dp, if (selected) RoyalColors.Gold else RoyalColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                        .clickable {
+                            selectedCityIndex = cityIndex
+                            prayerCityManuallySelected = true
+                        }
+                        .focusable()
+                        .padding(horizontal = 3.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        localizedPrayerCityName(cityIndex, language),
+                        color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
+                        fontSize = 9.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                 .background(Color(0xFF171B29))
-                .border(1.dp, RoyalColors.Gold.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                .border(1.dp, RoyalColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                 .clickable { showCityPicker = true }
                 .focusable()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(9.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    when (language) { "en" -> "Prayer timetable city"; "tr" -> "Namaz vakitleri şehri"; else -> "مدينة جدول مواقيت الصلاة" },
-                    color = RoyalColors.Muted, fontSize = 10.sp
-                )
-                Text(
-                    cityName.ifBlank { if (language == "en") "Current location" else if (language == "tr") "Mevcut konum" else "الموقع الحالي" },
-                    color = RoyalColors.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold
-                )
-            }
+            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
-                when (language) { "en" -> "Choose city  ›"; "tr" -> "Şehir seç  ›"; else -> "اختر المدينة  ‹" },
-                color = RoyalColors.Pearl, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                when (language) { "en" -> "More cities"; "tr" -> "Diğer şehirler"; else -> "مدن أخرى" },
+                color = RoyalColors.Pearl, fontSize = 11.sp, modifier = Modifier.weight(1f)
+            )
+            Text(
+                cityName.ifBlank { if (language == "en") "Current location" else if (language == "tr") "Mevcut konum" else "الموقع الحالي" },
+                color = RoyalColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold
             )
         }
 
