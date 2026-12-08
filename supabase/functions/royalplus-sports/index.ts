@@ -316,6 +316,15 @@ const ESPN_FIXTURE_LEAGUES: EspnFixtureLeague[] = [
   { slug: "caf.nations", country: "Africa" },
   { slug: "conmebol.america", country: "South America" },
   { slug: "afc.asian.cup", country: "Asia" },
+  { slug: "por.1", country: "Portugal" },
+  { slug: "bel.1", country: "Belgium" },
+  { slug: "sco.1", country: "Scotland" },
+  { slug: "usa.1", country: "United States" },
+  { slug: "bra.1", country: "Brazil" },
+  { slug: "arg.1", country: "Argentina" },
+  { slug: "jpn.1", country: "Japan" },
+  { slug: "aus.1", country: "Australia" },
+  { slug: "mex.1", country: "Mexico" },
 ];
 
 function espnFixtureStatus(status: Record<string, unknown>): string {
