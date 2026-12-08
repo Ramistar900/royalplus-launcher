@@ -1329,7 +1329,8 @@ private fun SportsFixtureCard(
                     maxLines = 1
                 )
                 Text(
-                    formatFixtureTime(fixture.date, arabic, turkish),
+                    (when { arabic -> "توقيت الجهاز"; turkish -> "Cihaz saati"; else -> "Device time" }) +
+                        " • " + formatFixtureTime(fixture.date, arabic, turkish),
                     color = RoyalColors.Muted,
                     fontSize = 9.sp,
                     maxLines = 1
