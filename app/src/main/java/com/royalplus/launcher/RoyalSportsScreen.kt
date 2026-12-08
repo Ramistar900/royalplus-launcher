@@ -1251,7 +1251,8 @@ private fun SportsFixtureCard(
         "1H" -> when { arabic -> "جارية الآن • الشوط الأول"; turkish -> "Şu an oynanıyor • 1. yarı"; else -> "Live now • First half" }
         "2H" -> when { arabic -> "جارية الآن • الشوط الثاني"; turkish -> "Şu an oynanıyor • 2. yarı"; else -> "Live now • Second half" }
         "ET" -> when { arabic -> "جارية الآن • وقت إضافي"; turkish -> "Şu an oynanıyor • Uzatma"; else -> "Live now • Extra time" }
-        "LIVE", "P" -> when { arabic -> "جارية الآن"; turkish -> "Şu an oynanıyor"; else -> "Live now" }
+        "LIVE" -> when { arabic -> "جارية الآن"; turkish -> "Şu an oynanıyor"; else -> "Live now" }
+        "P" -> when { arabic -> "جارية الآن • ركلات الترجيح"; turkish -> "Şu an oynanıyor • Penaltılar"; else -> "Live now • Penalties" }
         "HT" -> when {
             arabic -> "استراحة"
             turkish -> "Devre arası"
@@ -1338,7 +1339,7 @@ private fun SportsFixtureCard(
                     maxLines = 1
                 )
             }
-            if (fixture.elapsed != null && fixture.elapsed > 0 && fixture.status in setOf("1H", "2H", "ET", "LIVE")) {
+            if (fixture.elapsed != null && fixture.elapsed > 0 && fixture.status in setOf("1H", "2H", "ET", "LIVE", "P")) {
                 Text(fixture.elapsed.toString() + "'", color = Color(0xFFFFB36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
