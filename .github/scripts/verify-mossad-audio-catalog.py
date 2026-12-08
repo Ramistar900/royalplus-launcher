@@ -5,11 +5,13 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsRepository.kt"
 SCREEN = ROOT / "app/src/main/java/com/royalplus/launcher/QuranMossadSelectionsScreen.kt"
+QURAN_READER = ROOT / "app/src/main/java/com/royalplus/launcher/QuranReaderScreen.kt"
 AUDIO_REPOSITORY = ROOT / "app/src/main/java/com/royalplus/launcher/QuranAudioRepository.kt"
 QURAN_READER = ROOT / "app/src/main/java/com/royalplus/launcher/QuranReaderScreen.kt"
 
 repository = REPOSITORY.read_text(encoding="utf-8")
 screen = SCREEN.read_text(encoding="utf-8")
+quran_reader = QURAN_READER.read_text(encoding="utf-8")
 audio_repository = AUDIO_REPOSITORY.read_text(encoding="utf-8")
 quran_reader = QURAN_READER.read_text(encoding="utf-8")
 
@@ -53,6 +55,16 @@ assert "active.play()" in screen or "controller?.play()" in screen
 assert "MediaController.releaseFuture(future)" in screen
 assert "onDispose" in screen
 assert "player.stop()" not in screen and "player.release()" not in screen
+# The Quran reader routes only Mossad audio through the same service; leaving the
+# Quran screen releases its controller but does not stop the service-owned player.
+assert "MediaController.Builder(context.applicationContext, token)" in quran_reader
+assert 'if (selectedReader == "mossad") mossadController?.pause() else audioPlayer.pause()' in quran_reader
+assert 'setMediaId("mossad:" + selection.id)' in quran_reader
+assert "MediaController.releaseFuture(future)" in quran_reader
+assert "mossadController?.stop()" in quran_reader
+assert "mossadController?.setVolume(volume)" in quran_reader
+assert "DisposableEffect(context.applicationContext, selectedReader)" in quran_reader
+assert "onDispose" in quran_reader
 assert "isPreparing = false" in screen
 assert 'connection.contentType' in repository
 assert 'setRequestProperty("Referer", "https://tvquran.com/")' in repository
