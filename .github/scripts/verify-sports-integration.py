@@ -144,7 +144,7 @@ assert "site.web.api.espn.com" in backend
 assert "img.sofascore.com" in sports
 assert "ESPN_STANDINGS_LEAGUES" in backend
 assert "ESPN_FIXTURE_LEAGUES" in backend
-assert backend.count('{ slug: "') >= 24
+assert backend.count('{ slug: "') >= 31
 assert "fetchEspnFixtures(params, view)" in backend
 assert "fetchTheSportsDbSyriaFixtures(date)" in backend
 assert "fetchTheSportsDbLiveFixtures()" in backend
