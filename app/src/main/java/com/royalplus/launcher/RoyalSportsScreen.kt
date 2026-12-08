@@ -625,7 +625,7 @@ internal fun RoyalSportsScreen(language: String) {
     val context = LocalContext.current.applicationContext
     val arabic = language == "ar"
     val turkish = language == "tr"
-    var selectedTab by remember { mutableStateOf(RoyalSportsTab.UPCOMING) }
+    var selectedTab by remember { mutableStateOf(RoyalSportsTab.LIVE) }
     var loaded by remember { mutableStateOf<RoyalSportsLoadResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     var errorCode by remember { mutableStateOf<String?>(null) }
@@ -708,9 +708,9 @@ internal fun RoyalSportsScreen(language: String) {
         else -> "FOOTBALL"
     }
     val tabLabels = when {
-        arabic -> listOf("مباريات الآن", "لم تبدأ", "انتهت", "التصنيفات")
-        turkish -> listOf("Canlı", "Başlamadı", "Bitti", "Sıralamalar")
-        else -> listOf("Live now", "Upcoming", "Finished", "Rankings")
+        arabic -> listOf("مباريات اليوم", "انتهت", "التصنيفات")
+        turkish -> listOf("Bugünün maçları", "Bitti", "Sıralamalar")
+        else -> listOf("Today’s matches", "Finished", "Rankings")
     }
     val emptyLabel = when {
         arabic -> "لا توجد مباريات في هذا القسم حالياً"
@@ -844,7 +844,7 @@ internal fun RoyalSportsScreen(language: String) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val tabs = listOf(RoyalSportsTab.LIVE, RoyalSportsTab.UPCOMING, RoyalSportsTab.FINISHED, RoyalSportsTab.RANKINGS)
+                    val tabs = listOf(RoyalSportsTab.LIVE, RoyalSportsTab.FINISHED, RoyalSportsTab.RANKINGS)
                     tabs.forEachIndexed { index, tab ->
                         SportsTabButton(
                             label = tabLabels[index],
@@ -884,14 +884,16 @@ internal fun RoyalSportsScreen(language: String) {
                         Text(errorLabel, color = Color(0xFFFFB4A9), fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
 
-                    val wantedBucket = when (selectedTab) {
-                        RoyalSportsTab.LIVE -> RoyalSportsMatchBucket.LIVE
-                        RoyalSportsTab.UPCOMING -> RoyalSportsMatchBucket.NOT_STARTED
-                        RoyalSportsTab.FINISHED -> RoyalSportsMatchBucket.PLAYED
-                        RoyalSportsTab.RANKINGS -> error("rankings_have_no_fixture_bucket")
+                    // "Today's matches" deliberately combines scheduled and live fixtures.
+                    // The API query is scoped to the device-local calendar day and timezone.
+                    val selectedFixtures = result?.fixtures.orEmpty().filter { fixture ->
+                        when (selectedTab) {
+                            RoyalSportsTab.LIVE -> true
+                            RoyalSportsTab.UPCOMING -> sportsMatchBucket(fixture.status) == RoyalSportsMatchBucket.NOT_STARTED
+                            RoyalSportsTab.FINISHED -> sportsMatchBucket(fixture.status) == RoyalSportsMatchBucket.PLAYED
+                            RoyalSportsTab.RANKINGS -> false
+                        }
                     }
-                    val selectedFixtures = result?.fixtures.orEmpty()
-                        .filter { sportsMatchBucket(it.status) == wantedBucket }
                     val orderedFixtures = if (selectedTab == RoyalSportsTab.FINISHED) {
                         selectedFixtures.sortedByDescending { it.date }
                     } else {
@@ -1246,11 +1248,10 @@ private fun SportsFixtureCard(
 ) {
     val shape = RoundedCornerShape(15.dp)
     val statusText = when (fixture.status) {
-        "1H", "2H", "ET", "LIVE", "P" -> when {
-            arabic -> "مباشر"
-            turkish -> "Canlı"
-            else -> "LIVE"
-        }
+        "1H" -> when { arabic -> "جارية الآن • الشوط الأول"; turkish -> "Şu an oynanıyor • 1. yarı"; else -> "Live now • First half" }
+        "2H" -> when { arabic -> "جارية الآن • الشوط الثاني"; turkish -> "Şu an oynanıyor • 2. yarı"; else -> "Live now • Second half" }
+        "ET" -> when { arabic -> "جارية الآن • وقت إضافي"; turkish -> "Şu an oynanıyor • Uzatma"; else -> "Live now • Extra time" }
+        "LIVE", "P" -> when { arabic -> "جارية الآن"; turkish -> "Şu an oynanıyor"; else -> "Live now" }
         "HT" -> when {
             arabic -> "استراحة"
             turkish -> "Devre arası"
@@ -1328,6 +1329,12 @@ private fun SportsFixtureCard(
                     formatFixtureTime(fixture.date, arabic, turkish),
                     color = RoyalColors.Muted,
                     fontSize = 9.sp,
+                    maxLines = 1
+                )
+                Text(
+                    "GMT " + formatFixtureClock(fixture.date, TimeZone.getTimeZone("GMT")),
+                    color = RoyalColors.Muted.copy(alpha = 0.85f),
+                    fontSize = 8.sp,
                     maxLines = 1
                 )
             }
@@ -1785,6 +1792,18 @@ private fun SportsLeagueHeader(
                 .padding(horizontal = 9.dp, vertical = 6.dp)
         )
     }
+}
+
+private fun formatFixtureClock(value: String, zone: TimeZone): String {
+    if (value.isBlank()) return "—"
+    return try {
+        val normalized = value.replace(Regex("([+-]\\d{2}):(\\d{2})$"), "$1$2")
+            .replace(Regex("Z$"), "+0000")
+        val input = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US)
+        input.isLenient = false
+        val date = input.parse(normalized) ?: return "—"
+        SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone }.format(date)
+    } catch (_: Exception) { "—" }
 }
 
 private fun formatFixtureTime(value: String, arabic: Boolean, turkish: Boolean): String {
