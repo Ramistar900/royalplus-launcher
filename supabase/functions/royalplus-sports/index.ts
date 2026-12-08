@@ -347,8 +347,8 @@ function espnFixtureStatus(status: Record<string, unknown>): string {
   if (/extra.?time/.test(detail)) return "ET";
   if (/(1st|first).*half/.test(detail)) return "1H";
   if (/(2nd|second).*half/.test(detail)) return "2H";
-  if (/penalt/.test(detail)) return "P";
   if (state === "post" || type.completed === true) return "FT";
+  if (/penalt/.test(detail) && state === "in") return "P";
   if (state === "pre") return "NS";
   if (state === "in") return period === 1 ? "1H" : period === 2 ? "2H" : "LIVE";
   return "NS";
