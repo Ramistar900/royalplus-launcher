@@ -120,7 +120,9 @@ internal object RoyalSportsProviderImageCache {
         val sofaScoreTeamImage = uri.host.equals("img.sofascore.com", ignoreCase = true) &&
             uri.path.startsWith("/api/v1/team/") &&
             uri.path.endsWith("/image")
-        secure && (apiSportsImage || fifaFlag || espnTeamImage || sofaScoreTeamImage)
+        val theSportsDbBadge = uri.host.equals("r2.thesportsdb.com", ignoreCase = true) &&
+            uri.path.matches(Regex("/images/media/(team|league)/badge/.+\\.png(?:/tiny)?"))
+        secure && (apiSportsImage || fifaFlag || espnTeamImage || sofaScoreTeamImage || theSportsDbBadge)
     }.getOrDefault(false)
 
     suspend fun load(url: String): Bitmap? = withContext(Dispatchers.IO) {
