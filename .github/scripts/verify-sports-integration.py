@@ -11,10 +11,11 @@ MUSLIM = ROOT / "app/src/main/java/com/royalplus/launcher/MuslimScreen.kt"
 BACKEND = ROOT / "supabase/functions/royalplus-sports/index.ts"
 CACHE_MIGRATION = ROOT / "supabase/migrations/20261112043947_royalplus_sports_response_cache.sql"
 PUBLIC_RPC_MIGRATION = ROOT / "supabase/migrations/20261112045800_royalplus_sports_public_budget_rpc.sql"
-QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
+LEGACY_QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
+QUOTA_MIGRATION = ROOT / "supabase/migrations/20261208000100_royalplus_sports_free_source_budget_1000.sql"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM):
+for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, LEGACY_QUOTA_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM):
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
@@ -60,6 +61,7 @@ assert "Icons.Rounded.SportsSoccer" not in sports
 for other_sport in ("Basketball", "Tennis", "Volleyball", "Cricket", "Baseball"):
     assert other_sport.lower() not in sports.lower(), f"Unexpected sport category: {other_sport}"
 assert "site.api.espn.com" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
+assert "5 * 60" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 assert '"/standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8") or '"standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 manifest = MANIFEST.read_text(encoding="utf-8")
 backend = BACKEND.read_text(encoding="utf-8")
@@ -83,6 +85,7 @@ assert "var selectedTab by remember { mutableStateOf(RoyalSportsTab.LIVE) }" in 
 assert 'arabic -> listOf("مباريات اليوم", "انتهت", "التصنيفات")' in sports
 assert "RoyalSportsTab.LIVE -> true" in sports
 assert "formatFixtureClock(fixture.date, TimeZone.getTimeZone(\"GMT\"))" in sports
+assert "delay(5 * 60 * 1000L)" in sports
 assert '"GMT "' in sports
 assert "جارية الآن • الشوط الأول" in sports and "جارية الآن • الشوط الثاني" in sports
 assert "Icons.Rounded.SportsSoccer" not in home
@@ -155,10 +158,10 @@ assert 'if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—"' in ran
 assert '"uefa.champions"' in backend
 assert '"afc.asian.cup"' in backend
 assert 'resource === "fixtures"' in backend
-assert "limit: 100" in backend and "limit: 90" not in backend
-assert "100 - v_rolling_count" in quota_migration
-assert "v_rolling_count < 100 and v_daily_count < 100 and v_minute_count < 8" in quota_migration
-assert "'limit', 100" in quota_migration
+assert "limit: 1000" in backend and "limit: 90" not in backend
+assert "1000 - v_rolling_count" in quota_migration
+assert "v_rolling_count < 1000 and v_daily_count < 1000 and v_minute_count < 8" in quota_migration
+assert "'limit', 1000" in quota_migration
 
 # The response cache is private to the service role.
 assert "enable row level security" in migration.lower()
