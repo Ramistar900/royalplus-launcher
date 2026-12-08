@@ -337,7 +337,7 @@ function espnFixtureStatus(status: Record<string, unknown>): string {
 }
 
 function espnFixtureElapsed(status: Record<string, unknown>): number | null {
-  const match = String(status.displayClock ?? "").match(/(\\d{1,3})/);
+  const match = String(status.displayClock ?? "").match(/(\d{1,3})/);
   if (match) return Number(match[1]);
   const clock = asNumber(status.clock);
   return clock === null ? null : Math.floor(clock / 60);
@@ -425,8 +425,8 @@ function espnFixtureToApiFootball(
 
 function normalizedHtmlText(value: string): string {
   return value
-    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -434,7 +434,7 @@ function normalizedHtmlText(value: string): string {
     .replace(/&#39;|&#x27;|&apos;/gi, "'")
     .replace(/&ndash;/gi, "–")
     .replace(/&mdash;/gi, "—")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -454,17 +454,17 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
   ]);
   if (!pageResponse.ok) throw new Error("standings_provider_error");
   const html = await pageResponse.text();
-  const tableMatches = [...html.matchAll(/<table\\b[^>]*>([\\s\\S]*?)<\\/table>/gi)];
-  const tableMatch = tableMatches.find((match) => /<t[dh][^>]*>\\s*MP\\s*<\\/t[dh]>/i.test(match[1]) &&
-    /<t[dh][^>]*>\\s*GD\\s*<\\/t[dh]>/i.test(match[1]));
+  const tableMatches = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
+  const tableMatch = tableMatches.find((match) => /<t[dh][^>]*>\s*MP\s*<\/t[dh]>/i.test(match[1]) &&
+    /<t[dh][^>]*>\s*GD\s*<\/t[dh]>/i.test(match[1]));
   if (!tableMatch) throw new Error("standings_data_empty");
-  const rawRows = [...tableMatch[1].matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
+  const rawRows = [...tableMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
   const teamBody = teamsResponse?.ok
     ? await teamsResponse.json().catch(() => ({})) as Record<string, unknown>
     : {};
   const teamCatalog = Array.isArray(teamBody.teams) ? teamBody.teams as Record<string, unknown>[] : [];
   const normalize = (value: string) => value.toLowerCase()
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "");
   const aliases: Record<string, string> = {
     alkarama: "alkaramah",
@@ -479,12 +479,12 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
   };
   const standingsRows: Record<string, unknown>[] = [];
   for (const rawRow of rawRows.slice(1)) {
-    const cells = [...rawRow[1].matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map((match) => match[1]);
+    const cells = [...rawRow[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((match) => match[1]);
     if (cells.length < 4) continue;
     const firstCellText = normalizedHtmlText(cells[0]);
-    const rankText = cells[0].match(/<p[^>]*>\\s*(\\d+)\\s*<\\/p>/i)?.[1] ?? firstCellText.match(/^\\d+/)?.[0] ?? "";
+    const rankText = cells[0].match(/<p[^>]*>\s*(\d+)\s*<\/p>/i)?.[1] ?? firstCellText.match(/^\d+/)?.[0] ?? "";
     const rank = Number(rankText);
-    const teamName = firstCellText.replace(/^\\d+\\s*/, "").trim();
+    const teamName = firstCellText.replace(/^\d+\s*/, "").trim();
     const played = Number(normalizedHtmlText(cells[1]));
     const goalsDiff = Number(normalizedHtmlText(cells[2]));
     const points = Number(normalizedHtmlText(cells[3]));
@@ -538,7 +538,7 @@ async function fetchTheSportsDbSyriaFixtures(date: string): Promise<Record<strin
   return events.map((event) => {
     const timestamp = String(event.strTimestamp ?? "");
     const dateTime = timestamp
-      ? (/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(timestamp) ? timestamp : timestamp + "Z")
+      ? (/[zZ]|[+-]\d{2}:?\d{2}$/.test(timestamp) ? timestamp : timestamp + "Z")
       : String(event.dateEvent ?? date) + "T" + String(event.strTime ?? "00:00:00") + "Z";
     const homeName = String(event.strHomeTeam ?? "—");
     const awayName = String(event.strAwayTeam ?? "—");
