@@ -51,6 +51,7 @@ assert "RoyalMusicPlaybackService::class.java" in screen
 assert "active.pause()" in screen or "controller?.pause()" in screen
 assert "active.play()" in screen or "controller?.play()" in screen
 assert "MediaController.releaseFuture(future)" in screen
+assert 'setMediaId("mossad:" + selection.id)' in screen
 assert "onDispose" in screen
 assert "player.stop()" not in screen and "player.release()" not in screen
 # The Quran reader routes only Mossad audio through the same service; leaving the
