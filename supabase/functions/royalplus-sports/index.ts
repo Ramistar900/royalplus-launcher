@@ -455,8 +455,8 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
   if (!pageResponse.ok) throw new Error("standings_provider_error");
   const html = await pageResponse.text();
   const tableMatches = [...html.matchAll(/<table\\b[^>]*>([\\s\\S]*?)<\\/table>/gi)];
-  const tableMatch = tableMatches.find((match) => /<th[^>]*>\\s*MP\\s*<\\/th>/i.test(match[1]) &&
-    /<th[^>]*>\\s*GD\\s*<\\/th>/i.test(match[1]));
+  const tableMatch = tableMatches.find((match) => /<t[dh][^>]*>\\s*MP\\s*<\\/t[dh]>/i.test(match[1]) &&
+    /<t[dh][^>]*>\\s*GD\\s*<\\/t[dh]>/i.test(match[1]));
   if (!tableMatch) throw new Error("standings_data_empty");
   const rawRows = [...tableMatch[1].matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
   const teamBody = teamsResponse?.ok
