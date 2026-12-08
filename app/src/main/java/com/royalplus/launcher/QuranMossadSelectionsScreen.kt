@@ -242,6 +242,7 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                                                 runCatching {
                                                     val active = controller ?: error("audio_controller_not_connected")
                                                     val item = MediaItem.Builder()
+                                                        .setMediaId("mossad:" + selection.id)
                                                         .setUri(Uri.fromFile(file))
                                                         .setMediaMetadata(
                                                             MediaMetadata.Builder().setTitle(selection.title).build()
