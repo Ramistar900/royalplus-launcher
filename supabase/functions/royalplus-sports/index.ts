@@ -687,7 +687,7 @@ function cacheTtlSeconds(
   view: string,
 ): number {
   if (resource === "fifa_rankings") return 24 * 60 * 60;
-  if (resource === "standings") return 20 * 60;
+  if (resource === "standings") return params.get("league") === "425" ? 6 * 60 * 60 : 20 * 60;
   // Keep the shared 90/day provider budget bounded while preserving fresh live scores.
   if (view === "live" || params.get("live") === "all" || params.has("date")) return 20 * 60;
   if (view === "upcoming" || params.has("next")) return 3 * 60 * 60;
