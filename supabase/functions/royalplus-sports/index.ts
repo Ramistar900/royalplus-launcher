@@ -325,6 +325,13 @@ const ESPN_FIXTURE_LEAGUES: EspnFixtureLeague[] = [
   { slug: "jpn.1", country: "Japan" },
   { slug: "aus.1", country: "Australia" },
   { slug: "mex.1", country: "Mexico" },
+  { slug: "gre.1", country: "Greece" },
+  { slug: "swe.1", country: "Sweden" },
+  { slug: "nor.1", country: "Norway" },
+  { slug: "den.1", country: "Denmark" },
+  { slug: "aut.1", country: "Austria" },
+  { slug: "sui.1", country: "Switzerland" },
+  { slug: "rus.1", country: "Russia" },
 ];
 
 function espnFixtureStatus(status: Record<string, unknown>): string {
