@@ -4,8 +4,16 @@ import com.royal.adaptive.LocalRoyalAdaptiveProfile
 
 import com.royalplus.launcher.royalsounds.RoyalUiSound
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import java.util.concurrent.Executor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +56,6 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val player = remember { MediaPlayer() }
     var downloaded by remember {
         mutableStateOf(QuranMossadSelectionsRepository.downloadedIds(context.applicationContext))
     }
@@ -56,26 +63,54 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
     var playingId by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var isPreparing by remember { mutableStateOf(false) }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
     var status by remember { mutableStateOf("نزّل التلاوة أولاً لتصبح متاحة للتشغيل دون إنترنت") }
 
-    DisposableEffect(player) {
-        player.setOnCompletionListener {
-            isPlaying = false
-            isPreparing = false
-            playingId = null
-            status = "انتهت التلاوة"
+    // Use the same app-wide MediaSession as ROYAL MUSIC. Releasing this screen's
+    // controller must never stop or release the service-owned player.
+    DisposableEffect(context.applicationContext) {
+        val token = SessionToken(context.applicationContext, ComponentName(context, RoyalMusicPlaybackService::class.java))
+        val future = MediaController.Builder(context.applicationContext, token).buildAsync()
+        val executor = Executor { command -> Handler(Looper.getMainLooper()).post(command) }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+                if (playing) isPreparing = false
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isPreparing = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_ENDED) {
+                    isPlaying = false
+                    isPreparing = false
+                    playingId = null
+                    status = "انتهت التلاوة"
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                isPlaying = false
+                isPreparing = false
+                status = "تعذر تشغيل الملف الصوتي"
+            }
         }
-        player.setOnErrorListener { _, _, _ ->
-            isPlaying = false
-            isPreparing = false
-            playingId = null
-            status = "تعذر تشغيل الملف الصوتي"
-            true
-        }
+        future.addListener({
+            runCatching {
+                val connected = future.get()
+                controller = connected
+                connected.addListener(listener)
+                isPlaying = connected.isPlaying
+                isPreparing = connected.playbackState == Player.STATE_BUFFERING
+                val title = connected.currentMediaItem?.mediaMetadata?.title?.toString()
+                if (title != null) {
+                    playingId = QuranMossadSelectionsRepository.selections.firstOrNull { it.title == title }?.id
+                }
+            }.onFailure {
+                status = "تعذر الاتصال بمشغّل ROYAL AUDIO"
+            }
+        }, executor)
         onDispose {
-            runCatching { if (player.isPlaying) player.stop() }
-            runCatching { player.reset() }
-            runCatching { player.release() }
+            controller?.removeListener(listener)
+            MediaController.releaseFuture(future)
+            controller = null
         }
     }
 
@@ -174,7 +209,7 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                                             status = "جارٍ تجهيز التلاوة…"
                                         } else if (isCurrent && isPlaying) {
                                             runCatching {
-                                                player.pause()
+                                                controller?.pause()
                                                 isPlaying = false
                                                 status = "متوقفة مؤقتاً • ${selection.title}"
                                             }.onFailure {
@@ -183,7 +218,7 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                                             }
                                         } else if (isCurrent && !isPlaying && !isPreparing) {
                                             runCatching {
-                                                player.start()
+                                                controller?.play()
                                                 isPlaying = true
                                                 status = "تعمل الآن دون إنترنت • ${selection.title}"
                                             }.onFailure {
@@ -197,25 +232,19 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                                                 status = "الملف غير مكتمل؛ أعد تنزيل التلاوة"
                                             } else {
                                                 runCatching {
-                                                    player.reset()
-                                                    player.setAudioAttributes(
-                                                        AudioAttributes.Builder()
-                                                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                            .build()
-                                                    )
-                                                    player.setDataSource(file.absolutePath)
+                                                    val active = controller ?: error("audio_controller_not_connected")
+                                                    val item = MediaItem.Builder()
+                                                        .setUri(Uri.fromFile(file))
+                                                        .setMediaMetadata(
+                                                            MediaMetadata.Builder().setTitle(selection.title).build()
+                                                        )
+                                                        .build()
+                                                    active.setMediaItem(item)
                                                     playingId = selection.id
                                                     isPlaying = false
                                                     isPreparing = true
-                                                    player.setOnPreparedListener { prepared ->
-                                                        isPreparing = false
-                                                        prepared.start()
-                                                        playingId = selection.id
-                                                        isPlaying = true
-                                                        status = "تعمل الآن دون إنترنت • ${selection.title}"
-                                                    }
-                                                    player.prepareAsync()
+                                                    active.prepare()
+                                                    active.play()
                                                     status = "جارٍ تجهيز التلاوة…"
                                                 }.onFailure {
                                                     isPreparing = false
