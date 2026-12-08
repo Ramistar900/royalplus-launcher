@@ -146,7 +146,7 @@ assert "ESPN_STANDINGS_LEAGUES" in backend
 assert "ESPN_FIXTURE_LEAGUES" in backend
 assert backend.count('{ slug: "') >= 31
 assert "fetchEspnFixtures(params, view)" in backend
-assert "fetchTheSportsDbSyriaFixtures(date)" in backend
+assert "fetchTheSportsDbSyriaFixtures(from)" in backend
 assert "fetchTheSportsDbLiveFixtures()" in backend
 assert 'String(event.idLeague ?? "") === "5256"' in backend
 assert "fetchAfcSyriaStandings" in backend
