@@ -615,14 +615,14 @@ async function fetchTheSportsDbLiveFixtures(): Promise<Record<string, unknown>[]
     const status = String(event.strStatus ?? "NS").toUpperCase();
     const timestamp = String(event.strTimestamp ?? "");
     const dateTime = timestamp
-      ? (/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(timestamp) ? timestamp : timestamp + "Z")
+      ? (/[zZ]|[+-]\d{2}:?\d{2}$/.test(timestamp) ? timestamp : timestamp + "Z")
       : String(event.dateEvent ?? "") + "T" + String(event.strEventTime ?? "00:00:00") + "Z";
     const homeName = String(event.strHomeTeam ?? "—");
     const awayName = String(event.strAwayTeam ?? "—");
     const leagueId = String(event.idLeague ?? "");
     const isNotStarted = status === "NS" || status === "TBD" || status === "PST" || status === "CANC";
     const progress = String(event.strProgress ?? "");
-    const elapsed = asNumber(progress.match(/\\d{1,3}/)?.[0]);
+    const elapsed = asNumber(progress.match(/\d{1,3}/)?.[0]);
     return {
       fixture: {
         id: asNumber(event.idEvent) ?? espnStableTeamId(event.idEvent, homeName + awayName),
