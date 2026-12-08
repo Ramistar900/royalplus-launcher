@@ -454,7 +454,9 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
   ]);
   if (!pageResponse.ok) throw new Error("standings_provider_error");
   const html = await pageResponse.text();
-  const tableMatch = html.match(/<table\\b[^>]*>([\\s\\S]*?)<\\/table>/i);
+  const tableMatches = [...html.matchAll(/<table\\b[^>]*>([\\s\\S]*?)<\\/table>/gi)];
+  const tableMatch = tableMatches.find((match) => /<th[^>]*>\\s*MP\\s*<\\/th>/i.test(match[1]) &&
+    /<th[^>]*>\\s*GD\\s*<\\/th>/i.test(match[1]));
   if (!tableMatch) throw new Error("standings_data_empty");
   const rawRows = [...tableMatch[1].matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
   const teamBody = teamsResponse?.ok
@@ -470,7 +472,7 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
     alnwaair: "nawair",
     alnwair: "nawair",
     qamishlisc: "qamishli",
-    alahlidamascus: "damascusalahi",
+    alahlidamascus: "damascusalahl",
     alfoutoua: "alfotuwa",
     altaliya: "taliya",
     hutteensc: "hutteen",
@@ -644,9 +646,9 @@ async function fetchEspnFixtures(
   await Promise.all(workers);
   if (successfulScoreboards === 0) throw new Error("fixtures_provider_unavailable");
 
-  for (const date of dates) {
+  if (params.has("date")) {
     try {
-      fixtures.push(...await fetchTheSportsDbSyriaFixtures(date));
+      fixtures.push(...await fetchTheSportsDbSyriaFixtures(from));
     } catch {
       // Keep ESPN results available if the Syrian league source is unavailable.
     }
