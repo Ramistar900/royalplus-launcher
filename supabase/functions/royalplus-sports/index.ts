@@ -929,7 +929,7 @@ Deno.serve(async (req: Request) => {
   }
   const resource = resourceValue as SportsResource;
 
-  // "view" controls cache policy only; it is never forwarded to API-Football.
+  // "view" controls cache policy only; it is never forwarded to upstream scoreboards.
   const view = incoming.searchParams.get("view") ?? "";
   if (resource === "fixtures" && !["", "live", "upcoming", "finished"].includes(view)) {
     return json({ error: "unsupported_fixture_view" }, 400);
