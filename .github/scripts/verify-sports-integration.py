@@ -24,8 +24,9 @@ home = HOME.read_text(encoding="utf-8")
 muslim = MUSLIM.read_text(encoding="utf-8")
 
 # Muslim prayer city selection sits immediately below the seven-day timetable.
-assert "Prayer timetable city" in muslim
-assert muslim.index('val prayerColumns = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")') < muslim.index("Prayer timetable city")
+assert "listOf(2, 3, 1, 13)" in muslim
+assert "More cities" in muslim
+assert muslim.index('val prayerColumns = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")') < muslim.index("listOf(2, 3, 1, 13)")
 for city in ("دمشق", "مكة المكرمة", "إسطنبول", "القاهرة", "الإسكندرية", "بيروت", "عمّان", "القدس", "الكويت", "الدوحة", "أبوظبي", "دبي", "تونس"):
     assert city in muslim, f"Missing prayer city: {city}"
 assert "PrayerTimesRepository.fetch(" in muslim
