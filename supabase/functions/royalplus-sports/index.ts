@@ -602,6 +602,72 @@ async function fetchTheSportsDbSyriaFixtures(date: string): Promise<Record<strin
   });
 }
 
+
+async function fetchTheSportsDbLiveFixtures(): Promise<Record<string, unknown>[]> {
+  const response = await fetch("https://www.thesportsdb.com/api/v1/json/123/livescore.php?s=Soccer", {
+    headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) return [];
+  const body = await response.json() as Record<string, unknown>;
+  const events = Array.isArray(body.livescore) ? body.livescore as Record<string, unknown>[] : [];
+  return events.map((event) => {
+    const status = String(event.strStatus ?? "NS").toUpperCase();
+    const timestamp = String(event.strTimestamp ?? "");
+    const dateTime = timestamp
+      ? (/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(timestamp) ? timestamp : timestamp + "Z")
+      : String(event.dateEvent ?? "") + "T" + String(event.strEventTime ?? "00:00:00") + "Z";
+    const homeName = String(event.strHomeTeam ?? "—");
+    const awayName = String(event.strAwayTeam ?? "—");
+    const leagueId = String(event.idLeague ?? "");
+    const isNotStarted = status === "NS" || status === "TBD" || status === "PST" || status === "CANC";
+    const progress = String(event.strProgress ?? "");
+    const elapsed = asNumber(progress.match(/\\d{1,3}/)?.[0]);
+    return {
+      fixture: {
+        id: asNumber(event.idEvent) ?? espnStableTeamId(event.idEvent, homeName + awayName),
+        date: dateTime,
+        status: { short: status, long: status, elapsed },
+        venue: { name: "", city: "" },
+        referee: null,
+        timezone: "UTC",
+        timestamp: null,
+        periods: { first: null, second: null },
+        round: "",
+      },
+      league: {
+        id: leagueId === "5256" ? 425 : asNumber(leagueId) ?? 0,
+        name: String(event.strLeague ?? "Football"),
+        country: String(event.strCountry ?? (leagueId === "5256" ? "Syria" : "")),
+        logo: leagueId === "5256"
+          ? "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png"
+          : "",
+        flag: "",
+        season: 0,
+        round: "",
+      },
+      teams: {
+        home: {
+          id: asNumber(event.idHomeTeam) ?? espnStableTeamId(event.idHomeTeam, homeName),
+          name: homeName,
+          logo: String(event.strHomeTeamBadge ?? ""),
+          winner: false,
+        },
+        away: {
+          id: asNumber(event.idAwayTeam) ?? espnStableTeamId(event.idAwayTeam, awayName),
+          name: awayName,
+          logo: String(event.strAwayTeamBadge ?? ""),
+          winner: false,
+        },
+      },
+      goals: {
+        home: isNotStarted ? null : asNumber(event.intHomeScore),
+        away: isNotStarted ? null : asNumber(event.intAwayScore),
+      },
+    };
+  });
+}
+
 async function fetchEspnFixtures(
   params: URLSearchParams,
   view: string,
@@ -665,8 +731,9 @@ async function fetchEspnFixtures(
   if (params.has("date")) {
     try {
       fixtures.push(...await fetchTheSportsDbSyriaFixtures(from));
+      fixtures.push(...await fetchTheSportsDbLiveFixtures());
     } catch {
-      // Keep ESPN results available if the Syrian league source is unavailable.
+      // Keep ESPN results available if TheSportsDB is unavailable.
     }
   }
 
