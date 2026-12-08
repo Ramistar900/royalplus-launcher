@@ -147,6 +147,8 @@ assert "ESPN_FIXTURE_LEAGUES" in backend
 assert backend.count('{ slug: "') >= 24
 assert "fetchEspnFixtures(params, view)" in backend
 assert "fetchTheSportsDbSyriaFixtures(date)" in backend
+assert "fetchTheSportsDbLiveFixtures()" in backend
+assert 'String(event.idLeague ?? "") === "5256"' in backend
 assert "fetchAfcSyriaStandings" in backend
 assert "https://www.the-afc.com/en/livescores/asian_leagues/association/MA37" in backend
 assert "https://www.thesportsdb.com/api/v1/json/123/eventsday.php" in backend
