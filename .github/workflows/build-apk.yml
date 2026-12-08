@@ -336,7 +336,7 @@ jobs:
               TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}-translation-sync"
               TITLE="ROYAL+ Launcher • Translation Speech Sync Test"
             else
-              TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}"
+              TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}-${GITHUB_SHA:0:7}"
               TITLE="ROYAL+ Launcher • PR #${PULL_REQUEST_NUMBER} Compact ARM Test"
             fi
           elif [[ "$GITHUB_REF" == "refs/heads/feature/sports-original-graphics" ]]; then
