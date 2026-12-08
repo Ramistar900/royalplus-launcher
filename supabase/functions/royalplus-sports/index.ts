@@ -430,7 +430,6 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const sportsKey = Deno.env.get("API_SPORTS_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: "server_configuration_incomplete" }, 503);
   }
@@ -451,10 +450,6 @@ Deno.serve(async (req: Request) => {
     return json({ error: "unsupported_resource" }, 400);
   }
   const resource = resourceValue as SportsResource;
-  const requestedLeague = incoming.searchParams.get("league") ?? "";
-  if ((resource === "fixtures" || (resource === "standings" && requestedLeague === "425")) && !sportsKey) {
-    return json({ error: "server_configuration_incomplete" }, 503);
-  }
 
   // "view" controls cache policy only; it is never forwarded to API-Football.
   const view = incoming.searchParams.get("view") ?? "";
@@ -530,7 +525,9 @@ Deno.serve(async (req: Request) => {
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join("&");
   const cacheKey = resource === "standings"
-    ? `standings:provider-v2:${canonicalQuery}`
+    ? `standings:provider-v3:${canonicalQuery}`
+    : resource === "fixtures"
+    ? `fixtures:espn-v1:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
   if (cacheKey.length > 512) {
     return json({ error: "query_too_large" }, 400);
@@ -554,7 +551,7 @@ Deno.serve(async (req: Request) => {
       data: cached.payload,
       cache: { hit: true, stale: false, cached_at: cached.cached_at },
       quota: resource === "standings"
-        ? { source: params.get("league") === "425" ? "API-Sports" : "ESPN", cache_hit: true }
+        ? { source: params.get("league") === "425" ? "AFC" : "ESPN", cache_hit: true }
         : resource === "fifa_rankings"
         ? { source: "FIFA", cache_hit: true }
         : { limit: 100, cache_hit: true },
@@ -607,55 +604,15 @@ Deno.serve(async (req: Request) => {
       if (ESPN_STANDINGS_LEAGUES[leagueId]) {
         payload = await fetchEspnStandings(leagueId, season);
       } else if (leagueId === "425") {
-        // Syria's league was routed through SofaScore, which currently rejects
-        // server requests (403). Use the already-configured API-Football provider.
-        const upstreamUrl = new URL("https://v3.football.api-sports.io/standings");
-        upstreamUrl.search = canonicalQuery;
-        const upstream = await fetch(upstreamUrl, {
-          method: "GET",
-          headers: { "x-apisports-key": sportsKey! },
-          signal: AbortSignal.timeout(15000),
-        });
-        const bodyText = await upstream.text();
-        try {
-          payload = bodyText.trim() ? JSON.parse(bodyText) : {};
-        } catch {
-          throw new Error("standings_upstream_invalid_response");
-        }
-        if (!upstream.ok) throw new Error("standings_provider_error");
-        const resultRows = (payload as Record<string, unknown>).response;
-        if (!Array.isArray(resultRows) || resultRows.length === 0) {
-          throw new Error("standings_data_empty");
-        }
-        const first = resultRows[0] as Record<string, unknown>;
-        const league = first.league as Record<string, unknown> | undefined;
-        if (!Array.isArray(league?.standings) || league.standings.length === 0) {
-          throw new Error("standings_data_empty");
-        }
+        // The AFC's official Syrian Football Association page supplies all 14 teams.
+        // TheSportsDB is used only for available team badges; no suspended API key.
+        payload = await fetchAfcSyriaStandings(season);
       } else {
         payload = await fetchSofaScoreStandings(leagueId, season);
       }
     } else {
-      const upstreamUrl = new URL(
-        resource === "standings"
-          ? "https://v3.football.api-sports.io/standings"
-          : "https://v3.football.api-sports.io/fixtures",
-      );
-      upstreamUrl.search = canonicalQuery;
-      const upstream = await fetch(upstreamUrl, {
-        method: "GET",
-        headers: { "x-apisports-key": sportsKey! },
-        signal: AbortSignal.timeout(15000),
-      });
-      const bodyText = await upstream.text();
-      try {
-        payload = bodyText.trim() ? JSON.parse(bodyText) : {};
-      } catch {
-        return json({ error: "upstream_invalid_response" }, 502);
-      }
-      if (!upstream.ok) {
-        return json({ error: "football_provider_error", provider_status: upstream.status }, 502);
-      }
+      // ESPN provides free public scoreboards; TheSportsDB adds the Syrian league.
+      payload = await fetchEspnFixtures(params, view);
     }
 
     const cachedAt = new Date().toISOString();
@@ -676,8 +633,9 @@ Deno.serve(async (req: Request) => {
       quota: resource === "fifa_rankings"
         ? { source: "FIFA", cache_ttl_seconds: ttlSeconds }
         : resource === "standings"
-        ? { source: params.get("league") === "425" ? "API-Sports" : "ESPN", cache_ttl_seconds: ttlSeconds }
+        ? { source: params.get("league") === "425" ? "AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
         : {
+          source: "ESPN+TheSportsDB",
           limit: 100,
           rolling_24h_remaining: budget?.rolling_24h_remaining,
           utc_day_remaining: budget?.utc_day_remaining,
