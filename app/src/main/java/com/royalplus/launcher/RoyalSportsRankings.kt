@@ -748,7 +748,7 @@ private fun StandingsEntryRow(
             )
         }
         Text(entry.played.toString(), color = RoyalColors.Pearl, fontSize = 9.sp, modifier = Modifier.width(28.dp))
-        Text("${entry.wins}-${entry.draws}-${entry.losses}", color = RoyalColors.Pearl, fontSize = 8.sp, modifier = Modifier.width(48.dp))
+        Text(if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—" else "${entry.wins}-${entry.draws}-${entry.losses}", color = RoyalColors.Pearl, fontSize = 8.sp, modifier = Modifier.width(48.dp))
         Text(
             if (entry.isRelegationZone) "●" else movementText,
             color = if (entry.isRelegationZone) Color(0xFFFF7777) else movementColor,
