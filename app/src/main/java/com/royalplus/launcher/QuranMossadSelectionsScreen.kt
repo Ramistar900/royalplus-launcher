@@ -75,7 +75,15 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (playing) isPreparing = false
+                if (playing) {
+                    isPreparing = false
+                    val title = controller?.currentMediaItem?.mediaMetadata?.title?.toString()
+                    status = title?.let { "تعمل الآن دون إنترنت • $it" } ?: "تعمل التلاوة الآن"
+                }
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val title = mediaItem?.mediaMetadata?.title?.toString()
+                playingId = QuranMossadSelectionsRepository.selections.firstOrNull { it.title == title }?.id
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isPreparing = playbackState == Player.STATE_BUFFERING
