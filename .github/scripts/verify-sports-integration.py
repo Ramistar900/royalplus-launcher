@@ -7,19 +7,29 @@ RANKINGS = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsRankings.
 ALERTS = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsAlerts.kt"
 HOME = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalHomeScreen.kt"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+MUSLIM = ROOT / "app/src/main/java/com/royalplus/launcher/MuslimScreen.kt"
 BACKEND = ROOT / "supabase/functions/royalplus-sports/index.ts"
 CACHE_MIGRATION = ROOT / "supabase/migrations/20261112043947_royalplus_sports_response_cache.sql"
 PUBLIC_RPC_MIGRATION = ROOT / "supabase/migrations/20261112045800_royalplus_sports_public_budget_rpc.sql"
 QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, QUOTA_MIGRATION, APP_GRADLE):
+for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM):
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
 rankings = RANKINGS.read_text(encoding="utf-8")
 alerts = ALERTS.read_text(encoding="utf-8")
 home = HOME.read_text(encoding="utf-8")
+muslim = MUSLIM.read_text(encoding="utf-8")
+
+# Muslim prayer city selection sits immediately below the seven-day timetable.
+assert "Prayer timetable city" in muslim
+assert muslim.index('val prayerColumns = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")') < muslim.index("Prayer timetable city")
+for city in ("دمشق", "مكة المكرمة", "إسطنبول", "القاهرة", "الإسكندرية", "بيروت", "عمّان", "القدس", "الكويت", "الدوحة", "أبوظبي", "دبي", "تونس"):
+    assert city in muslim, f"Missing prayer city: {city}"
+assert "PrayerTimesRepository.fetch(" in muslim
+assert "timeZoneId = zoneId" in muslim
 
 # The only user-facing sports category is football; both match tabs remain.
 assert "LIVE, UPCOMING, FINISHED, RANKINGS" in sports
