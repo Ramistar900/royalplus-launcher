@@ -4,8 +4,18 @@ import com.royal.adaptive.LocalRoyalAdaptiveProfile
 
 import com.royalplus.launcher.royalsounds.RoyalUiSound
 
+import android.content.ComponentName
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import java.util.concurrent.Executor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -111,6 +121,7 @@ internal fun QuranReaderScreen(
     var activeAudioSurah by remember { mutableStateOf(0) }
     var activeTimings by remember { mutableStateOf<List<QuranVerseTiming>>(emptyList()) }
     val audioPlayer = remember { MediaPlayer() }
+    var mossadController by remember { mutableStateOf<MediaController?>(null) }
     val lastReadNumber = preferences.getInt("quran_last_surah", 1)
     val lastReadVerse = preferences.getInt("quran_last_verse", 1)
     var bookmarkedSurah by remember { mutableStateOf(preferences.getInt("quran_bookmark_surah", 0)) }
@@ -126,9 +137,86 @@ internal fun QuranReaderScreen(
         }
     }
 
+    DisposableEffect(context.applicationContext, selectedReader) {
+        val token = SessionToken(context.applicationContext, ComponentName(context, RoyalMusicPlaybackService::class.java))
+        val future = MediaController.Builder(context.applicationContext, token).buildAsync()
+        val executor = Executor { command -> Handler(Looper.getMainLooper()).post(command) }
+        val listener = object : Player.Listener {
+            private fun syncMossadItem(mediaItem: MediaItem?) {
+                val mediaId = mediaItem?.mediaId.orEmpty()
+                if (!mediaId.startsWith("mossad:")) return
+                val selectionId = mediaId.removePrefix("mossad:")
+                val selection = QuranMossadSelectionsRepository.selections.firstOrNull { it.id == selectionId }
+                if (selection != null) {
+                    activeAudioSurah = selection.surahNumber
+                    activeTimings = emptyList()
+                    audioReady = true
+                }
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (selectedReader == "mossad") syncMossadItem(mediaItem)
+            }
+            override fun onIsPlayingChanged(playing: Boolean) {
+                if (selectedReader == "mossad" &&
+                    mossadController?.currentMediaItem?.mediaId?.startsWith("mossad:") == true
+                ) {
+                    audioPlaying = playing
+                    if (playing) audioLoading = false
+                }
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val mediaItem = mossadController?.currentMediaItem
+                if (selectedReader == "mossad" && mediaItem?.mediaId?.startsWith("mossad:") == true) {
+                    syncMossadItem(mediaItem)
+                    audioLoading = playbackState == Player.STATE_BUFFERING
+                    if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                        audioPlaying = false
+                        audioReady = false
+                        currentAudioVerse = 0
+                    }
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                if (selectedReader == "mossad") {
+                    audioLoading = false
+                    audioReady = false
+                    audioPlaying = false
+                    audioMessage = "تعذر تشغيل تلاوة عبد الرحمن مسعد"
+                }
+            }
+        }
+        future.addListener({
+            runCatching {
+                val connected = future.get()
+                mossadController = connected
+                connected.addListener(listener)
+                val item = connected.currentMediaItem
+                if (selectedReader == "mossad" && item?.mediaId?.startsWith("mossad:") == true) {
+                    listener.onMediaItemTransition(item, Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
+                    audioPlaying = connected.isPlaying
+                    audioReady = true
+                    audioMessage = if (connected.isPlaying) "تستمر تلاوة عبد الرحمن مسعد عبر أقسام التطبيق" else audioMessage
+                }
+            }.onFailure {
+                if (selectedReader == "mossad") audioMessage = "تعذر الاتصال بمشغّل ROYAL AUDIO"
+            }
+        }, executor)
+        onDispose {
+            mossadController?.removeListener(listener)
+            MediaController.releaseFuture(future)
+            mossadController = null
+        }
+    }
+
     LaunchedEffect(selectedSurah?.number, selectedReader) {
-        runCatching { if (audioPlayer.isPlaying) audioPlayer.stop() }
-        runCatching { audioPlayer.reset() }
+        if (selectedReader == "mossad") {
+            if (activeAudioSurah > 0 && activeAudioSurah != selectedSurah?.number) {
+                runCatching { mossadController?.stop() }
+            }
+        } else {
+            runCatching { if (audioPlayer.isPlaying) audioPlayer.stop() }
+            runCatching { audioPlayer.reset() }
+        }
         audioLoading = false
         audioReady = false
         audioPlaying = false
@@ -592,45 +680,58 @@ internal fun QuranReaderScreen(
                                                         scope.launch { verseListState.animateScrollToItem(targetIndex) }
                                                     }
                                                     runCatching {
-                                                        audioPlayer.reset()
-                                                        audioPlayer.setAudioAttributes(
-                                                            AudioAttributes.Builder()
-                                                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                                .build()
-                                                        )
-                                                        audioPlayer.setVolume(
-                                                            if (audioMuted) 0f else 1f,
-                                                            if (audioMuted) 0f else 1f
-                                                        )
-                                                        audioPlayer.setOnPreparedListener { prepared ->
-                                                            audioDownloadInProgress = false
-                                                            audioLoading = false
-                                                            audioReady = true
-                                                            audioPlaying = true
-                                                            prepared.start()
-                                                        }
-                                                        audioPlayer.setOnCompletionListener {
-                                                            audioPlaying = false
-                                                            audioReady = false
-                                                            audioLoading = false
-                                                            currentAudioVerse = 0
-                                                        }
-                                                        audioPlayer.setOnErrorListener { _, _, _ ->
-                                                            audioDownloadInProgress = false
-                                                            audioLoading = false
-                                                            audioReady = false
-                                                            audioPlaying = false
-                                                            audioMessage = "تعذر تشغيل التلاوة المختارة"
-                                                            true
-                                                        }
                                                         audioMessage = if (isSelectionDownloaded) {
                                                             "تعمل الآن مع نص المصحف • المقطع من الآية ${selection.startAyah} إلى ${selection.endAyah}"
                                                         } else {
                                                             "اكتمل التنزيل • تعمل التلاوة مع نص المصحف"
                                                         }
-                                                        audioPlayer.setDataSource(file.absolutePath)
-                                                        audioPlayer.prepareAsync()
+                                                        if (selectedReader == "mossad") {
+                                                            val active = mossadController ?: error("audio_controller_not_connected")
+                                                            val item = MediaItem.Builder()
+                                                                .setMediaId("mossad:" + selection.id)
+                                                                .setUri(Uri.fromFile(file))
+                                                                .setMediaMetadata(MediaMetadata.Builder().setTitle(selection.title).build())
+                                                                .build()
+                                                            active.setMediaItem(item)
+                                                            active.prepare()
+                                                            active.play()
+                                                            audioDownloadInProgress = false
+                                                            audioLoading = false
+                                                            audioReady = true
+                                                            audioPlaying = true
+                                                        } else {
+                                                            audioPlayer.reset()
+                                                            audioPlayer.setAudioAttributes(
+                                                                AudioAttributes.Builder()
+                                                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                                    .build()
+                                                            )
+                                                            audioPlayer.setVolume(if (audioMuted) 0f else 1f, if (audioMuted) 0f else 1f)
+                                                            audioPlayer.setOnPreparedListener { prepared ->
+                                                                audioDownloadInProgress = false
+                                                                audioLoading = false
+                                                                audioReady = true
+                                                                audioPlaying = true
+                                                                prepared.start()
+                                                            }
+                                                            audioPlayer.setOnCompletionListener {
+                                                                audioPlaying = false
+                                                                audioReady = false
+                                                                audioLoading = false
+                                                                currentAudioVerse = 0
+                                                            }
+                                                            audioPlayer.setOnErrorListener { _, _, _ ->
+                                                                audioDownloadInProgress = false
+                                                                audioLoading = false
+                                                                audioReady = false
+                                                                audioPlaying = false
+                                                                audioMessage = "تعذر تشغيل التلاوة المختارة"
+                                                                true
+                                                            }
+                                                            audioPlayer.setDataSource(file.absolutePath)
+                                                            audioPlayer.prepareAsync()
+                                                        }
                                                     }.onFailure {
                                                         audioDownloadInProgress = false
                                                         audioLoading = false
@@ -688,11 +789,15 @@ internal fun QuranReaderScreen(
                             playLauncherUiSound(context, if (audioPlaying) RoyalUiSound.MEDIA_PAUSE else RoyalUiSound.MEDIA_PLAY)
                             if (audioReady) {
                                 if (audioPlaying) {
-                                    runCatching { audioPlayer.pause() }
+                                    runCatching {
+                                        if (selectedReader == "mossad") mossadController?.pause() else audioPlayer.pause()
+                                    }
                                     audioPlaying = false
                                     currentAudioVerse = 0
                                 } else {
-                                    runCatching { audioPlayer.start() }.onSuccess { audioPlaying = true }
+                                    runCatching {
+                                        if (selectedReader == "mossad") mossadController?.play() else audioPlayer.start()
+                                    }.onSuccess { audioPlaying = true }
                                 }
                             } else {
                                 audioLoading = true
@@ -714,44 +819,68 @@ internal fun QuranReaderScreen(
                                     } else {
                                         activeAudioSurah = surah.number
                                         activeTimings = track.timings
-                                        audioPlayer.reset()
-                                        audioPlayer.setAudioAttributes(
-                                            AudioAttributes.Builder()
-                                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                .build()
-                                        )
-                                        audioPlayer.setVolume(if (audioMuted) 0f else 1f, if (audioMuted) 0f else 1f)
-                                        audioPlayer.setOnPreparedListener { prepared ->
-                                            audioLoading = false
-                                            audioReady = true
-                                            audioPlaying = true
-                                            prepared.start()
-                                        }
-                                        audioPlayer.setOnCompletionListener {
-                                            audioPlaying = false
-                                            audioReady = false
-                                            currentAudioVerse = 0
-                                        }
-                                        audioPlayer.setOnErrorListener { _, _, _ ->
-                                            audioLoading = false
-                                            audioReady = false
-                                            audioPlaying = false
-                                            currentAudioVerse = 0
-                                            audioMessage = "تعذر تشغيل ملف التلاوة المحمّل"
-                                            true
-                                        }
                                         audioMessage = if (track.timingAvailable)
                                             "تعمل دون إنترنت • تلوين الآيات متاح"
                                         else "تعمل دون إنترنت • لا تتوفر توقيتات مطابقة للتلوين"
-                                        runCatching {
-                                            audioPlayer.setDataSource(track.localFile.absolutePath)
-                                            audioPlayer.prepareAsync()
-                                        }.onFailure {
-                                            audioLoading = false
-                                            audioReady = false
-                                            audioPlaying = false
-                                            audioMessage = "تعذر فتح ملف التلاوة المحمّل"
+                                        if (selectedReader == "mossad") {
+                                            runCatching {
+                                                val selection = QuranMossadSelectionsRepository.fullSurahSelection(surah.number)
+                                                    ?: error("mossad_full_surah_not_available")
+                                                val active = mossadController ?: error("audio_controller_not_connected")
+                                                val item = MediaItem.Builder()
+                                                    .setMediaId("mossad:" + selection.id)
+                                                    .setUri(Uri.fromFile(track.localFile))
+                                                    .setMediaMetadata(MediaMetadata.Builder().setTitle(selection.title).build())
+                                                    .build()
+                                                active.setMediaItem(item)
+                                                active.prepare()
+                                                active.play()
+                                                audioLoading = false
+                                                audioReady = true
+                                                audioPlaying = true
+                                            }.onFailure {
+                                                audioLoading = false
+                                                audioReady = false
+                                                audioPlaying = false
+                                                audioMessage = "تعذر فتح ملف التلاوة المحمّل"
+                                            }
+                                        } else {
+                                            audioPlayer.reset()
+                                            audioPlayer.setAudioAttributes(
+                                                AudioAttributes.Builder()
+                                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                    .build()
+                                            )
+                                            audioPlayer.setVolume(if (audioMuted) 0f else 1f, if (audioMuted) 0f else 1f)
+                                            audioPlayer.setOnPreparedListener { prepared ->
+                                                audioLoading = false
+                                                audioReady = true
+                                                audioPlaying = true
+                                                prepared.start()
+                                            }
+                                            audioPlayer.setOnCompletionListener {
+                                                audioPlaying = false
+                                                audioReady = false
+                                                currentAudioVerse = 0
+                                            }
+                                            audioPlayer.setOnErrorListener { _, _, _ ->
+                                                audioLoading = false
+                                                audioReady = false
+                                                audioPlaying = false
+                                                currentAudioVerse = 0
+                                                audioMessage = "تعذر تشغيل ملف التلاوة المحمّل"
+                                                true
+                                            }
+                                            runCatching {
+                                                audioPlayer.setDataSource(track.localFile.absolutePath)
+                                                audioPlayer.prepareAsync()
+                                            }.onFailure {
+                                                audioLoading = false
+                                                audioReady = false
+                                                audioPlaying = false
+                                                audioMessage = "تعذر فتح ملف التلاوة المحمّل"
+                                            }
                                         }
                                     }
                                 }
@@ -829,7 +958,8 @@ internal fun QuranReaderScreen(
                             audioMuted = shouldMute
                             runCatching {
                                 val volume = if (shouldMute) 0f else 1f
-                                audioPlayer.setVolume(volume, volume)
+                                if (selectedReader == "mossad") mossadController?.volume = volume
+                                else audioPlayer.setVolume(volume, volume)
                             }
                         }.focusable(),
                     contentAlignment = Alignment.Center
@@ -844,8 +974,13 @@ internal fun QuranReaderScreen(
                 Text(
                     "■", color = RoyalColors.Gold, fontSize = 17.sp,
                     modifier = Modifier.clip(CircleShape).clickable {
-                        runCatching { if (audioPlayer.isPlaying) audioPlayer.stop() }
-                        runCatching { audioPlayer.reset() }
+                        runCatching {
+                            if (selectedReader == "mossad") mossadController?.stop()
+                            else {
+                                if (audioPlayer.isPlaying) audioPlayer.stop()
+                                audioPlayer.reset()
+                            }
+                        }
                         audioReady = false
                         audioPlaying = false
                         audioLoading = false
@@ -857,7 +992,10 @@ internal fun QuranReaderScreen(
 
             LaunchedEffect(audioPlaying, activeTimings, surah.number) {
                 while (audioPlaying) {
-                    val position = runCatching { audioPlayer.currentPosition }.getOrDefault(-1)
+                    val position = runCatching {
+                        if (selectedReader == "mossad") mossadController?.currentPosition?.toInt() ?: -1
+                        else audioPlayer.currentPosition
+                    }.getOrDefault(-1)
                     val timedVerse = if (activeAudioSurah == surah.number && position >= 0) {
                         activeTimings.firstOrNull { position >= it.startMs && position < it.endMs }?.ayah ?: 0
                     } else 0
