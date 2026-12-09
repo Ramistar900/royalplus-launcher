@@ -229,7 +229,8 @@ assert "favoriteTeamIds: Set<Int>" in rankings
 assert "onToggleFavoriteTeam: (RoyalSportsFavoriteTeam) -> Unit" in rankings
 assert "RoyalSportsFavoriteTeam(entry.teamId, entry.team, entry.logo)" in rankings
 assert "isFavorite = entry.teamId in favoriteTeamIds" in rankings
-assert "if (isFavorite) \"★\" else \"☆\"" in rankings
+assert "RoyalSportsGlyph.FAVORITES" in rankings
+assert "RoyalSportsIcon(" in rankings
 for required in (
     "NATIONAL_TEAMS", "DOMESTIC_LEAGUES", "INTERNATIONAL_GROUPS",
     "loadFifaTop100", "loadStandings", "take(100)",
