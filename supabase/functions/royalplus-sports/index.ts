@@ -464,6 +464,89 @@ function normalizedHtmlText(value: string): string {
     .trim();
 }
 
+async function fetchRotascoreSyriaStandings(season: string): Promise<Record<string, unknown>> {
+  const response = await fetch("https://www.rotascore.com/en/league/syrian-premier-league/jednm9whz91ryox/standings", {
+    headers: {
+      "Accept": "text/html,application/xhtml+xml",
+      "Accept-Language": "en-US,en;q=0.9",
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      "Referer": "https://www.rotascore.com/",
+    },
+    signal: AbortSignal.timeout(18000),
+  });
+  if (!response.ok) throw new Error(\`rotascore_page_http_\${response.status}\`);
+  const html = await response.text();
+  const tableMatches = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
+  const tableMatch = tableMatches.find((match) => {
+    const header = normalizedHtmlText(match[1].split(/<\/tr>/i)[0]).toLowerCase();
+    return header.includes("team") && header.includes("pts") && header.includes("gd");
+  });
+  if (!tableMatch) throw new Error(\`rotascore_table_not_found_html_\${html.length}_tables_\${tableMatches.length}\`);
+  const rawRows = [...tableMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const teamsResponse = await fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l=Syrian_Premier_League", {
+    headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => null);
+  const teamBody = teamsResponse?.ok
+    ? await teamsResponse.json().catch(() => ({})) as Record<string, unknown>
+    : {};
+  const teamCatalog = Array.isArray(teamBody.teams) ? teamBody.teams as Record<string, unknown>[] : [];
+  const normalize = (value: string) => value.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+  const aliases: Record<string, string> = {
+    alkaramah: "alkaramah", alhoriyah: "hurriya", alnawair: "nawair",
+    alnwair: "nawair", qamishli: "qamishli", alfotuwa: "alfotuwa",
+    altaliya: "taliya", hutteensc: "hutteen",
+  };
+  const rows: Record<string, unknown>[] = [];
+  for (const rawRow of rawRows.slice(1)) {
+    const cells = [...rawRow[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => m[1]);
+    if (cells.length < 9) continue;
+    const rank = Number(normalizedHtmlText(cells[0]));
+    const teamName = normalizedHtmlText(cells[1]);
+    const played = Number(normalizedHtmlText(cells[2]));
+    const win = Number(normalizedHtmlText(cells[3]));
+    const draw = Number(normalizedHtmlText(cells[4]));
+    const lose = Number(normalizedHtmlText(cells[5]));
+    const scoreText = normalizedHtmlText(cells[6]);
+    const scoreParts = scoreText.match(/(\d+)\s*[-:]\s*(\d+)/);
+    const goalsDiff = Number(normalizedHtmlText(cells[7]));
+    const points = Number(normalizedHtmlText(cells[8]));
+    if (![rank, played, win, draw, lose, goalsDiff, points].every(Number.isFinite) || !teamName) continue;
+    const goalsFor = scoreParts ? Number(scoreParts[1]) : -1;
+    const goalsAgainst = scoreParts ? Number(scoreParts[2]) : -1;
+    const key = aliases[normalize(teamName)] ?? normalize(teamName);
+    const team = teamCatalog.find((candidate) => {
+      const names = [candidate.strTeam, candidate.strTeamAlternate]
+        .filter((v): v is string => typeof v === "string").map(normalize);
+      return names.some((name) => name === key || name.includes(key) || key.includes(name));
+    });
+    const teamId = asNumber(team?.idAPIfootball) ?? asNumber(team?.idTeam) ?? espnStableTeamId(teamName, teamName);
+    rows.push({
+      rank,
+      team: { id: teamId, name: teamName, logo: String(team?.strBadge ?? "") },
+      group: "Overall standings",
+      all: { played, win, draw, lose, goals: { for: goalsFor, against: goalsAgainst } },
+      goalsDiff,
+      points,
+      description: "",
+    });
+  }
+  if (rows.length !== 14) throw new Error(\`rotascore_rows_invalid_\${rows.length}_expected_14\`);
+  return {
+    response: [{
+      league: {
+        id: 425, name: "Syrian Premier League", country: "Syria",
+        logo: "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png",
+        season: Number(season) || 2026,
+        standings: [rows.sort((a, b) => Number(a.rank) - Number(b.rank))],
+      },
+    }],
+    source: "Rotascore",
+  };
+}
+
 async function fetchAfcSyriaStandings(season: string): Promise<Record<string, unknown>> {
   const [pageResponse, teamsResponse] = await Promise.all([
     fetch("https://www.the-afc.com/en/livescores/asian_leagues/association/MA37", {
@@ -1006,7 +1089,7 @@ Deno.serve(async (req: Request) => {
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join("&");
   const cacheKey = resource === "standings"
-    ? `standings:provider-v4:${canonicalQuery}`
+    ? `standings:provider-v5:${canonicalQuery}`
     : resource === "fixtures"
     ? `fixtures:espn-v1:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
@@ -1088,21 +1171,25 @@ Deno.serve(async (req: Request) => {
         // Prefer SofaScore's structured standings API. The AFC page parser remains
         // an independent fallback if the JSON provider is temporarily unavailable.
         let sofaScoreError = "not_run";
+        let rotascoreError = "not_run";
         try {
           payload = await fetchSofaScoreStandings(leagueId, season);
         } catch (error) {
           sofaScoreError = error instanceof Error ? error.message : String(error);
           try {
-            payload = await fetchAfcSyriaStandings(season);
-          } catch (afcError) {
-            const afcErrorMessage = afcError instanceof Error ? afcError.message : String(afcError);
-            console.error("[royalplus-sports] Syrian standings providers failed", JSON.stringify({
-              league: leagueId,
-              season,
-              sofaScore: sofaScoreError,
-              afc: afcErrorMessage,
-            }));
-            throw new Error("standings_all_providers_failed");
+            payload = await fetchRotascoreSyriaStandings(season);
+          } catch (error) {
+            rotascoreError = error instanceof Error ? error.message : String(error);
+            try {
+              payload = await fetchAfcSyriaStandings(season);
+            } catch (afcError) {
+              const afcErrorMessage = afcError instanceof Error ? afcError.message : String(afcError);
+              console.error("[royalplus-sports] Syrian standings providers failed", JSON.stringify({
+                league: leagueId, season, sofaScore: sofaScoreError,
+                rotascore: rotascoreError, afc: afcErrorMessage,
+              }));
+              throw new Error("standings_all_providers_failed");
+            }
           }
         }
       } else {
