@@ -1201,7 +1201,8 @@ Deno.serve(async (req: Request) => {
         // Prefer SofaScore's structured standings API. The AFC page parser remains
         // an independent fallback if the JSON provider is temporarily unavailable.
         let sofaScoreError = "not_run";
-        let orcaScoreError = "not_run";\n        let rotascoreError = "not_run";
+        let orcaScoreError = "not_run";
+        let rotascoreError = "not_run";
         try {
           payload = await fetchSofaScoreStandings(leagueId, season);
         } catch (error) {
