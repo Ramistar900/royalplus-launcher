@@ -34,7 +34,10 @@ internal enum class RoyalSportsGlyph(val label: String) {
     RESULTS("نتائج المباريات"),
     TEAMS("الفرق"),
     GOAL("المرمى"),
-    REFRESH("تحديث")
+    REFRESH("تحديث"),
+    NATIONAL_TEAMS("المنتخبات"),
+    DOMESTIC_LEAGUES("الدوريات المحلية"),
+    INTERNATIONAL_GROUPS("البطولات الدولية")
 }
 
 private val SportsNavy = Color(0xFF102334)
@@ -98,6 +101,9 @@ internal fun RoyalSportsIcon(
                     RoyalSportsGlyph.TEAMS -> drawTeams()
                     RoyalSportsGlyph.GOAL -> drawGoal()
                     RoyalSportsGlyph.REFRESH -> drawRefresh()
+                    RoyalSportsGlyph.NATIONAL_TEAMS -> drawNationalTeams()
+                    RoyalSportsGlyph.DOMESTIC_LEAGUES -> drawLeagueShield()
+                    RoyalSportsGlyph.INTERNATIONAL_GROUPS -> drawGlobeCup()
                 }
             }
         }
@@ -325,6 +331,42 @@ private fun DrawScope.drawRefresh() {
         },
         SportsGold
     )
+}
+
+private fun DrawScope.drawNationalTeams() {
+    drawCircle(SportsGold, 7f, Offset(32f, 20f))
+    drawArc(SportsPearl, 180f, 180f, false, Offset(18f, 25f), Size(28f, 25f), style = Stroke(4f))
+    drawCircle(SportsGreen, 5f, Offset(17f, 30f))
+    drawCircle(SportsGreen, 5f, Offset(47f, 30f))
+    drawArc(SportsGreen, 180f, 180f, false, Offset(7f, 34f), Size(20f, 17f), style = Stroke(3f))
+    drawArc(SportsGreen, 180f, 180f, false, Offset(37f, 34f), Size(20f, 17f), style = Stroke(3f))
+    drawLine(SportsGold, Offset(22f, 53f), Offset(42f, 53f), 2f)
+}
+
+private fun DrawScope.drawLeagueShield() {
+    val shield = Path().apply {
+        moveTo(16f, 12f); lineTo(48f, 12f); lineTo(46f, 37f)
+        quadraticTo(43f, 47f, 32f, 53f); quadraticTo(21f, 47f, 18f, 37f); close()
+    }
+    drawPath(shield, SportsGreen)
+    drawPath(shield, SportsGold, style = Stroke(2.2f))
+    drawCircle(SportsPearl, 8f, Offset(32f, 29f))
+    drawPath(Path().apply {
+        moveTo(32f, 22f); lineTo(34f, 27f); lineTo(40f, 27f)
+        lineTo(35f, 31f); lineTo(37f, 37f); lineTo(32f, 33f)
+        lineTo(27f, 37f); lineTo(29f, 31f); lineTo(24f, 27f)
+        lineTo(30f, 27f); close()
+    }, SportsNavy)
+}
+
+private fun DrawScope.drawGlobeCup() {
+    drawCircle(SportsPearl, 20f, Offset(32f, 30f), style = Stroke(2.8f))
+    drawOval(SportsGreen, Offset(24f, 10f), Size(16f, 40f), style = Stroke(2.2f))
+    drawLine(SportsGold, Offset(13f, 30f), Offset(51f, 30f), 2.2f)
+    drawArc(SportsGreen, 0f, 180f, false, Offset(14f, 20f), Size(36f, 20f), style = Stroke(2f))
+    drawArc(SportsGreen, 180f, 180f, false, Offset(14f, 20f), Size(36f, 20f), style = Stroke(2f))
+    drawLine(SportsGold, Offset(32f, 50f), Offset(32f, 55f), 2.4f)
+    drawLine(SportsGold, Offset(24f, 55f), Offset(40f, 55f), 2.4f)
 }
 
 
