@@ -103,7 +103,7 @@ assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
 assert 'const cacheKey = resource === "standings"' in backend
-assert "standings:provider-v4" in backend
+assert "standings:provider-v5" in backend
 assert "API_SPORTS_KEY" not in backend and "x-apisports-key" not in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
@@ -125,7 +125,7 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert "standings:provider-v4" in backend
+assert "standings:provider-v5" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
@@ -142,7 +142,7 @@ assert '"X-Requested-With": "XMLHttpRequest"' in backend
 assert '"standings_v2_${competition.id}_${competition.season}"' in rankings
 assert '"425": {' in backend and 'tournamentId: "17243"' in backend
 assert 'leagueId === "425"' in backend and "fetchAfcSyriaStandings" in backend
-assert "standings:provider-v4" in backend
+assert "standings:provider-v5" in backend
 assert "fetchAfcSyriaStandings(season)" in backend
 assert "site.web.api.espn.com" in backend
 assert "img.sofascore.com" in sports
@@ -157,7 +157,7 @@ assert "fetchAfcSyriaStandings" in backend
 assert "https://www.the-afc.com/en/livescores/asian_leagues/association/MA37" in backend
 assert "https://www.thesportsdb.com/api/v1/json/123/eventsday.php" in backend
 assert "fixtures:espn-v1" in backend
-assert "standings:provider-v4" in backend
+assert "standings:provider-v5" in backend
 assert "r2.thesportsdb.com" in sports
 assert 'Regex("/images/media/(team|league)/badge/.+\\\\.png(?:/tiny)?")' in sports
 assert 'if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—"' in rankings
