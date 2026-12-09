@@ -474,14 +474,14 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
     },
     signal: AbortSignal.timeout(18000),
   });
-  if (!response.ok) throw new Error(\`rotascore_page_http_\${response.status}\`);
+  if (!response.ok) throw new Error(`rotascore_page_http_${response.status}`);
   const html = await response.text();
   const tableMatches = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
   const tableMatch = tableMatches.find((match) => {
     const header = normalizedHtmlText(match[1].split(/<\/tr>/i)[0]).toLowerCase();
     return header.includes("team") && header.includes("pts") && header.includes("gd");
   });
-  if (!tableMatch) throw new Error(\`rotascore_table_not_found_html_\${html.length}_tables_\${tableMatches.length}\`);
+  if (!tableMatch) throw new Error(`rotascore_table_not_found_html_${html.length}_tables_${tableMatches.length}`);
   const rawRows = [...tableMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
   const teamsResponse = await fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l=Syrian_Premier_League", {
     headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
@@ -533,7 +533,7 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
       description: "",
     });
   }
-  if (rows.length !== 14) throw new Error(\`rotascore_rows_invalid_\${rows.length}_expected_14\`);
+  if (rows.length !== 14) throw new Error(`rotascore_rows_invalid_${rows.length}_expected_14`);
   return {
     response: [{
       league: {
