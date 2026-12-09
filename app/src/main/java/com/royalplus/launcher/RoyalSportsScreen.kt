@@ -1688,15 +1688,9 @@ private fun SportsFavoriteTeamToggle(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Text(
-        text = if (selected) "★" else "☆",
-        color = when {
-            !enabled -> RoyalColors.Muted
-            selected -> RoyalColors.Gold
-            else -> Color(0xFFB7D7D0)
-        },
-        fontSize = 16.sp,
-        textAlign = TextAlign.Center,
+    RoyalSportsIcon(
+        icon = RoyalSportsGlyph.FAVORITES,
+        contentDescription = if (selected) "إزالة من المفضلة" else "إضافة إلى المفضلة",
         modifier = Modifier.size(25.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) Color(0x553F6A45) else Color(0x33264C3B))
