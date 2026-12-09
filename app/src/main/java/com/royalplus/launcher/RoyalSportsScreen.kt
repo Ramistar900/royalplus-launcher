@@ -813,7 +813,7 @@ internal fun RoyalSportsScreen(language: String) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text("★", color = RoyalColors.Gold, fontSize = 14.sp)
+                        RoyalSportsIcon(RoyalSportsGlyph.FAVORITES, modifier = Modifier.size(royalSportsIconSize(20.dp)), contentDescription = if (arabic) "المفضلة" else "Favorites")
                         Text(
                             when {
                                 arabic -> "المفضلة " + favoriteTeams.size
@@ -851,10 +851,10 @@ internal fun RoyalSportsScreen(language: String) {
                         SportsTabButton(
                             label = tabLabels[index],
                             icon = when (tab) {
-                                RoyalSportsTab.LIVE -> RoyalSportsGlyph.LIVE
-                                RoyalSportsTab.UPCOMING -> RoyalSportsGlyph.FIXTURES
+                                RoyalSportsTab.LIVE -> RoyalSportsGlyph.TODAY_MATCHES
+                                RoyalSportsTab.UPCOMING -> RoyalSportsGlyph.TODAY_MATCHES
                                 RoyalSportsTab.FINISHED -> RoyalSportsGlyph.RESULTS
-                                RoyalSportsTab.RANKINGS -> RoyalSportsGlyph.TEAMS
+                                RoyalSportsTab.RANKINGS -> RoyalSportsGlyph.STANDINGS
                             },
                             selected = selectedTab == tab,
                             modifier = Modifier.weight(1f)
