@@ -476,11 +476,11 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
   });
   if (!response.ok) throw new Error(`orcascore_page_http_${response.status}`);
   const html = await response.text();
-  const tables = [...html.matchAll(/<table\\b[^>]*>([\\s\\S]*?)<\\/table>/gi)];
+  const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
   const parsed = tables.map((table) => {
-    const rows = [...table[1].matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
+    const rows = [...table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
     if (rows.length < 2) return null;
-    const headerCells = [...rows[0][1].matchAll(/<t[hd]\\b[^>]*>([\\s\\S]*?)<\\/t[hd]>/gi)]
+    const headerCells = [...rows[0][1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)]
       .map((cell) => normalizedHtmlText(cell[1]).toLowerCase().replace(/[^a-z0-9]+/g, ""));
     const indexOf = (names: string[]) => headerCells.findIndex((value) => names.includes(value));
     const columns = {
@@ -497,7 +497,7 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
     };
     if (columns.team < 0 || columns.played < 0 || columns.gd < 0 || columns.points < 0) return null;
     const dataRows = rows.slice(1).map((row) =>
-      [...row[1].matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))
+      [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))
     );
     return { columns, dataRows };
   }).find((table) => table !== null && table.dataRows.length >= 10);
@@ -512,7 +512,7 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
     : {};
   const teamCatalog = Array.isArray(teamBody.teams) ? teamBody.teams as Record<string, unknown>[] : [];
   const normalize = (value: string) => value.toLowerCase()
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "");
   const aliases: Record<string, string> = {
     alkaramah: "alkaramah", alhoriyiasc: "hurriya", alhurriyasc: "hurriya",
