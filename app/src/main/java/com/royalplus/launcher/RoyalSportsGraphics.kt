@@ -37,7 +37,9 @@ internal enum class RoyalSportsGlyph(val label: String) {
     REFRESH("تحديث"),
     NATIONAL_TEAMS("المنتخبات"),
     DOMESTIC_LEAGUES("الدوريات المحلية"),
-    INTERNATIONAL_GROUPS("البطولات الدولية")
+    INTERNATIONAL_GROUPS("البطولات الدولية"),
+    FAVORITES("الفرق المفضلة"),
+    STANDINGS("الترتيب")
 }
 
 private val SportsNavy = Color(0xFF102334)
@@ -104,6 +106,8 @@ internal fun RoyalSportsIcon(
                     RoyalSportsGlyph.NATIONAL_TEAMS -> drawNationalTeams()
                     RoyalSportsGlyph.DOMESTIC_LEAGUES -> drawLeagueShield()
                     RoyalSportsGlyph.INTERNATIONAL_GROUPS -> drawGlobeCup()
+                    RoyalSportsGlyph.FAVORITES -> drawFavoriteStar()
+                    RoyalSportsGlyph.STANDINGS -> drawStandingsBars()
                 }
             }
         }
@@ -367,6 +371,28 @@ private fun DrawScope.drawGlobeCup() {
     drawArc(SportsGreen, 180f, 180f, false, Offset(14f, 20f), Size(36f, 20f), style = Stroke(2f))
     drawLine(SportsGold, Offset(32f, 50f), Offset(32f, 55f), 2.4f)
     drawLine(SportsGold, Offset(24f, 55f), Offset(40f, 55f), 2.4f)
+}
+
+private fun DrawScope.drawFavoriteStar() {
+    val star = Path().apply {
+        moveTo(32f, 10f); lineTo(38f, 25f); lineTo(54f, 26f)
+        lineTo(42f, 37f); lineTo(46f, 53f); lineTo(32f, 44f)
+        lineTo(18f, 53f); lineTo(22f, 37f); lineTo(10f, 26f)
+        lineTo(26f, 25f); close()
+    }
+    drawPath(star, SportsGold)
+    drawPath(star, SportsPearl, style = Stroke(1.6f))
+}
+
+private fun DrawScope.drawStandingsBars() {
+    drawRoundRect(SportsPearl, Offset(12f, 12f), Size(40f, 40f), CornerRadius(6f), style = Stroke(2.6f))
+    drawLine(SportsGold, Offset(17f, 23f), Offset(47f, 23f), 2f)
+    drawLine(SportsGold, Offset(17f, 34f), Offset(47f, 34f), 2f)
+    drawLine(SportsGold, Offset(17f, 45f), Offset(47f, 45f), 2f)
+    listOf(19f, 30f, 41f).forEachIndexed { i, y ->
+        drawCircle(if (i == 1) SportsGreen else SportsGold, 2.5f, Offset(22f, y))
+        drawLine(SportsGreen, Offset(29f, y), Offset(44f, y), 2.5f)
+    }
 }
 
 
