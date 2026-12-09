@@ -126,7 +126,7 @@ async function fetchSofaScoreStandings(
     `${base}/unique-tournament/${source.tournamentId}/seasons`,
     { headers, signal: AbortSignal.timeout(15000) },
   );
-  if (!seasonsResponse.ok) throw new Error("standings_provider_error");
+  if (!seasonsResponse.ok) throw new Error(`sofascore_seasons_http_${seasonsResponse.status}`);
   const seasonsBody = await seasonsResponse.json() as Record<string, unknown>;
   const seasons = Array.isArray(seasonsBody.seasons)
     ? seasonsBody.seasons as Record<string, unknown>[]
@@ -136,13 +136,16 @@ async function fetchSofaScoreStandings(
     String(item.year ?? item.name ?? "").startsWith(seasonPrefix)
   ) ?? seasons.find((item) => String(item.year ?? item.name ?? "").startsWith(String(season)));
   const seasonId = String(selectedSeason?.id ?? "");
-  if (!/^\d{1,12}$/.test(seasonId)) throw new Error("standings_season_unavailable");
+  if (!/^\d{1,12}$/.test(seasonId)) {
+    const available = seasons.map((item) => String(item.year ?? item.name ?? item.id ?? "")).slice(0, 12);
+    throw new Error(\`sofascore_season_unavailable_requested_\${season}_available_\${available.join(",") || "none"}\`);
+  }
 
   const standingsResponse = await fetch(
     `${base}/unique-tournament/${source.tournamentId}/season/${seasonId}/standings/total`,
     { headers, signal: AbortSignal.timeout(15000) },
   );
-  if (!standingsResponse.ok) throw new Error("standings_provider_error");
+  if (!standingsResponse.ok) throw new Error(`sofascore_standings_http_${standingsResponse.status}`);
   const body = await standingsResponse.json() as Record<string, unknown>;
   const tables = Array.isArray(body.standings)
     ? body.standings as Record<string, unknown>[]
@@ -193,7 +196,7 @@ async function fetchSofaScoreStandings(
       };
     }).filter((entry) => entry.team.name !== "—");
   }).filter((group) => group.length > 0);
-  if (normalizedGroups.length === 0) throw new Error("standings_data_empty");
+  if (normalizedGroups.length === 0) throw new Error("sofascore_standings_data_empty");
   const firstTable = tables[0] ?? {};
   const tournament = firstTable.tournament && typeof firstTable.tournament === "object"
     ? firstTable.tournament as Record<string, unknown>
@@ -475,12 +478,12 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
       signal: AbortSignal.timeout(12000),
     }).catch(() => null),
   ]);
-  if (!pageResponse.ok) throw new Error("standings_provider_error");
+  if (!pageResponse.ok) throw new Error(`afc_page_http_${pageResponse.status}`);
   const html = await pageResponse.text();
   const tableMatches = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
   const tableMatch = tableMatches.find((match) => /<t[dh][^>]*>\s*MP\s*<\/t[dh]>/i.test(match[1]) &&
     /<t[dh][^>]*>\s*GD\s*<\/t[dh]>/i.test(match[1]));
-  if (!tableMatch) throw new Error("standings_data_empty");
+  if (!tableMatch) throw new Error(`afc_table_not_found_html_${html.length}_tables_${tableMatches.length}`);
   const rawRows = [...tableMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
   const teamBody = teamsResponse?.ok
     ? await teamsResponse.json().catch(() => ({})) as Record<string, unknown>
@@ -530,7 +533,7 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
       description: "",
     });
   }
-  if (standingsRows.length < 10) throw new Error("standings_data_empty");
+  if (standingsRows.length < 10) throw new Error(`afc_rows_insufficient_${standingsRows.length}_html_rows_${rawRows.length}`);
   return {
     response: [{
       league: {
@@ -1084,10 +1087,23 @@ Deno.serve(async (req: Request) => {
       } else if (leagueId === "425") {
         // Prefer SofaScore's structured standings API. The AFC page parser remains
         // an independent fallback if the JSON provider is temporarily unavailable.
+        let sofaScoreError = "not_run";
         try {
           payload = await fetchSofaScoreStandings(leagueId, season);
-        } catch {
-          payload = await fetchAfcSyriaStandings(season);
+        } catch (error) {
+          sofaScoreError = error instanceof Error ? error.message : String(error);
+          try {
+            payload = await fetchAfcSyriaStandings(season);
+          } catch (afcError) {
+            const afcErrorMessage = afcError instanceof Error ? afcError.message : String(afcError);
+            console.error("[royalplus-sports] Syrian standings providers failed", JSON.stringify({
+              league: leagueId,
+              season,
+              sofaScore: sofaScoreError,
+              afc: afcErrorMessage,
+            }));
+            throw new Error("standings_all_providers_failed");
+          }
         }
       } else {
         payload = await fetchSofaScoreStandings(leagueId, season);
@@ -1126,6 +1142,12 @@ Deno.serve(async (req: Request) => {
     });
   } catch (error) {
     const errorCode = error instanceof Error ? error.message : "upstream_unavailable";
+    console.error("[royalplus-sports] request failed", JSON.stringify({
+      resource,
+      league: params.get("league") ?? "",
+      season: params.get("season") ?? "",
+      error: errorCode,
+    }));
     if (resource === "fifa_rankings") {
       return json({ error: errorCode.startsWith("fifa_") ? errorCode : "fifa_ranking_unavailable" }, 502);
     }
