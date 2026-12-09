@@ -394,6 +394,11 @@ internal fun RoyalSportsRankingsScreen(
             categoryOptions.forEachIndexed { index, kind ->
                 RankingCategoryButton(
                     label = labels[index],
+                    icon = when (kind) {
+                        RoyalSportsRankingKind.NATIONAL_TEAMS -> RoyalSportsGlyph.NATIONAL_TEAMS
+                        RoyalSportsRankingKind.DOMESTIC_LEAGUES -> RoyalSportsGlyph.DOMESTIC_LEAGUES
+                        RoyalSportsRankingKind.INTERNATIONAL_GROUPS -> RoyalSportsGlyph.INTERNATIONAL_GROUPS
+                    },
                     selected = selectedKind == kind,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -532,21 +537,27 @@ internal fun RoyalSportsRankingsScreen(
 @Composable
 private fun RankingCategoryButton(
     label: String,
+    icon: RoyalSportsGlyph,
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(11.dp)
-    Row(
+    Column(
         modifier = modifier.clip(shape)
             .background(if (selected) Color(0xCC1B6848) else Color(0x77204435))
             .border(1.dp, if (selected) Color(0xFF9BF1B8) else Color(0x448EE6B4), shape)
             .clickable(onClick = onClick)
             .focusable()
-            .padding(horizontal = 5.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 5.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        RoyalSportsIcon(
+            icon = icon,
+            modifier = Modifier.size(royalSportsIconSize(30.dp, 42.dp)),
+            contentDescription = label
+        )
         Text(
             label,
             color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
