@@ -113,7 +113,7 @@ async function fetchSofaScoreStandings(
 ): Promise<Record<string, unknown>> {
   const source = SOFASCORE_STANDINGS_LEAGUES[leagueId];
   if (!source) throw new Error("standings_source_unsupported");
-  const base = "https://api.sofascore.com/api/v1";
+  const base = "https://www.sofascore.com/api/v1";
   const headers = {
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9,ar;q=0.8",
@@ -1003,7 +1003,7 @@ Deno.serve(async (req: Request) => {
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join("&");
   const cacheKey = resource === "standings"
-    ? `standings:provider-v3:${canonicalQuery}`
+    ? `standings:provider-v4:${canonicalQuery}`
     : resource === "fixtures"
     ? `fixtures:espn-v1:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
@@ -1029,7 +1029,7 @@ Deno.serve(async (req: Request) => {
       data: cached.payload,
       cache: { hit: true, stale: false, cached_at: cached.cached_at },
       quota: resource === "standings"
-        ? { source: params.get("league") === "425" ? "AFC" : "ESPN", cache_hit: true }
+        ? { source: params.get("league") === "425" ? "SofaScore/AFC" : "ESPN", cache_hit: true }
         : resource === "fifa_rankings"
         ? { source: "FIFA", cache_hit: true }
         : { limit: 1000, cache_hit: true },
@@ -1115,7 +1115,7 @@ Deno.serve(async (req: Request) => {
       quota: resource === "fifa_rankings"
         ? { source: "FIFA", cache_ttl_seconds: ttlSeconds }
         : resource === "standings"
-        ? { source: params.get("league") === "425" ? "AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
+        ? { source: params.get("league") === "425" ? "SofaScore/AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
         : {
           source: "ESPN+TheSportsDB",
           limit: 1000,
