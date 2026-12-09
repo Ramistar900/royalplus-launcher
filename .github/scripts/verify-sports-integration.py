@@ -134,7 +134,7 @@ assert "resource === \"standings\"" in backend
 assert "fetchEspnStandings" in backend
 assert 'if (season !== "2026") url.searchParams.set("season", season)' in backend
 assert "fetchSofaScoreStandings" in backend
-assert 'const base = "https://api.sofascore.com/api/v1"' in backend
+assert 'const base = "https://www.sofascore.com/api/v1"' in backend
 assert "Prefer SofaScore's structured standings API" in backend
 assert "payload = await fetchSofaScoreStandings(leagueId, season)" in backend
 assert "payload = await fetchAfcSyriaStandings(season)" in backend
