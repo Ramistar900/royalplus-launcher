@@ -707,7 +707,7 @@ private fun StandingsColumnHeader(arabic: Boolean, turkish: Boolean) {
         Text(if (arabic) "ف-ت-خ" else if (turkish) "G-B-M" else "W-D-L", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(48.dp))
         Text("+/-", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(32.dp))
         Text(if (arabic) "نقاط" else if (turkish) "Puan" else "Pts", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(30.dp))
-        Text("★", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+        RoyalSportsIcon(RoyalSportsGlyph.FAVORITES, modifier = Modifier.width(24.dp), contentDescription = if (arabic) "المفضلة" else "Favorites")
     }
 }
 
@@ -768,11 +768,9 @@ private fun StandingsEntryRow(
             modifier = Modifier.width(32.dp)
         )
         Text(entry.points.toString(), color = RoyalColors.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(30.dp))
-        Text(
-            text = if (isFavorite) "★" else "☆",
-            color = if (isFavorite) RoyalColors.Gold else Color(0xFFB7D7D0),
-            fontSize = 15.sp,
-            textAlign = TextAlign.Center,
+        RoyalSportsIcon(
+            icon = RoyalSportsGlyph.FAVORITES,
+            contentDescription = if (isFavorite) "إزالة من المفضلة" else "إضافة إلى المفضلة",
             modifier = Modifier.width(24.dp)
                 .clip(RoundedCornerShape(50))
                 .clickable(enabled = entry.teamId > 0, onClick = onToggleFavorite)
