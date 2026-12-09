@@ -138,7 +138,7 @@ async function fetchSofaScoreStandings(
   const seasonId = String(selectedSeason?.id ?? "");
   if (!/^\d{1,12}$/.test(seasonId)) {
     const available = seasons.map((item) => String(item.year ?? item.name ?? item.id ?? "")).slice(0, 12);
-    throw new Error(\`sofascore_season_unavailable_requested_\${season}_available_\${available.join(",") || "none"}\`);
+    throw new Error(`sofascore_season_unavailable_requested_${season}_available_${available.join(",") || "none"}`);
   }
 
   const standingsResponse = await fetch(
