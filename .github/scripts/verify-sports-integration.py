@@ -264,3 +264,8 @@ assert "RoyalV20SportsIcon" not in sports + home + graphics
 assert "SportsPitchGlassBackground" in graphics
 assert "RoyalSportsIconId" not in sports
 print("ROYAL+ sports security, native graphics, grouped fixtures, rotating navigation ball and Android compatibility guards passed.")
+
+# All favorite controls and the standings favorite column use native sports graphics, not text stars.
+assert 'text = if (selected) "★" else "☆"' not in sports
+assert 'text = if (isFavorite) "★" else "☆"' not in rankings
+assert "RoyalSportsGlyph.FAVORITES" in rankings and "RoyalSportsGlyph.FAVORITES" in sports
