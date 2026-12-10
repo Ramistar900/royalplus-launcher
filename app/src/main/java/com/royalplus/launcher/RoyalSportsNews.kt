@@ -281,6 +281,7 @@ internal fun RoyalSportsNewsPanel(
 @Composable
 internal fun RoyalSportsDashboard(
     fixtures: List<RoyalSportsFixture>,
+    favoriteTeamIds: Set<Int>,
     arabic: Boolean,
     language: String,
     refreshSequence: Int,
@@ -292,7 +293,23 @@ internal fun RoyalSportsDashboard(
     val live = fixtures.filter { it.status.uppercase(Locale.ROOT) in setOf("1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT") }
     val scheduled = fixtures.filter { it.status.uppercase(Locale.ROOT) !in setOf("FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD", "1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT") }
     val finished = fixtures.filter { it.status.uppercase(Locale.ROOT) in setOf("FT", "AET", "PEN", "AWD", "WO") }
-    val featured = live.firstOrNull() ?: finished.firstOrNull() ?: scheduled.firstOrNull()
+    // Prefer a match involving a club or national team selected as a favourite.
+    // Otherwise automatically choose the strongest available match.
+    val featured = fixtures
+        .filter { it.homeTeamId in favoriteTeamIds || it.awayTeamId in favoriteTeamIds }
+        .maxWithOrNull(
+            compareBy<RoyalSportsFixture> {
+                when (it.status.uppercase(Locale.ROOT)) {
+                    "1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT" -> 3
+                    "NS", "TBD", "PST" -> 2
+                    "FT", "AET", "PEN", "AWD", "WO" -> 1
+                    else -> 0
+                }
+            }.thenByDescending { it.date }
+        )
+        ?: live.firstOrNull()
+        ?: scheduled.firstOrNull()
+        ?: finished.firstOrNull()
     val panelShape = RoundedCornerShape(17.dp)
 
     @Composable
