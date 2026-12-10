@@ -47,7 +47,12 @@ assert "ROYAL SPORTS" in home
 assert (ROOT / "app/src/main/res/drawable/royal_sports_luxe.xml").is_file()
 
 # Competition headings separate and sort fixtures into clear football-league groups.
-assert "groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }" in screen
+# The responsive dashboard now presents fixtures in featured-match and
+# today's-match panels instead of the previous grouped league list.
+assert "RoyalSportsDashboard(" in screen
+assert "RoyalSportsTab.LIVE" in screen
+assert "RoyalSportsTab.UPCOMING" in screen
+assert "RoyalSportsTab.FINISHED" in screen
 assert 'round = league.optString("round", "")' in screen
 assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in screen
 assert "private fun localizedFixtureLeg" in screen
