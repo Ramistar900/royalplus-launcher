@@ -19,6 +19,17 @@ for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION,
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
+news = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsNews.kt").read_text(encoding="utf-8")
+assert "RoyalSportsNewsRepository" in news
+assert "news.google.com/rss/search" in news
+assert '"كرة القدم السورية OR الدوري السوري OR منتخب سوريا"' in news
+assert '"كرة القدم العربية OR دوري روشن OR منتخب عربي"' in news
+assert '"football OR soccer OR UEFA OR FIFA"' in news
+assert "CACHE_TTL = 30 * 60 * 1000L" in news
+assert "delay(20 * 60 * 1000L)" in sports
+assert "RoyalSportsStandingsPreview" in news
+assert "topScorers" not in news and "topAssists" not in news
+
 rankings = RANKINGS.read_text(encoding="utf-8")
 alerts = ALERTS.read_text(encoding="utf-8")
 home = HOME.read_text(encoding="utf-8")
@@ -35,8 +46,8 @@ assert "timeZoneId = zoneId" in muslim
 
 # The only user-facing sports category is football; both match tabs remain.
 assert "LIVE, UPCOMING, FINISHED, RANKINGS" in sports
-assert 'arabic -> "كرة القدم"' in sports
-assert 'turkish -> "FUTBOL"' in sports and 'else -> "FOOTBALL"' in sports
+assert 'arabic -> "الرياضة"' in sports
+assert 'turkish -> "SPOR"' in sports and 'else -> "SPORTS"' in sports
 assert "RoyalSportsGlyph.FOOTBALL" in sports
 assert "RoyalSportsGlyph.FIXTURES" in sports
 assert "RoyalSportsGlyph.LIVE" in sports
@@ -179,7 +190,7 @@ assert "grant execute" in public_rpc_migration.lower()
 
 graphics = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsGraphics.kt").read_text(encoding="utf-8")
 assert "rememberInfiniteTransition" in graphics and "rotationDegrees = rotation" in graphics
-assert "groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }" in sports
+assert "RoyalSportsDashboard(" in sports and "RoyalSportsNewsPanel(" in sports
 assert 'round = league.optString("round", "")' in sports
 assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in sports
 assert '"date=$today&$timeZoneParam"' in sports
