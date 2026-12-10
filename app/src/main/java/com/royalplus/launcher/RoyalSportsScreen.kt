@@ -632,6 +632,9 @@ internal fun RoyalSportsScreen(language: String) {
     var loading by remember { mutableStateOf(false) }
     var errorCode by remember { mutableStateOf<String?>(null) }
     var refreshSequence by remember { mutableStateOf(0) }
+    var newsItems by remember { mutableStateOf<List<RoyalSportsNewsItem>>(emptyList()) }
+    var newsLoading by remember { mutableStateOf(false) }
+    var newsRefreshSequence by remember { mutableStateOf(0) }
     var favoriteTeams by remember { mutableStateOf(RoyalSportsFavorites.load(context)) }
     var alertSettings by remember { mutableStateOf(RoyalSportsFavorites.loadAlertSettings(context)) }
     var showFavoritesDialog by remember { mutableStateOf(false) }
@@ -701,6 +704,20 @@ internal fun RoyalSportsScreen(language: String) {
                 loading = false
             }
             delay(5 * 60 * 1000L)
+        }
+    }
+
+    LaunchedEffect(newsRefreshSequence) {
+        while (true) {
+            newsLoading = true
+            try {
+                newsItems = RoyalSportsNewsRepository.load(context, forceRefresh = newsRefreshSequence > 0)
+            } catch (_: Exception) {
+                // Keep the last cached headlines visible if a free RSS source is temporarily unavailable.
+            } finally {
+                newsLoading = false
+            }
+            delay(20 * 60 * 1000L)
         }
     }
 
@@ -874,20 +891,10 @@ internal fun RoyalSportsScreen(language: String) {
                     val result = loaded
                     if (result?.stale == true) {
                         Text(staleLabel, color = Color(0xFFFFD27A), fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
-                    } else if (result?.remaining != null) {
-                        val quotaText = when {
-                            arabic -> "المتبقي من الحصة: " + result.remaining
-                            turkish -> "Kalan istek: " + result.remaining
-                            else -> "Requests remaining: " + result.remaining
-                        }
-                        Text(quotaText, color = RoyalColors.Muted, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (errorLabel != null) {
                         Text(errorLabel, color = Color(0xFFFFB4A9), fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
-
-                    // "Today's matches" deliberately combines scheduled and live fixtures.
-                    // The API query is scoped to the device-local calendar day and timezone.
                     val selectedFixtures = result?.fixtures.orEmpty().filter { fixture ->
                         when (selectedTab) {
                             RoyalSportsTab.LIVE -> true
@@ -896,96 +903,24 @@ internal fun RoyalSportsScreen(language: String) {
                             RoyalSportsTab.RANKINGS -> false
                         }
                     }
-                    val orderedFixtures = if (selectedTab == RoyalSportsTab.FINISHED) {
-                        selectedFixtures.sortedByDescending { it.date }
-                    } else {
-                        selectedFixtures.sortedBy { it.date }
-                    }
-
-                    if (selectedFixtures.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (loading) loadingLabel else (errorLabel ?: emptyLabel),
-                                color = RoyalColors.Pearl,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            val leagueGroups = orderedFixtures
-                                .groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }
-                                .entries
-                                .sortedBy { entry -> entry.value.firstOrNull()?.date.orEmpty() }
-                            leagueGroups.forEachIndexed { groupIndex, entry ->
-                                val leagueName = entry.key.third.ifBlank { title }
-                                val countryName = entry.key.second
-                                val heading = if (countryName.isBlank()) {
-                                    localizedFootballLeagueName(leagueName, countryName, arabic, turkish)
-                                } else {
-                                    localizedFootballLeagueName(leagueName, countryName, arabic, turkish) + " • " +
-                                        localizedFootballName(countryName, arabic, turkish)
-                                }
-                                val countLabel = when {
-                                    arabic -> entry.value.size.toString() + " مباراة"
-                                    turkish -> entry.value.size.toString() + " maç"
-                                    else -> entry.value.size.toString() + " matches"
-                                }
-                                val firstFixture = entry.value.firstOrNull()
-                                val officialLogo = firstFixture?.leagueLogo
-                                    ?.takeIf { RoyalSportsProviderImageCache.isAllowed(it) }
-                                    ?: firstFixture?.countryFlag?.takeIf { RoyalSportsProviderImageCache.isAllowed(it) }
-                                item(key = "league-" + selectedTab.name + "-" + groupIndex + "-" + entry.key.third) {
-                                    SportsLeagueHeader(
-                                        title = heading,
-                                        caption = if (arabic) "البطولة والمسابقة" else if (turkish) "Lig ve turnuva" else "Competition",
-                                        count = countLabel,
-                                        imageUrl = officialLogo
-                                    )
-                                }
-
-                                val roundGroups = entry.value.groupBy { listOf(it.round.trim(), it.leg.trim()).filter { part -> part.isNotBlank() }.joinToString(" • ").ifBlank { "—" } }
-                                    .entries
-                                    .sortedBy { round -> round.value.firstOrNull()?.date.orEmpty() }
-                                roundGroups.forEachIndexed { roundIndex, roundEntry ->
-                                    if (roundEntry.key != "—") {
-                                        item(key = "round-" + groupIndex + "-" + roundIndex + "-" + roundEntry.key) {
-                                            SportsRoundHeader(
-                                                title = localizedFootballRound(roundEntry.key, arabic, turkish)
-                                            )
-                                        }
-                                    }
-                                    items(roundEntry.value, key = { it.id }) { fixture ->
-                                        SportsFixtureCard(
-                                            fixture = fixture,
-                                            arabic = arabic,
-                                            turkish = turkish,
-                                            favoriteTeamIds = favoriteTeamIds,
-                                            onToggleFavorite = onToggleFavorite,
-                                            onOpenDetails = { selectedFixture = it }
-                                        )
-                                    }
-                                }
-                            }
-                            if (loading) {
-                                item {
-                                    Text(
-                                        when {
-                                            arabic -> "جارٍ التحقق من آخر النتائج..."
-                                            turkish -> "Sonuçlar kontrol ediliyor..."
-                                            else -> "Checking for updated results..."
-                                        },
-                                        color = RoyalColors.Muted,
-                                        fontSize = 10.sp,
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        RoyalSportsDashboard(
+                            fixtures = selectedFixtures,
+                            arabic = arabic,
+                            loading = loading,
+                            error = errorLabel,
+                            onOpenFixture = { selectedFixture = it },
+                            onOpenRankings = { selectedTab = RoyalSportsTab.RANKINGS }
+                        )
+                        RoyalSportsNewsPanel(
+                            items = newsItems,
+                            loading = newsLoading,
+                            arabic = arabic,
+                            onRefresh = { newsRefreshSequence += 1 }
+                        )
                     }
                 }
             }
