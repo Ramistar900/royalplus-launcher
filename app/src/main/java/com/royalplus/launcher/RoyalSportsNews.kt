@@ -81,7 +81,7 @@ internal object RoyalSportsNewsRepository {
             val fresh = fetched
                 .filter { it.title.isNotBlank() && it.url.startsWith("https://") && it.publishedAt >= cutoff }
                 .distinctBy { it.url }
-                .sortedByDescending { it.publishedAt }
+                .sortedWith(compareBy<RoyalSportsNewsItem> { when (it.region) { "سوريا" -> 0; "العربية" -> 1; else -> 2 } }.thenByDescending { it.publishedAt })
                 .take(12)
             if (fresh.isNotEmpty()) {
                 prefs.edit()
@@ -277,6 +277,8 @@ internal fun RoyalSportsNewsPanel(
 internal fun RoyalSportsDashboard(
     fixtures: List<RoyalSportsFixture>,
     arabic: Boolean,
+    language: String,
+    refreshSequence: Int,
     loading: Boolean,
     error: String?,
     onOpenFixture: (RoyalSportsFixture) -> Unit,
@@ -286,7 +288,6 @@ internal fun RoyalSportsDashboard(
     val scheduled = fixtures.filter { it.status.uppercase(Locale.ROOT) !in setOf("FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD", "1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT") }
     val finished = fixtures.filter { it.status.uppercase(Locale.ROOT) in setOf("FT", "AET", "PEN", "AWD", "WO") }
     val featured = live.firstOrNull() ?: finished.firstOrNull() ?: scheduled.firstOrNull()
-    val leagueGroups = fixtures.groupBy { it.league }.entries.sortedByDescending { it.value.size }.take(6)
     val panelShape = RoundedCornerShape(17.dp)
 
     @Composable
@@ -371,18 +372,8 @@ internal fun RoyalSportsDashboard(
                         if (rows.isEmpty()) Text(error ?: if (loading) "…" else if (arabic) "لا توجد مباريات" else "No matches", color = Color.White, fontSize = 11.sp)
                         rows.forEach { MatchLine(it) }
                     }
-                    Panel(if (arabic) "ملخص البطولات" else "COMPETITION SUMMARY", Modifier.weight(0.92f)) {
-                        SummaryLine(if (arabic) "مباشرة" else "LIVE", live.size, Color(0xFF7CFFD1))
-                        SummaryLine(if (arabic) "لم تبدأ" else "UPCOMING", scheduled.size, Color(0xFFFFE28A))
-                        SummaryLine(if (arabic) "انتهت" else "FINISHED", finished.size, Color(0xFFD7E8FF))
-                        Spacer(Modifier.height(4.dp))
-                        leagueGroups.take(4).forEach { group ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(group.key, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text(group.value.size.toString(), color = Color(0xFFFFE28A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        TextButtonLike(if (arabic) "عرض جداول الترتيب" else "OPEN STANDINGS", onOpenRankings)
+                    Panel(if (arabic) "جدول الترتيب" else "LEAGUE STANDINGS", Modifier.weight(0.92f)) {
+                        RoyalSportsStandingsPreview(language, refreshSequence, onOpenRankings)
                     }
                 }
             } else {
@@ -394,11 +385,8 @@ internal fun RoyalSportsDashboard(
                     Panel(if (arabic) "مباريات اليوم" else "TODAY'S MATCHES", Modifier.fillMaxWidth()) {
                         (live + scheduled + finished).distinctBy { it.id }.take(6).forEach { MatchLine(it) }
                     }
-                    Panel(if (arabic) "ملخص البطولات" else "COMPETITION SUMMARY", Modifier.fillMaxWidth()) {
-                        SummaryLine(if (arabic) "مباشرة" else "LIVE", live.size, Color(0xFF7CFFD1))
-                        SummaryLine(if (arabic) "لم تبدأ" else "UPCOMING", scheduled.size, Color(0xFFFFE28A))
-                        SummaryLine(if (arabic) "انتهت" else "FINISHED", finished.size, Color(0xFFD7E8FF))
-                        TextButtonLike(if (arabic) "عرض جداول الترتيب" else "OPEN STANDINGS", onOpenRankings)
+                    Panel(if (arabic) "جدول الترتيب" else "LEAGUE STANDINGS", Modifier.fillMaxWidth()) {
+                        RoyalSportsStandingsPreview(language, refreshSequence, onOpenRankings)
                     }
                 }
             }
