@@ -910,6 +910,8 @@ internal fun RoyalSportsScreen(language: String) {
                         RoyalSportsDashboard(
                             fixtures = selectedFixtures,
                             arabic = arabic,
+                            language = language,
+                            refreshSequence = refreshSequence,
                             loading = loading,
                             error = errorLabel,
                             onOpenFixture = { selectedFixture = it },
