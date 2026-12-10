@@ -722,9 +722,9 @@ internal fun RoyalSportsScreen(language: String) {
     }
 
     val title = when {
-        arabic -> "كرة القدم"
-        turkish -> "FUTBOL"
-        else -> "FOOTBALL"
+        arabic -> "الرياضة"
+        turkish -> "SPOR"
+        else -> "SPORTS"
     }
     val tabLabels = when {
         arabic -> listOf("مباريات اليوم", "انتهت", "التصنيفات")
