@@ -1741,7 +1741,7 @@ private fun formatFixtureClock(value: String, zone: TimeZone): String {
     } catch (_: Exception) { "—" }
 }
 
-private fun formatFixtureTime(value: String, arabic: Boolean, turkish: Boolean): String {
+internal fun formatFixtureTime(value: String, arabic: Boolean, turkish: Boolean): String {
     if (value.isBlank()) return "—"
     return try {
         // Keep API 23 compatibility: avoid the API-24-only ISO X pattern.
