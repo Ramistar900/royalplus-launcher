@@ -226,11 +226,15 @@ internal fun RoyalSportsNewsPanel(
                 fontSize = 11.sp
             )
         } else {
+            val featuredItems = listOf("سوريا", "العربية", "دولية")
+                .mapNotNull { region -> items.firstOrNull { it.region == region } }
+                .distinctBy { it.url }
+                .ifEmpty { items.take(3) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items.take(3).forEach { item ->
+                featuredItems.take(3).forEach { item ->
                     Column(
                         modifier = Modifier.weight(1f)
                             .clip(RoundedCornerShape(12.dp))
