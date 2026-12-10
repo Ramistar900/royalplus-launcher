@@ -868,3 +868,82 @@ private fun localizedRankingCompetitionName(value: String, country: String, arab
     }
     return value
 }
+
+
+@Composable
+internal fun RoyalSportsStandingsPreview(
+    language: String,
+    refreshSequence: Int,
+    onOpenRankings: () -> Unit
+) {
+    val context = LocalContext.current.applicationContext
+    val arabic = language == "ar"
+    var standings by remember { mutableStateOf<RoyalSportsStandings?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshSequence, language) {
+        loading = true
+        failed = false
+        try {
+            val syria = RoyalSportsRankingCatalog.domesticLeagues.first { it.id == 425 }
+            standings = RoyalSportsRankingRepository.loadStandings(context, syria)
+        } catch (_: Exception) {
+            failed = true
+        } finally {
+            loading = false
+        }
+    }
+
+    Text(
+        if (arabic) "الدوري السوري الممتاز" else "SYRIAN PREMIER LEAGUE",
+        color = Color(0xFFFFE28A),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold
+    )
+    val rows = standings?.groups?.firstOrNull()?.entries.orEmpty().take(5)
+    if (rows.isEmpty()) {
+        Text(
+            when {
+                loading && arabic -> "جارٍ تحميل جدول الترتيب…"
+                failed && arabic -> "تعذر تحميل الترتيب حالياً"
+                arabic -> "لا تتوفر بيانات الترتيب"
+                loading -> "Loading standings…"
+                else -> "Standings are temporarily unavailable"
+            },
+            color = Color.White,
+            fontSize = 10.sp
+        )
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (arabic) "#" else "POS", color = Color(0xFFD8F5E8), fontSize = 8.sp, modifier = Modifier.width(24.dp))
+            Text(if (arabic) "الفريق" else "TEAM", color = Color(0xFFD8F5E8), fontSize = 8.sp, modifier = Modifier.weight(1f))
+            Text(if (arabic) "لعب" else "P", color = Color(0xFFD8F5E8), fontSize = 8.sp, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+            Text(if (arabic) "نقاط" else "PTS", color = Color(0xFFFFE28A), fontSize = 8.sp, modifier = Modifier.width(32.dp), textAlign = TextAlign.End)
+        }
+        rows.forEach { entry ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(entry.rank.toString(), color = Color.White, fontSize = 10.sp, modifier = Modifier.width(24.dp))
+                RoyalSportsProviderImage(
+                    url = entry.logo,
+                    modifier = Modifier.size(17.dp),
+                    fallback = RoyalSportsGlyph.TEAMS,
+                    description = entry.team
+                )
+                Text(entry.team, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 5.dp))
+                Text(entry.played.toString(), color = Color(0xFFD8F5E8), fontSize = 9.sp, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
+                Text(entry.points.toString(), color = Color(0xFFFFE28A), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = TextAlign.End)
+            }
+        }
+    }
+    Text(
+        if (arabic) "عرض جميع جداول الترتيب" else "VIEW ALL STANDINGS",
+        color = Color(0xFFFFE28A),
+        fontSize = 9.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.clickable(onClick = onOpenRankings).focusable().padding(vertical = 4.dp)
+    )
+}
