@@ -786,10 +786,9 @@ internal fun RoyalSportsScreen(language: String) {
         Box(
             modifier = Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xD91A7652), Color(0xC40C4937), Color(0xDC082C25))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF29C5A5), Color(0xFF159E83), Color(0xFF087765))))
                 .border(1.dp, Color(0x667FFFC1), RoundedCornerShape(22.dp))
         ) {
-            SportsPitchGlassBackground(Modifier.matchParentSize())
             if (selectedFixture != null) {
                 BackHandler(enabled = true) { selectedFixture = null }
                 SportsMatchDetailsPage(
