@@ -24,6 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -281,6 +287,7 @@ internal fun RoyalSportsNewsPanel(
 @Composable
 internal fun RoyalSportsDashboard(
     fixtures: List<RoyalSportsFixture>,
+    favoriteTeamIds: Set<Int>,
     arabic: Boolean,
     language: String,
     refreshSequence: Int,
@@ -292,7 +299,34 @@ internal fun RoyalSportsDashboard(
     val live = fixtures.filter { it.status.uppercase(Locale.ROOT) in setOf("1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT") }
     val scheduled = fixtures.filter { it.status.uppercase(Locale.ROOT) !in setOf("FT", "AET", "PEN", "AWD", "WO", "CANC", "ABD", "1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT") }
     val finished = fixtures.filter { it.status.uppercase(Locale.ROOT) in setOf("FT", "AET", "PEN", "AWD", "WO") }
-    val featured = live.firstOrNull() ?: finished.firstOrNull() ?: scheduled.firstOrNull()
+    // Rotate locally between matches involving selected favourites every 30 seconds.
+    // This timer only changes the displayed fixture; it never refreshes sports data.
+    val favoriteMatches = remember(fixtures, favoriteTeamIds) {
+        fixtures.filter { it.homeTeamId in favoriteTeamIds || it.awayTeamId in favoriteTeamIds }
+            .sortedWith(
+                compareByDescending<RoyalSportsFixture> {
+                    when (it.status.uppercase(Locale.ROOT)) {
+                        "1H", "2H", "ET", "LIVE", "HT", "BT", "P", "SUSP", "INT" -> 3
+                        "NS", "TBD", "PST" -> 2
+                        "FT", "AET", "PEN", "AWD", "WO" -> 1
+                        else -> 0
+                    }
+                }.thenBy { it.date }
+            )
+    }
+    var favoriteFeaturedIndex by remember(favoriteMatches) { mutableStateOf(0) }
+    LaunchedEffect(favoriteMatches) {
+        favoriteFeaturedIndex = 0
+        while (favoriteMatches.size > 1) {
+            delay(30_000L)
+            favoriteFeaturedIndex = (favoriteFeaturedIndex + 1) % favoriteMatches.size
+        }
+    }
+    // With no favourite match, retain the automatic live/upcoming/finished fallback.
+    val featured = favoriteMatches.getOrNull(favoriteFeaturedIndex)
+        ?: live.firstOrNull()
+        ?: scheduled.firstOrNull()
+        ?: finished.firstOrNull()
     val panelShape = RoundedCornerShape(17.dp)
 
     @Composable
