@@ -231,7 +231,8 @@ assert "The current fixture provider does not supply channel names for this matc
 assert "SportsFavoritesDialog" in sports and "onToggleAlert" in sports
 assert "مباراة فريقك المفضل بعد 30 دقيقة" in alerts
 assert "localizedFootballRound" in sports
-assert "localizedFootballLeagueName(leagueName, countryName, arabic, turkish)" in sports
+assert "private fun localizedFootballLeagueName(" in sports
+assert "localizedFootballLeagueName(fixture.league, fixture.country, arabic, turkish)" in sports
 assert 'isSyria && isPremierLeague' in sports
 assert '"الدوري السوري الممتاز"' in sports
 
