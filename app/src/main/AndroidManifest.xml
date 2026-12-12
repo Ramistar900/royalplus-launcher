@@ -58,7 +58,7 @@
 
     <application
         android:name=".RoyalPlusApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:banner="@drawable/launcher_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="ROYAL+ Launcher"
