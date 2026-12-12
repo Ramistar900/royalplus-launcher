@@ -80,7 +80,16 @@ private val prayerCities = listOf(
     PrayerCity("جدة", 21.4858, 39.1925, "Asia/Riyadh", "Jeddah", "Cidde"),
     PrayerCity("المدينة المنورة", 24.5247, 39.5692, "Asia/Riyadh", "Medina", "Medine"),
     PrayerCity("أربيل", 36.1911, 44.0092, "Asia/Baghdad", "Erbil", "Erbil"),
-    PrayerCity("القاهرة", 30.0444, 31.2357, "Africa/Cairo", "Cairo", "Kahire")
+    PrayerCity("القاهرة", 30.0444, 31.2357, "Africa/Cairo", "Cairo", "Kahire"),
+    PrayerCity("الإسكندرية", 31.2001, 29.9187, "Africa/Cairo", "Alexandria", "İskenderiye"),
+    PrayerCity("بيروت", 33.8938, 35.5018, "Asia/Beirut", "Beirut", "Beyrut"),
+    PrayerCity("عمّان", 31.9454, 35.9284, "Asia/Amman", "Amman", "Amman"),
+    PrayerCity("القدس", 31.7683, 35.2137, "Asia/Jerusalem", "Jerusalem", "Kudüs"),
+    PrayerCity("الكويت", 29.3759, 47.9774, "Asia/Kuwait", "Kuwait City", "Kuveyt"),
+    PrayerCity("الدوحة", 25.2854, 51.5310, "Asia/Qatar", "Doha", "Doha"),
+    PrayerCity("أبوظبي", 24.4539, 54.3773, "Asia/Dubai", "Abu Dhabi", "Abu Dabi"),
+    PrayerCity("دبي", 25.2048, 55.2708, "Asia/Dubai", "Dubai", "Dubai"),
+    PrayerCity("تونس", 36.8065, 10.1815, "Africa/Tunis", "Tunis", "Tunus")
 )
 
 private fun localizedPrayerCityName(index: Int, language: String): String {
@@ -330,22 +339,14 @@ internal fun MuslimScreen(
                     ) { Text(if (language == "en") "+ day" else if (language == "tr") "+ gün" else "+ يوم", color = Color.Black, fontSize = 11.sp) }
                 }
             }
-            Column(
-                horizontalAlignment = Alignment.End,
-                modifier = Modifier.clip(RoundedCornerShape(9.dp))
-                    .clickable { showCityPicker = true }
-                    .focusable()
-                    .padding(start = 8.dp, top = 5.dp, bottom = 5.dp)
-            ) {
-                Text(
-                    if (selectedCityIndex == 0 && cityName.isBlank()) when (language) { "en" -> "Current location"; "tr" -> "Mevcut konum"; else -> "الموقع الحالي" } else cityName,
-                    color = RoyalColors.Pearl, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    when (language) { "en" -> "Change city"; "tr" -> "Şehri değiştir"; else -> "تغيير المدينة" },
-                    color = RoyalColors.Gold, fontSize = 10.sp
-                )
-            }
+            Text(
+                cityName.ifBlank { if (language == "en") "Current location" else if (language == "tr") "Mevcut konum" else "الموقع الحالي" },
+                color = RoyalColors.Pearl,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.End
+            )
         }
 
         if (data?.error != null) {
@@ -463,6 +464,53 @@ internal fun MuslimScreen(
                     }
                 }
             }
+        }
+
+        // Quick city choices are directly below the timetable for one-click switching.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(2, 3, 1, 13).forEach { cityIndex ->
+                val selected = selectedCityIndex == cityIndex
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) Color(0xFF3C321B) else Color(0xFF171B29))
+                        .border(1.dp, if (selected) RoyalColors.Gold else RoyalColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                        .clickable {
+                            selectedCityIndex = cityIndex
+                            prayerCityManuallySelected = true
+                        }
+                        .focusable()
+                        .padding(horizontal = 3.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        localizedPrayerCityName(cityIndex, language),
+                        color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
+                        fontSize = 9.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF171B29))
+                .border(1.dp, RoyalColors.Gold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                .clickable { showCityPicker = true }
+                .focusable()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                when (language) { "en" -> "More cities"; "tr" -> "Diğer şehirler"; else -> "مدن أخرى" },
+                color = RoyalColors.Pearl, fontSize = 11.sp, modifier = Modifier.weight(1f)
+            )
+            Text(
+                cityName.ifBlank { if (language == "en") "Current location" else if (language == "tr") "Mevcut konum" else "الموقع الحالي" },
+                color = RoyalColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold
+            )
         }
 
         if (!hasCoordinates && selectedCityIndex == 0) {

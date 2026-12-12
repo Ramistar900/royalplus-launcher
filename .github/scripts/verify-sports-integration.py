@@ -7,23 +7,47 @@ RANKINGS = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsRankings.
 ALERTS = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsAlerts.kt"
 HOME = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalHomeScreen.kt"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
+MUSLIM = ROOT / "app/src/main/java/com/royalplus/launcher/MuslimScreen.kt"
 BACKEND = ROOT / "supabase/functions/royalplus-sports/index.ts"
 CACHE_MIGRATION = ROOT / "supabase/migrations/20261112043947_royalplus_sports_response_cache.sql"
 PUBLIC_RPC_MIGRATION = ROOT / "supabase/migrations/20261112045800_royalplus_sports_public_budget_rpc.sql"
-QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
+LEGACY_QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
+QUOTA_MIGRATION = ROOT / "supabase/migrations/20261208000100_royalplus_sports_free_source_budget_1000.sql"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, QUOTA_MIGRATION, APP_GRADLE):
+for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, LEGACY_QUOTA_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM):
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
+news = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsNews.kt").read_text(encoding="utf-8")
+assert "RoyalSportsNewsRepository" in news
+assert "news.google.com/rss/search" in news
+assert '"كرة القدم السورية OR الدوري السوري OR منتخب سوريا"' in news
+assert '"كرة القدم العربية OR دوري روشن OR منتخب عربي"' in news
+assert '"football OR soccer OR UEFA OR FIFA"' in news
+assert "CACHE_TTL = 30 * 60 * 1000L" in news
+assert "delay(20 * 60 * 1000L)" in sports
+assert "RoyalSportsStandingsPreview" in news
+assert "topScorers" not in news and "topAssists" not in news
+
+rankings = RANKINGS.read_text(encoding="utf-8")
 alerts = ALERTS.read_text(encoding="utf-8")
 home = HOME.read_text(encoding="utf-8")
+muslim = MUSLIM.read_text(encoding="utf-8")
+
+# Muslim prayer city selection sits immediately below the seven-day timetable.
+assert "listOf(2, 3, 1, 13)" in muslim
+assert "More cities" in muslim
+assert muslim.index('val prayerColumns = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")') < muslim.index("listOf(2, 3, 1, 13)")
+for city in ("دمشق", "مكة المكرمة", "إسطنبول", "القاهرة", "الإسكندرية", "بيروت", "عمّان", "القدس", "الكويت", "الدوحة", "أبوظبي", "دبي", "تونس"):
+    assert city in muslim, f"Missing prayer city: {city}"
+assert "PrayerTimesRepository.fetch(" in muslim
+assert "timeZoneId = zoneId" in muslim
 
 # The only user-facing sports category is football; both match tabs remain.
 assert "LIVE, UPCOMING, FINISHED, RANKINGS" in sports
-assert 'arabic -> "كرة القدم"' in sports
-assert 'turkish -> "FUTBOL"' in sports and 'else -> "FOOTBALL"' in sports
+assert 'arabic -> "الرياضة"' in sports
+assert 'turkish -> "SPOR"' in sports and 'else -> "SPORTS"' in sports
 assert "RoyalSportsGlyph.FOOTBALL" in sports
 assert "RoyalSportsGlyph.FIXTURES" in sports
 assert "RoyalSportsGlyph.LIVE" in sports
@@ -47,7 +71,8 @@ assert "awayLogo = away.optString(\"logo\", \"\")" in sports
 assert "Icons.Rounded.SportsSoccer" not in sports
 for other_sport in ("Basketball", "Tennis", "Volleyball", "Cricket", "Baseball"):
     assert other_sport.lower() not in sports.lower(), f"Unexpected sport category: {other_sport}"
-assert "v3.football.api-sports.io" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
+assert "site.api.espn.com" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
+assert "5 * 60" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 assert '"/standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8") or '"standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 manifest = MANIFEST.read_text(encoding="utf-8")
 backend = BACKEND.read_text(encoding="utf-8")
@@ -67,7 +92,13 @@ assert "/functions/v1/royalplus-sports" in sports
 # Sports must be a first-party launcher destination; weather, audio and wallpapers are not replaced.
 assert "SPORTS" in home and "RoyalSportsScreen(language = selectedLanguage)" in home
 assert "sportsBall = true" in home and "royal_sports_luxe" in home
-assert "var selectedTab by remember { mutableStateOf(RoyalSportsTab.UPCOMING) }" in sports
+assert "var selectedTab by remember { mutableStateOf(RoyalSportsTab.LIVE) }" in sports
+assert 'arabic -> listOf("مباريات اليوم", "انتهت", "التصنيفات")' in sports
+assert "RoyalSportsTab.LIVE -> true" in sports
+assert "formatFixtureClock(fixture.date, TimeZone.getTimeZone(\"GMT\"))" in sports
+assert "delay(5 * 60 * 1000L)" in sports
+assert '"GMT "' in sports
+assert "جارية الآن • الشوط الأول" in sports and "جارية الآن • الشوط الثاني" in sports
 assert "Icons.Rounded.SportsSoccer" not in home
 assert "ACCESS_NETWORK_STATE" in manifest and "android.permission.INTERNET" in manifest
 assert 'android.permission.POST_NOTIFICATIONS' in manifest
@@ -82,8 +113,9 @@ assert '.rpc("consume_royalplus_sports_request")' in backend
 assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
-assert "const cacheKey = `${resource}:${view || \"default\"}:${canonicalQuery}`" in backend
-assert "API_SPORTS_KEY" in backend and "x-apisports-key" in backend
+assert 'const cacheKey = resource === "standings"' in backend
+assert "standings:provider-v6" in backend
+assert "API_SPORTS_KEY" not in backend and "x-apisports-key" not in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
 assert 'view === "upcoming" || params.has("next")' in backend
@@ -104,17 +136,50 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert 'cacheKey = `${resource}:${view || "default"}:${canonicalQuery}`' in backend
+assert "standings:provider-v6" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
 assert "countryCode = /^[A-Z]{3}$/.test(code)" in backend
 assert "resource === \"standings\"" in backend
-assert "resource !== \"fifa_rankings\"" in backend
-assert "limit: 100" in backend and "limit: 90" not in backend
-assert "100 - v_rolling_count" in quota_migration
-assert "v_rolling_count < 100 and v_daily_count < 100 and v_minute_count < 8" in quota_migration
-assert "'limit', 100" in quota_migration
+assert "fetchEspnStandings" in backend
+assert 'if (season !== "2026") url.searchParams.set("season", season)' in backend
+assert "fetchSofaScoreStandings" in backend
+assert 'const base = "https://www.sofascore.com/api/v1"' in backend
+assert "Prefer SofaScore's structured standings API" in backend
+assert "payload = await fetchSofaScoreStandings(leagueId, season)" in backend
+assert "payload = await fetchAfcSyriaStandings(season)" in backend
+assert '"X-Requested-With": "XMLHttpRequest"' in backend
+assert '"standings_v2_${competition.id}_${competition.season}"' in rankings
+assert '"425": {' in backend and 'tournamentId: "17243"' in backend
+assert 'leagueId === "425"' in backend and "fetchAfcSyriaStandings" in backend
+assert "standings:provider-v6" in backend
+assert "fetchAfcSyriaStandings(season)" in backend
+assert "site.web.api.espn.com" in backend
+assert "img.sofascore.com" in sports
+assert "ESPN_STANDINGS_LEAGUES" in backend
+assert "ESPN_FIXTURE_LEAGUES" in backend
+assert backend.count('{ slug: "') >= 31
+assert "fetchEspnFixtures(params, view)" in backend
+assert "fetchTheSportsDbSyriaFixtures(from)" in backend
+assert "fetchTheSportsDbLiveFixtures()" in backend
+assert 'String(event.idLeague ?? "") === "5256"' in backend
+assert "fetchAfcSyriaStandings" in backend
+assert "https://www.the-afc.com/en/livescores/asian_leagues/association/MA37" in backend
+assert "https://www.thesportsdb.com/api/v1/json/123/eventsday.php" in backend
+assert "fixtures:espn-v1" in backend
+assert "standings:provider-v6" in backend
+assert "r2.thesportsdb.com" in sports
+assert 'Regex("/images/media/(team|league)/badge/.+\\\\.png(?:/tiny)?")' in sports
+assert 'if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—"' in rankings
+
+assert '"uefa.champions"' in backend
+assert '"afc.asian.cup"' in backend
+assert 'resource === "fixtures"' in backend
+assert "limit: 1000" in backend and "limit: 90" not in backend
+assert "1000 - v_rolling_count" in quota_migration
+assert "v_rolling_count < 1000 and v_daily_count < 1000 and v_minute_count < 8" in quota_migration
+assert "'limit', 1000" in quota_migration
 
 # The response cache is private to the service role.
 assert "enable row level security" in migration.lower()
@@ -125,7 +190,7 @@ assert "grant execute" in public_rpc_migration.lower()
 
 graphics = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsGraphics.kt").read_text(encoding="utf-8")
 assert "rememberInfiniteTransition" in graphics and "rotationDegrees = rotation" in graphics
-assert "groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }" in sports
+assert "RoyalSportsDashboard(" in sports and "RoyalSportsNewsPanel(" in sports
 assert 'round = league.optString("round", "")' in sports
 assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in sports
 assert '"date=$today&$timeZoneParam"' in sports
@@ -166,7 +231,8 @@ assert "The current fixture provider does not supply channel names for this matc
 assert "SportsFavoritesDialog" in sports and "onToggleAlert" in sports
 assert "مباراة فريقك المفضل بعد 30 دقيقة" in alerts
 assert "localizedFootballRound" in sports
-assert "localizedFootballLeagueName(leagueName, countryName, arabic, turkish)" in sports
+assert "private fun localizedFootballLeagueName(" in sports
+assert "localizedFootballLeagueName(fixture.league, fixture.country, arabic, turkish)" in sports
 assert 'isSyria && isPremierLeague' in sports
 assert '"الدوري السوري الممتاز"' in sports
 
@@ -175,7 +241,8 @@ assert "favoriteTeamIds: Set<Int>" in rankings
 assert "onToggleFavoriteTeam: (RoyalSportsFavoriteTeam) -> Unit" in rankings
 assert "RoyalSportsFavoriteTeam(entry.teamId, entry.team, entry.logo)" in rankings
 assert "isFavorite = entry.teamId in favoriteTeamIds" in rankings
-assert "if (isFavorite) \"★\" else \"☆\"" in rankings
+assert "RoyalSportsGlyph.FAVORITES" in rankings
+assert "RoyalSportsIcon(" in rankings
 for required in (
     "NATIONAL_TEAMS", "DOMESTIC_LEAGUES", "INTERNATIONAL_GROUPS",
     "loadFifaTop100", "loadStandings", "take(100)",
@@ -210,3 +277,8 @@ assert "RoyalV20SportsIcon" not in sports + home + graphics
 assert "SportsPitchGlassBackground" in graphics
 assert "RoyalSportsIconId" not in sports
 print("ROYAL+ sports security, native graphics, grouped fixtures, rotating navigation ball and Android compatibility guards passed.")
+
+# All favorite controls and the standings favorite column use native sports graphics, not text stars.
+assert 'text = if (selected) "★" else "☆"' not in sports
+assert 'text = if (isFavorite) "★" else "☆"' not in rankings
+assert "RoyalSportsGlyph.FAVORITES" in rankings and "RoyalSportsGlyph.FAVORITES" in sports

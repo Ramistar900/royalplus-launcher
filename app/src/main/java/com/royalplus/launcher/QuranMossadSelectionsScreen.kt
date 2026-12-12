@@ -4,8 +4,16 @@ import com.royal.adaptive.LocalRoyalAdaptiveProfile
 
 import com.royalplus.launcher.royalsounds.RoyalUiSound
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
+import android.content.ComponentName
+import android.os.Handler
+import android.os.Looper
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import java.util.concurrent.Executor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,31 +56,69 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val player = remember { MediaPlayer() }
     var downloaded by remember {
         mutableStateOf(QuranMossadSelectionsRepository.downloadedIds(context.applicationContext))
     }
     var downloadingId by remember { mutableStateOf<String?>(null) }
     var playingId by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    var isPreparing by remember { mutableStateOf(false) }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
     var status by remember { mutableStateOf("نزّل التلاوة أولاً لتصبح متاحة للتشغيل دون إنترنت") }
 
-    DisposableEffect(player) {
-        player.setOnCompletionListener {
-            isPlaying = false
-            playingId = null
-            status = "انتهت التلاوة"
+    // Use the same app-wide MediaSession as ROYAL MUSIC. Releasing this screen's
+    // controller must never stop or release the service-owned player.
+    DisposableEffect(context.applicationContext) {
+        val token = SessionToken(context.applicationContext, ComponentName(context, RoyalMusicPlaybackService::class.java))
+        val future = MediaController.Builder(context.applicationContext, token).buildAsync()
+        val executor = Executor { command -> Handler(Looper.getMainLooper()).post(command) }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+                if (playing) {
+                    isPreparing = false
+                    val title = controller?.currentMediaItem?.mediaMetadata?.title?.toString()
+                    status = title?.let { "تعمل الآن دون إنترنت • $it" } ?: "تعمل التلاوة الآن"
+                }
+            }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val title = mediaItem?.mediaMetadata?.title?.toString()
+                playingId = QuranMossadSelectionsRepository.selections.firstOrNull { it.title == title }?.id
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isPreparing = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_ENDED) {
+                    isPlaying = false
+                    isPreparing = false
+                    playingId = null
+                    status = "انتهت التلاوة"
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                isPlaying = false
+                isPreparing = false
+                status = "تعذر تشغيل الملف الصوتي"
+            }
         }
-        player.setOnErrorListener { _, _, _ ->
-            isPlaying = false
-            playingId = null
-            status = "تعذر تشغيل الملف الصوتي"
-            true
-        }
+        future.addListener({
+            runCatching {
+                val connected = future.get()
+                controller = connected
+                connected.addListener(listener)
+                isPlaying = connected.isPlaying
+                isPreparing = connected.playbackState == Player.STATE_BUFFERING
+                val title = connected.currentMediaItem?.mediaMetadata?.title?.toString()
+                if (title != null) {
+                    playingId = QuranMossadSelectionsRepository.selections.firstOrNull { it.title == title }?.id
+                }
+            }.onFailure {
+                status = "تعذر الاتصال بمشغّل ROYAL AUDIO"
+            }
+        }, executor)
         onDispose {
-            runCatching { if (player.isPlaying) player.stop() }
-            runCatching { player.reset() }
-            runCatching { player.release() }
+            controller?.removeListener(listener)
+            MediaController.releaseFuture(future)
+            controller = null
         }
     }
 
@@ -102,9 +148,9 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("مختارات عبد الرحمن مسعد", color = RoyalColors.Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("17 تلاوة مختارة • حفص عن عاصم", color = RoyalColors.Pearl, fontSize = 11.sp)
+                    Text("${QuranMossadSelectionsRepository.selections.size} تلاوة • 7 سور كاملة • حفص عن عاصم", color = RoyalColors.Pearl, fontSize = 11.sp)
                 }
-                Text("${downloaded.size}/17", color = RoyalColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("${downloaded.size}/${QuranMossadSelectionsRepository.selections.size}", color = RoyalColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             Text(
@@ -167,33 +213,54 @@ internal fun QuranMossadSelectionsScreen(onClose: () -> Unit) {
                                             downloadingId = null
                                         }
                                     } else {
-                                        val file = QuranMossadSelectionsRepository.fileFor(context.applicationContext, selection)
-                                        if (!file.isFile || file.length() <= 1_024) {
-                                            downloaded = QuranMossadSelectionsRepository.downloadedIds(context.applicationContext)
-                                            status = "الملف غير مكتمل؛ أعد تنزيل التلاوة"
-                                        } else {
+                                        if (isCurrent && isPreparing) {
+                                            status = "جارٍ تجهيز التلاوة…"
+                                        } else if (isCurrent && isPlaying) {
                                             runCatching {
-                                                player.reset()
-                                                player.setAudioAttributes(
-                                                    AudioAttributes.Builder()
-                                                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                        .build()
-                                                )
-                                                player.setDataSource(file.absolutePath)
-                                                player.setOnPreparedListener { prepared ->
-                                                    prepared.start()
-                                                    playingId = selection.id
-                                                    isPlaying = true
-                                                    status = "تعمل الآن دون إنترنت • ${selection.title}"
-                                                }
-                                                player.prepareAsync()
-                                                playingId = selection.id
+                                                controller?.pause()
                                                 isPlaying = false
-                                                status = "جارٍ تجهيز التلاوة…"
+                                                status = "متوقفة مؤقتاً • ${selection.title}"
                                             }.onFailure {
-                                                playingId = null
-                                                status = "تعذر فتح ملف التلاوة"
+                                                isPlaying = false
+                                                status = "تعذر إيقاف التلاوة مؤقتاً"
+                                            }
+                                        } else if (isCurrent && !isPlaying && !isPreparing) {
+                                            runCatching {
+                                                controller?.play()
+                                                isPlaying = true
+                                                status = "تعمل الآن دون إنترنت • ${selection.title}"
+                                            }.onFailure {
+                                                isPlaying = false
+                                                status = "تعذر استئناف التلاوة"
+                                            }
+                                        } else {
+                                            val file = QuranMossadSelectionsRepository.fileFor(context.applicationContext, selection)
+                                            if (!file.isFile || file.length() <= 1_024) {
+                                                downloaded = QuranMossadSelectionsRepository.downloadedIds(context.applicationContext)
+                                                status = "الملف غير مكتمل؛ أعد تنزيل التلاوة"
+                                            } else {
+                                                runCatching {
+                                                    val active = controller ?: error("audio_controller_not_connected")
+                                                    val item = MediaItem.Builder()
+                                                        .setMediaId("mossad:" + selection.id)
+                                                        .setUri(Uri.fromFile(file))
+                                                        .setMediaMetadata(
+                                                            MediaMetadata.Builder().setTitle(selection.title).build()
+                                                        )
+                                                        .build()
+                                                    active.setMediaItem(item)
+                                                    playingId = selection.id
+                                                    isPlaying = false
+                                                    isPreparing = true
+                                                    active.prepare()
+                                                    active.play()
+                                                    status = "جارٍ تجهيز التلاوة…"
+                                                }.onFailure {
+                                                    isPreparing = false
+                                                    isPlaying = false
+                                                    playingId = null
+                                                    status = "تعذر فتح ملف التلاوة"
+                                                }
                                             }
                                         }
                                     }

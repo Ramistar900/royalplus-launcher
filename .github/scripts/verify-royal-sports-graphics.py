@@ -46,8 +46,11 @@ assert "royal_sports_luxe" in home
 assert "ROYAL SPORTS" in home
 assert (ROOT / "app/src/main/res/drawable/royal_sports_luxe.xml").is_file()
 
-# Competition headings separate and sort fixtures into clear football-league groups.
-assert "groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }" in screen
+# The responsive dashboard presents fixtures in featured-match and today's-match panels.
+assert "RoyalSportsDashboard(" in screen
+assert "RoyalSportsTab.LIVE" in screen
+assert "RoyalSportsTab.UPCOMING" in screen
+assert "RoyalSportsTab.FINISHED" in screen
 assert 'round = league.optString("round", "")' in screen
 assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in screen
 assert "private fun localizedFixtureLeg" in screen
@@ -83,7 +86,9 @@ assert "SportsPitchGlassBackground" in graphics
 assert "drawCircle(line" in graphics and "drawRect(line" in graphics
 assert "Brush.verticalGradient" in screen
 assert "RoyalSportsIconId" not in screen
-assert "sortedBy { entry -> entry.value.firstOrNull()?.date.orEmpty() }" in screen
+# Fixtures are parsed into a flat list and sorted by their actual date field.
+# The former grouped-map expression belonged to an older screen implementation.
+assert "fixtures.sortedBy { it.date }" in screen
 assert "SportsLeagueHeader(" in screen
 for glyph in ("FOOTBALL", "TODAY_MATCHES", "FIXTURES", "LIVE", "RESULTS", "TEAMS", "GOAL", "REFRESH"):
     assert "RoyalSportsGlyph." + glyph in screen or "RoyalSportsGlyph." + glyph in graphics
@@ -94,4 +99,4 @@ for forbidden in ("RoyalV20SportsIcon", "RoyalV20SportsIconId", "sports_v20", "p
 assert "verify-royal-sports-graphics.py" in workflow
 assert "com.caverock:androidsvg-aar:1.4" in gradle
 
-print("Verified native football and match illustrations, smooth rotating sidebar ball, grouped fixtures, and removal of V20 sports assets.")
+print("Verified native football and match illustrations, smooth rotating sidebar ball, fixture date ordering, and removal of V20 sports assets.")
