@@ -30,7 +30,7 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/feature/sports-original-graphics' || github.ref == 'refs/heads/fix/complete-royal-audio-fireplace' || github.ref == 'refs/heads/feature/royal-adaptive-device-system' || github.ref == 'refs/heads/fix/android8-native-weather-low-latency' || github.ref == 'refs/heads/feature/weather-tv-load-optimization-main-rebased' || github.ref == 'refs/heads/fix/royalplus-abi-test-assets' || github.ref == 'refs/heads/feature/sinjar-tv-embedded-integration' || github.ref == 'refs/heads/feature/universal-language-translation' || github.ref == 'refs/heads/feature/settings-completion-light-theme' || github.ref == 'refs/heads/feature/royal-sports-four-panels' || github.ref == 'refs/heads/fix/tv-audio-screensaver-main-sync' || github.ref == 'refs/heads/feature/rami-tv-global-playback')) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && (github.ref == 'refs/heads/feature/universal-language-translation' || github.ref == 'refs/heads/fix/tv-audio-screensaver-main-sync'))
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -218,6 +218,9 @@ jobs:
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
 
+      - name: Verify Sheikh Abdulrahman Mossad audio catalog and playback
+        run: python3 .github/scripts/verify-mossad-audio-catalog.py
+
       - name: Download pinned SMaLL-100 tokenizer test fixture
         run: |
           set -euo pipefail
@@ -292,7 +295,7 @@ jobs:
         run: bash .github/scripts/android26-emulator-smoke.sh
 
       - name: Publish compact ARM test APKs to an isolated draft release
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/fix/royalplus-abi-test-assets' || github.ref == 'refs/heads/feature/sports-original-graphics' || github.ref == 'refs/heads/fix/complete-royal-audio-fireplace' || github.ref == 'refs/heads/feature/royal-adaptive-device-system' || github.ref == 'refs/heads/fix/android8-native-weather-low-latency' || github.ref == 'refs/heads/feature/weather-videos-optimized' || github.ref == 'refs/heads/feature/weather-tv-load-optimization-main-rebased' || github.ref == 'refs/heads/feature/royal-sports-four-panels')) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation')
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && (github.ref == 'refs/heads/fix/royalplus-abi-test-assets' || github.ref == 'refs/heads/feature/sports-original-graphics' || github.ref == 'refs/heads/fix/complete-royal-audio-fireplace' || github.ref == 'refs/heads/feature/royal-adaptive-device-system' || github.ref == 'refs/heads/fix/android8-native-weather-low-latency' || github.ref == 'refs/heads/feature/weather-videos-optimized' || github.ref == 'refs/heads/feature/weather-tv-load-optimization-main-rebased' || github.ref == 'refs/heads/feature/royal-sports-four-panels')) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation')
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number || '' }}
@@ -333,7 +336,7 @@ jobs:
               TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}-translation-sync"
               TITLE="ROYAL+ Launcher • Translation Speech Sync Test"
             else
-              TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}"
+              TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}-${GITHUB_SHA:0:7}"
               TITLE="ROYAL+ Launcher • PR #${PULL_REQUEST_NUMBER} Compact ARM Test"
             fi
           elif [[ "$GITHUB_REF" == "refs/heads/feature/sports-original-graphics" ]]; then
@@ -377,7 +380,7 @@ jobs:
               esac
             done < <(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
             gh release upload "$TAG" "$ARM64_APK" "$ARM32_APK" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
+            echo "Reused existing draft release; replaced APK assets with verified builds."
           else
             gh release create "$TAG" "$ARM64_APK" "$ARM32_APK" --repo "$GITHUB_REPOSITORY" --draft --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
@@ -455,6 +458,9 @@ jobs:
 
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
+
+      - name: Verify Sheikh Abdulrahman Mossad audio catalog and playback
+        run: python3 .github/scripts/verify-mossad-audio-catalog.py
 
       - name: Download and verify offline Quran text
         run: |
