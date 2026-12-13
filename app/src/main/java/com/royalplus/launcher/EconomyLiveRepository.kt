@@ -47,9 +47,8 @@ internal object EconomyLiveRepository {
             }.onFailure { failures += "LiraScope FX: ${it.message.orEmpty()}" }
 
         runCatching {
-            getJson("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,SAR,TRY,EGP,AED,JPY,CHF")
-        }.onSuccess { root ->
-            val rows = root.optJSONArray("rows") ?: root.optJSONArray("data") ?: JSONArray()
+            getJsonArray("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,SAR,TRY,EGP,AED,JPY,CHF")
+        }.onSuccess { rows ->
             for (i in 0 until rows.length()) {
                 val row = rows.optJSONObject(i) ?: continue
                 val quote = row.optString("quote").takeIf { it.isNotBlank() } ?: continue
@@ -155,7 +154,14 @@ internal object EconomyLiveRepository {
         }
     }
 
-    private fun getJson(address: String): JSONObject {
+    private fun getJsonArray(address: String): JSONArray {
+        val body = getBody(address)
+        return JSONArray(body)
+    }
+
+    private fun getJson(address: String): JSONObject = JSONObject(getBody(address))
+
+    private fun getBody(address: String): String {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = TIMEOUT_MS
@@ -169,7 +175,7 @@ internal object EconomyLiveRepository {
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             check(code in 200..299) { "HTTP $code" }
-            return JSONObject(body)
+            return body
         } finally {
             connection.disconnect()
         }
