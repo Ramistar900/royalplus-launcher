@@ -52,6 +52,9 @@ jobs:
       - name: Verify phone-to-TV floating caption workflow
         run: python3 .github/scripts/verify-phone-to-tv-caption-flow.py
 
+      - name: Verify economy dashboard wiring
+        run: python3 .github/scripts/verify-royal-economy.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
