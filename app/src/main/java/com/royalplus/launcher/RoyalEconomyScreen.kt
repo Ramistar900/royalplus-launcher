@@ -41,6 +41,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 private data class EconomyQuote(
     val symbol: String,
@@ -142,8 +143,17 @@ private object EconomyRepository {
             if (crypto.isEmpty()) warnings += "أسعار العملات الرقمية غير متاحة حالياً."
         }.onFailure { warnings += "تعذر جلب العملات الرقمية: ${it.message ?: "خطأ اتصال"}" }
 
+        val hasFreshData = market.isNotEmpty() || official.isNotEmpty() || fx.isNotEmpty() || gold.isNotEmpty() || crypto.isNotEmpty()
+        if (!hasFreshData) {
+            val stale = prefs.getString(CACHE_KEY, null)?.let { cached ->
+                runCatching { decode(JSONObject(cached)) }.getOrNull()
+            }
+            if (stale != null) {
+                return@withContext stale.copy(warnings = stale.warnings + warnings + "تعذر التحديث؛ المعروض آخر بيانات محفوظة وقد تكون قديمة.")
+            }
+        }
         val snapshot = EconomySnapshot(market, official, fx, gold, crypto, utcNow(), warnings)
-        if (market.isNotEmpty() || official.isNotEmpty() || fx.isNotEmpty() || gold.isNotEmpty() || crypto.isNotEmpty()) {
+        if (hasFreshData) {
             prefs.edit().putString(CACHE_KEY, encode(snapshot).toString()).putLong(CACHE_TIME, now).apply()
         }
         snapshot
@@ -241,7 +251,9 @@ private object EconomyRepository {
         "JPY" -> "الين الياباني"; "CNY" -> "اليوان الصيني"; else -> code
     }
 
-    private fun utcNow() = SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US).format(Date())
+    private fun utcNow() = SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }.format(Date())
 }
 
 @Composable
