@@ -73,7 +73,7 @@ assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), seas
 assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
 assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
-assert "purpose-built vertical reading order" in news
+assert "Phone-specific vertical layout: never scale down the TV dashboard." in news
 assert "FeaturedMatchCard(" in news
 assert "provider-v7" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
