@@ -9,13 +9,15 @@ HOME = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalHomeScreen.kt"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 MUSLIM = ROOT / "app/src/main/java/com/royalplus/launcher/MuslimScreen.kt"
 BACKEND = ROOT / "supabase/functions/royalplus-sports/index.ts"
+VALIDATION = ROOT / "supabase/functions/royalplus-sports/standings-validation.ts"
+VALIDATION_TESTS = ROOT / "supabase/functions/royalplus-sports/standings-validation.test.ts"
 CACHE_MIGRATION = ROOT / "supabase/migrations/20261112043947_royalplus_sports_response_cache.sql"
 PUBLIC_RPC_MIGRATION = ROOT / "supabase/migrations/20261112045800_royalplus_sports_public_budget_rpc.sql"
 LEGACY_QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
 QUOTA_MIGRATION = ROOT / "supabase/migrations/20261208000100_royalplus_sports_free_source_budget_1000.sql"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, LEGACY_QUOTA_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM):
+for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, LEGACY_QUOTA_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM, VALIDATION, VALIDATION_TESTS):
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
@@ -37,10 +39,14 @@ assert "syrian_standings_wrong_season" in rankings
 assert "syrian_standings_invalid_team_or_rank_count" in rankings
 assert "syrian_standings_empty_or_unplayed_table" in rankings
 assert "standings_v3_" in rankings
-assert "function seasonStartYear(value: unknown)" in backend
-assert "function validateSyrianStandings(" in backend
-assert "_stale_or_empty_table" in backend
+assert "function seasonStartYear(value: unknown)" in validation
+assert "function validateSyrianStandings(" in validation
+assert "_stale_or_empty_table" in validation
 assert "provider-v7" in backend
+assert "wrong season HTML was accepted" in validation_tests
+assert "empty table was accepted" in validation_tests
+assert "unplayed stale table was accepted" in validation_tests
+assert "duplicate team names and ranks are rejected" in validation_tests
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
@@ -127,6 +133,8 @@ assert "5 * 60" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_
 assert '"/standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8") or '"standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 manifest = MANIFEST.read_text(encoding="utf-8")
 backend = BACKEND.read_text(encoding="utf-8")
+validation = VALIDATION.read_text(encoding="utf-8")
+validation_tests = VALIDATION_TESTS.read_text(encoding="utf-8")
 migration = CACHE_MIGRATION.read_text(encoding="utf-8")
 public_rpc_migration = PUBLIC_RPC_MIGRATION.read_text(encoding="utf-8")
 quota_migration = QUOTA_MIGRATION.read_text(encoding="utf-8")
