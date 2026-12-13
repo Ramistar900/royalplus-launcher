@@ -38,12 +38,14 @@ internal object EconomyLiveRepository {
         val quotesForex = mutableListOf<EconQuote>()
         val quotesCommodities = mutableListOf<EconQuote>()
         val timestamps = mutableListOf<String>()
+        val connectedSources = linkedSetOf<String>()
 
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar") }
             .onSuccess { root ->
                 appendSyrianRates(root.optJSONArray("cbsRates"), "المركزي", quotesSyria, timestamps)
                 appendSyrianRates(root.optJSONArray("marketRates"), "السوق", quotesSyria, timestamps)
                 if (quotesSyria.isEmpty()) failures += "LiraScope: لم تُفهم بنية أسعار الصرف"
+                else connectedSources += "LiraScope"
             }.onFailure { failures += "LiraScope FX: ${it.message.orEmpty()}" }
 
         runCatching {
@@ -58,6 +60,7 @@ internal object EconomyLiveRepository {
                 row.optString("date").takeIf { it.isNotBlank() }?.let(timestamps::add)
             }
             if (quotesForex.isEmpty()) failures += "Frankfurter: لا توجد أسعار مفهومة"
+            else connectedSources += "Frankfurter"
         }.onFailure { failures += "Frankfurter: ${it.message.orEmpty()}" }
 
         // Frankfurter includes precious metals as XAU/XAG units; request USD per troy ounce.
@@ -67,6 +70,7 @@ internal object EconomyLiveRepository {
                     val price = row.optDouble("rate", Double.NaN)
                     if (price.isFinite() && price > 0.0) {
                         quotesCommodities += EconQuote(label, "$" + format(price), "مرجعي", true, emptyList())
+                        connectedSources += "Frankfurter"
                         row.optString("date").takeIf { it.isNotBlank() }?.let(timestamps::add)
                     }
                 }.onFailure { failures += "$symbol: ${it.message.orEmpty()}" }
@@ -82,6 +86,7 @@ internal object EconomyLiveRepository {
                     val change = row.optDouble("changePct", Double.NaN)
                     val changeLabel = if (change.isFinite()) String.format(Locale.US, "%+.2f%%", change) else "—"
                     quotesCommodities += EconQuote(label, "$" + format(price), changeLabel, !change.isFinite() || change >= 0, emptyList())
+                    connectedSources += "UKOilWatch"
                     row.optString("observedAt").takeIf { it.isNotBlank() }?.let(timestamps::add)
                     if (staleReason.isNotBlank()) failures += "برنت: السعر آخر إغلاق وليس سعراً لحظياً"
                 } else failures += "برنت: لم يصل سعر صالح"
@@ -97,18 +102,19 @@ internal object EconomyLiveRepository {
                     if (price > 0.0) {
                         val change = firstNumber(item, "change24h", "changePct", "changePercent", "priceChangePercent")
                         quotesCommodities += EconQuote(symbol, "$" + format(price), change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—", change == null || change >= 0, emptyList())
+                        connectedSources += "LiraScope"
                     }
                 }
                 if (crypto.isEmpty()) failures += "LiraScope Crypto: لم تُعرف بنية الأسعار؛ لم تُعرض بيانات تخمينية"
             }.onFailure { failures += "LiraScope Crypto: ${it.message.orEmpty()}" }
 
-        val updated = timestamps.lastOrNull() ?: "—"
+        val updated = timestamps.maxOrNull() ?: "—"
         val result = EconomyLiveSnapshot(
             syria = quotesSyria,
             forex = quotesForex,
             commodities = quotesCommodities,
             updated = updated,
-            sourceLabel = "LiraScope · Frankfurter · UKOilWatch",
+            sourceLabel = connectedSources.joinToString(" · ").ifBlank { "لا توجد مصادر متاحة" },
             stale = false,
             status = if (failures.isEmpty()) "تم تحديث المصادر المتاحة" else failures.joinToString(" • ")
         )
