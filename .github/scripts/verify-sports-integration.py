@@ -22,6 +22,10 @@ for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION,
 
 sports = SPORTS.read_text(encoding="utf-8")
 news = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsNews.kt").read_text(encoding="utf-8")
+rankings = RANKINGS.read_text(encoding="utf-8")
+backend = BACKEND.read_text(encoding="utf-8")
+validation = VALIDATION.read_text(encoding="utf-8")
+validation_tests = VALIDATION_TESTS.read_text(encoding="utf-8")
 assert "RoyalSportsNewsRepository" in news
 assert "news.google.com/rss/search" in news
 assert '"كرة القدم السورية OR الدوري السوري OR منتخب سوريا"' in news
