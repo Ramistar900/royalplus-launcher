@@ -218,6 +218,14 @@ jobs:
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
 
+      - name: Set up Deno for sports Edge Function type checking
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check ROYAL+ sports Edge Function
+        run: deno check supabase/functions/royalplus-sports/index.ts
+
       - name: Verify Sheikh Abdulrahman Mossad audio catalog and playback
         run: python3 .github/scripts/verify-mossad-audio-catalog.py
 
