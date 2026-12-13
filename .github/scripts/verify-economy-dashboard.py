@@ -37,6 +37,9 @@ assert 'root.optJSONArray("marketRates")' in screen
 assert 'root.optJSONArray("cbsRates")' in screen
 assert "السوق السورية" in screen and "مصرف سوريا المركزي" in screen
 assert "ل.س جديدة لكل وحدة" in screen
+assert "sell * 100.0" in screen
+assert "quote.value * usdSypNew" in screen
+assert "ل.س قديمة" in screen
 assert "1 ليرة جديدة = 100 ليرة قديمة" in screen
 
 # Source timestamps, request timeouts, local cache and failure state are required.
