@@ -407,6 +407,7 @@ internal fun RoyalSportsDashboard(
                 }
             }
         } else {
+            // Phone-specific vertical layout: never scale down the TV dashboard.
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Panel(if (arabic) "المباراة الأبرز" else "FEATURED MATCH", Modifier.fillMaxWidth()) {
                     FeaturedMatchCard(featured, arabic, loading, error, onOpenFixture)
