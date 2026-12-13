@@ -194,6 +194,9 @@ jobs:
                   print("Keeping original fireplace loop; optimized video was not smaller.")
           PY
 
+      - name: Verify free economy dashboard data integrity and navigation
+        run: python3 .github/scripts/verify-economy-dashboard.py
+
       - name: Verify settings navigation and release update detection
         run: python3 .github/scripts/verify-settings-navigation-and-release-check.py
 
