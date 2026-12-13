@@ -67,7 +67,7 @@ private object EconomyRepository {
     private const val CACHE_NAME = "royal_economy_cache"
     private const val CACHE_KEY = "snapshot_json"
     private const val CACHE_TIME = "snapshot_time"
-    private const val CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val CACHE_TTL_MS = 15 * 60 * 1000L
 
     suspend fun load(context: Context, force: Boolean): EconomySnapshot = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
