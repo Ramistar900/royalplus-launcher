@@ -44,6 +44,9 @@ assert "timestampUtc" in screen and "updatedAt" in screen
 assert "connectTimeout = 12_000" in screen and "readTimeout = 12_000" in screen
 assert "CACHE_TTL_MS = 15 * 60 * 1000L" in screen
 assert "getSharedPreferences(CACHE_NAME" in screen
+assert "تعذر التحديث؛ المعروض آخر بيانات محفوظة وقد تكون قديمة." in screen
+assert "TimeZone.getTimeZone(\"UTC\")" in screen
+assert "getJsonArray(" in screen
 assert "تعذر جلب" in screen and "لا نتمكن" not in screen
 
 # Oil prices are intentionally unavailable until a no-card, public-display-safe feed is verified.
