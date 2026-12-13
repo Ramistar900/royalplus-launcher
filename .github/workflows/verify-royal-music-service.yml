@@ -1,0 +1,19 @@
+name: ROYAL+ Music Foreground Service Regression
+
+on:
+  push:
+    branches: ["fix/royal-music-foreground-startup"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-music-service:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Verify ROYAL AUDIO foreground startup and lifecycle
+        run: python3 .github/scripts/verify-royal-audio-background.py
