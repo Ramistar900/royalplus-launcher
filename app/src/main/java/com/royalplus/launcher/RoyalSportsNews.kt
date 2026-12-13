@@ -364,7 +364,7 @@ internal fun RoyalSportsDashboard(
     }
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 760.dp
+        val wide = maxWidth >= 1000.dp
         if (wide) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(318.dp),
