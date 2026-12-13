@@ -223,6 +223,9 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: Test Syrian standings season and freshness validation
+        run: deno test supabase/functions/royalplus-sports/standings-validation.test.ts
+
       - name: Type-check ROYAL+ sports Edge Function
         run: deno check supabase/functions/royalplus-sports/index.ts
 
