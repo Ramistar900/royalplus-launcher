@@ -28,6 +28,22 @@ assert '"football OR soccer OR UEFA OR FIFA"' in news
 assert "CACHE_TTL = 30 * 60 * 1000L" in news
 assert "delay(20 * 60 * 1000L)" in sports
 assert "RoyalSportsStandingsPreview" in news
+assert "val tvLayout = maxWidth >= 1000.dp" in news
+assert "val tabletLayout = maxWidth >= 600.dp" in news
+assert "purpose-built vertical reading order" in news
+assert "FeaturedMatchCard(" in news
+assert "function seasonStartYear(value: unknown)" in backend
+assert "function validateSyrianStandings(" in backend
+assert "standings_stale_or_empty_table" in backend
+assert "provider-v7" in backend
+assert "async function fetchRotascoreSyriaStandings" in backend
+assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
+assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
+assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
 assert "topScorers" not in news and "topAssists" not in news
 
 rankings = RANKINGS.read_text(encoding="utf-8")
