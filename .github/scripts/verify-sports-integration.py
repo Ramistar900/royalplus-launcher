@@ -41,6 +41,7 @@ assert "syrian_standings_empty_or_unplayed_table" in rankings
 assert "standings_v3_" in rankings
 assert "function seasonStartYear(value: unknown)" in validation
 assert "function validateSyrianStandings(" in validation
+assert "./standings-validation.ts" in backend
 assert "_stale_or_empty_table" in validation
 assert "provider-v7" in backend
 assert "wrong season HTML was accepted" in validation_tests
@@ -58,9 +59,6 @@ assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "A
 assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "private fun FeaturedMatchCard(" in news
-assert "function seasonStartYear(value: unknown)" in backend
-assert "function validateSyrianStandings(" in backend
-assert "_stale_or_empty_table" in backend
 assert "provider-v7" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
@@ -73,9 +71,6 @@ assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "purpose-built vertical reading order" in news
 assert "FeaturedMatchCard(" in news
-assert "function seasonStartYear(value: unknown)" in backend
-assert "function validateSyrianStandings(" in backend
-assert "_stale_or_empty_table" in backend
 assert "provider-v7" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
