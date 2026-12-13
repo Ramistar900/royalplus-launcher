@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-pr:
     name: Verify pull request build
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && (github.ref == 'refs/heads/feature/sports-original-graphics' || github.ref == 'refs/heads/fix/complete-royal-audio-fireplace' || github.ref == 'refs/heads/feature/royal-adaptive-device-system' || github.ref == 'refs/heads/fix/android8-native-weather-low-latency' || github.ref == 'refs/heads/feature/weather-tv-load-optimization-main-rebased' || github.ref == 'refs/heads/fix/royalplus-abi-test-assets' || github.ref == 'refs/heads/feature/sinjar-tv-embedded-integration' || github.ref == 'refs/heads/feature/universal-language-translation' || github.ref == 'refs/heads/feature/settings-completion-light-theme' || github.ref == 'refs/heads/feature/royal-sports-four-panels' || github.ref == 'refs/heads/fix/tv-audio-screensaver-main-sync' || github.ref == 'refs/heads/feature/rami-tv-global-playback')) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && (github.ref == 'refs/heads/feature/universal-language-translation' || github.ref == 'refs/heads/fix/tv-audio-screensaver-main-sync'))
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -646,10 +646,11 @@ jobs:
           EXPECTED_API_LEVEL: "26"
         run: bash .github/scripts/android26-emulator-smoke.sh
 
-      - name: Publish automatic signed release on main or keep test draft
+      - name: Publish signed release only on explicit request, otherwise keep test draft
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNED_AVAILABLE: ${{ steps.signing.outputs.available }}
+          RUN_MODE: ${{ inputs.run_mode }}
         shell: bash
         run: |
           set -euo pipefail
@@ -657,7 +658,9 @@ jobs:
           test -s "$DEBUG_APK"
 
           IS_PRODUCTION_RELEASE=false
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+          # Public releases are published only by an explicit signed-release run on main.
+          # A push to main builds and verifies, and leaves a draft test build.
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$RUN_MODE" == "signed-release" && "$GITHUB_REF" == "refs/heads/main" ]]; then
             IS_PRODUCTION_RELEASE=true
             TAG="royalplus-${GITHUB_RUN_NUMBER}"
             TITLE="ROYAL+ Launcher ${GITHUB_RUN_NUMBER}"
