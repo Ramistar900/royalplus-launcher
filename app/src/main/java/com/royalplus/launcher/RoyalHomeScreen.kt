@@ -165,7 +165,7 @@ private fun android.content.Context.findRoyalActivity(): Activity? {
 }
 
 private enum class LauncherDestination {
-    HOME, APPS, MANAGE_APPS, MUSLIM, CALENDAR, SCREEN_CAST, SINJAR_TV, SPORTS, GALLERY, SONGS, FILES, FAVORITES, SHORTCUTS, MORE
+    HOME, APPS, MANAGE_APPS, MUSLIM, CALENDAR, SCREEN_CAST, SINJAR_TV, SPORTS, GALLERY, SONGS, FILES, FAVORITES, SHORTCUTS, MORE, ECONOMY
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -899,6 +899,7 @@ internal fun RoyalHomeScreen(
                                     LauncherDestination.GALLERY -> RoyalGalleryScreen()
                                     LauncherDestination.FILES -> RoyalFileManagerScreen(language = selectedLanguage)
                                     LauncherDestination.SONGS -> RoyalSongsScreen()
+                                    LauncherDestination.ECONOMY -> RoyalEconomyScreen(language = selectedLanguage, onBack = { selectedDestination = LauncherDestination.HOME })
                                     LauncherDestination.FAVORITES -> AppCatalog(
                                         title = when (selectedLanguage) { "en" -> "Favorite apps"; "tr" -> "Favori uygulamalar"; else -> "التطبيقات المفضلة" }, apps = filteredFavorites, columns = columns,
                                         focusedAppPackage = focusedAppPackage, onAppFocused = { focusedAppPackage = it },
@@ -2467,6 +2468,13 @@ private fun HomeDashboard(
                         modifier = Modifier.width(favoriteTileWidth.coerceAtLeast(88.dp)).height(favoriteHeight - 4.dp),
                         language = selectedLanguage,
                         onClick = { onNavigate(LauncherDestination.MUSLIM) }
+                    )
+                }
+                item(key = "royal_economy_section") {
+                    EconomyLauncherCard(
+                        modifier = Modifier.width(favoriteTileWidth.coerceAtLeast(88.dp)).height(favoriteHeight - 4.dp),
+                        language = selectedLanguage,
+                        onClick = { onNavigate(LauncherDestination.ECONOMY) }
                     )
                 }
             }
