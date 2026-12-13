@@ -23,7 +23,15 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +71,12 @@ private val EconAmber = Color(0xFFF2C94C)
  */
 @Composable
 internal fun RoyalEconomyScreen(language: String) {
+    val context = LocalContext.current
+    var liveData by remember { mutableStateOf<EconomyLiveSnapshot?>(null) }
+    LaunchedEffect(Unit) {
+        liveData = withContext(Dispatchers.IO) { EconomyLiveRepository.load(context) }
+    }
+    val live = liveData
     fun t(ar: String, en: String, tr: String): String = when (language) {
         "en" -> en
         "tr" -> tr
@@ -90,45 +104,60 @@ internal fun RoyalEconomyScreen(language: String) {
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-                EconomySampleData.indices.forEach { quote ->
-                    IndexCard(quote = quote, modifier = Modifier.weight(1f))
-                }
-            }
+            EconomyStatusPanel(
+                message = if (live == null) t("جارٍ جلب الأسعار الحقيقية…", "Loading live prices…", "Canlı fiyatlar yükleniyor…")
+                    else t("مؤشرات الأسهم العالمية: لا يوجد حالياً مصدر مجاني موثوق متصل", "Global equity indices: no verified free feed connected", "Küresel hisse endeksleri: doğrulanmış ücretsiz kaynak bağlı değil"),
+                warning = live?.stale == true
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
                 CommodityPanel(
                     title = t("السلع والعملات الرقمية", "Commodities & crypto", "Emtialar ve kripto"),
-                    quotes = EconomySampleData.commodities,
+                    quotes = live?.commodities.orEmpty(),
                     modifier = Modifier.weight(1f)
                 )
                 ChartPanel(
                     title = t("منحنى 5 أيام", "5-day curve", "5 günlük eğri"),
-                    high = "5,715.20",
-                    low = "5,612.40",
-                    points = EconomySampleData.curve,
+                    high = "—",
+                    low = "—",
+                    points = emptyList(),
                     modifier = Modifier.weight(1.15f)
                 )
                 ForexPanel(
                     title = t("أسعار العملات (Forex)", "Forex rates", "Döviz kurları"),
-                    quotes = EconomySampleData.forex,
+                    quotes = (live?.syria.orEmpty() + live?.forex.orEmpty()),
                     modifier = Modifier.weight(0.95f)
                 )
             }
             CalendarPanel(
                 title = t("التقويم الاقتصادي", "Economic calendar", "Ekonomik takvim"),
-                events = EconomySampleData.calendar,
+                events = emptyList(),
                 language = language
             )
+            live?.status?.takeIf { it.isNotBlank() }?.let { EconomyStatusPanel(it, warning = live.stale) }
             EconomyFooter(
-                updated = clock,
-                live = t("بث مباشر", "Live", "Canlı"),
-                source = t("المصدر: بيانات تجريبية", "Source: sample data", "Kaynak: örnek veri"),
+                updated = live?.updated ?: "—",
+                live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("مصادر متصلة", "Sources checked", "Kaynaklar kontrol edildi"),
+                source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
             )
         }
+    }
+}
+
+
+@Composable
+private fun EconomyStatusPanel(message: String, warning: Boolean) {
+    Box(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (warning) EconAmber.copy(alpha = 0.10f) else EconCardFill)
+            .border(1.dp, if (warning) EconAmber.copy(alpha = 0.45f) else EconCardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Text(message, color = if (warning) EconAmber else EconMuted, fontSize = 13.sp)
     }
 }
 
@@ -326,7 +355,17 @@ private fun CalendarPanel(title: String, events: List<EconEvent>, language: Stri
         Text(text = title, color = EconText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            events.forEach { event ->
+            if (events.isEmpty()) {
+            Text(
+                text = if (language == "en") "No verified free economic-calendar feed is connected. Events are hidden rather than fabricated."
+                    else if (language == "tr") "Doğrulanmış ücretsiz ekonomik takvim kaynağı bağlı değil. Uydurma etkinlikler gösterilmez."
+                    else "لا يوجد مصدر مجاني موثوق للتقويم الاقتصادي متصل حالياً؛ لذلك لا نعرض أحداثاً تجريبية.",
+                color = EconMuted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 10.dp)
+            )
+        }
+        events.forEach { event ->
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(text = event.time, color = EconText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
