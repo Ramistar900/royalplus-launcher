@@ -125,6 +125,26 @@ private object EconomyRepository {
                 if (price.isFinite() && price > 0) gold += EconomyQuote("XAU", "أونصة الذهب", price, "دولار/أونصة", "LiraScope", ounce.optString("timestamp"))
             }
             if (gold.isEmpty()) warnings += "أسعار الذهب غير متاحة حالياً."
+            val usdSypNew = market.firstOrNull { it.symbol == "USD" }?.value
+            if (usdSypNew != null) {
+                val localGold = gold.toList().map { quote ->
+                    EconomyQuote(
+                        quote.symbol + "_SYP_NEW", quote.label + " بالليرة الجديدة",
+                        quote.value * usdSypNew, "ل.س جديدة", "حساب من سعر الذهب USD × سعر سوق USD/SYP", quote.updatedAt
+                    )
+                }
+                gold += localGold
+                gold += localGold.map { quote ->
+                    quote.copy(
+                        symbol = quote.symbol + "_OLD",
+                        label = quote.label.replace("بالليرة الجديدة", "بالليرة القديمة"),
+                        value = quote.value * 100.0,
+                        unit = "ل.س قديمة"
+                    )
+                }
+            } else {
+                warnings += "تعذر حساب الذهب بالليرة السورية لعدم توفر سعر سوق الدولار."
+            }
         }.onFailure { warnings += "تعذر جلب الذهب: ${it.message ?: "خطأ اتصال"}" }
 
         runCatching {
@@ -204,7 +224,9 @@ private object EconomyRepository {
             val code = row.optString("currency")
             val sell = row.optDouble("sell", Double.NaN)
             if (code.isNotBlank() && sell.isFinite() && sell > 0) {
-                output += EconomyQuote(code, currencyName(code), sell, "ل.س جديدة لكل وحدة", source, row.optString("timestampUtc"))
+                val timestamp = row.optString("timestampUtc")
+                output += EconomyQuote(code, currencyName(code), sell, "ل.س جديدة لكل وحدة", source, timestamp)
+                output += EconomyQuote(code + "_OLD", currencyName(code) + " (الليرة القديمة)", sell * 100.0, "ل.س قديمة لكل وحدة", source, timestamp)
             }
         }
     }
