@@ -31,6 +31,26 @@ assert "RoyalSportsStandingsPreview" in news
 assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "private fun FeaturedMatchCard(" in news
+assert "syrian_standings_stale_cache_rejected" in rankings
+assert "syrian_standings_wrong_season" in rankings
+assert "syrian_standings_invalid_team_or_rank_count" in rankings
+assert "syrian_standings_empty_or_unplayed_table" in rankings
+assert "standings_v3_" in rankings
+assert "function seasonStartYear(value: unknown)" in backend
+assert "function validateSyrianStandings(" in backend
+assert "_stale_or_empty_table" in backend
+assert "provider-v7" in backend
+assert "async function fetchRotascoreSyriaStandings" in backend
+assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
+assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
+assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
+assert "val tvLayout = maxWidth >= 1000.dp" in news
+assert "val tabletLayout = maxWidth >= 600.dp" in news
+assert "private fun FeaturedMatchCard(" in news
 assert "function seasonStartYear(value: unknown)" in backend
 assert "function validateSyrianStandings(" in backend
 assert "_stale_or_empty_table" in backend
@@ -180,7 +200,7 @@ assert "Prefer SofaScore's structured standings API" in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert "payload = await fetchAfcSyriaStandings(season)" in backend
 assert '"X-Requested-With": "XMLHttpRequest"' in backend
-assert '"standings_v2_${competition.id}_${competition.season}"' in rankings
+assert '"standings_v3_${competition.id}_${competition.season}"' in rankings
 assert '"425": {' in backend and 'tournamentId: "17243"' in backend
 assert 'leagueId === "425"' in backend and "fetchAfcSyriaStandings" in backend
 assert "standings:provider-v7" in backend
