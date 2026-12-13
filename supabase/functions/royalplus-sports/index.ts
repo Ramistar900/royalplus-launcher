@@ -633,7 +633,7 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
     if (trs.length < 15) return null;
     const heads = [...trs[0][1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => normalizedHtmlText(c[1]).toLowerCase().replace(/[^a-z0-9]+/g, ""));
     const col = (values: string[]) => heads.findIndex((h) => values.includes(h));
-    const c = { rank: col(["#", "rank", "position"]), team: col(["team", "club"]), played: col(["p", "played", "mp", "pplayed"]), gd: col(["gd", "goaldifference", "gdgoaldifference"]), points: col(["pts", "points"]) };
+    const c = { rank: col(["#", "rank", "position"]), team: col(["team", "club"]), played: col(["p", "played", "mp", "pplayed"]), gd: col(["gd", "goaldifference", "gdgoaldifference"]), points: col(["pts", "points", "ptspoints", "ptspts"]) };
     if (c.team < 0 || c.played < 0 || c.gd < 0 || c.points < 0) return null;
     return { c, rows: trs.slice(1).map((tr) => [...tr[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))) };
   }).find((table) => table !== null && table.rows.length >= 14);
