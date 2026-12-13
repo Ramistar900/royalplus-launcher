@@ -30,11 +30,25 @@ assert "delay(20 * 60 * 1000L)" in sports
 assert "RoyalSportsStandingsPreview" in news
 assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
+assert "private fun FeaturedMatchCard(" in news
+assert "function seasonStartYear(value: unknown)" in backend
+assert "function validateSyrianStandings(" in backend
+assert "_stale_or_empty_table" in backend
+assert "provider-v7" in backend
+assert "async function fetchRotascoreSyriaStandings" in backend
+assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
+assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
+assert "val tvLayout = maxWidth >= 1000.dp" in news
+assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "purpose-built vertical reading order" in news
 assert "FeaturedMatchCard(" in news
 assert "function seasonStartYear(value: unknown)" in backend
 assert "function validateSyrianStandings(" in backend
-assert "standings_stale_or_empty_table" in backend
+assert "_stale_or_empty_table" in backend
 assert "provider-v7" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
@@ -130,7 +144,7 @@ assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
 assert 'const cacheKey = resource === "standings"' in backend
-assert "standings:provider-v6" in backend
+assert "standings:provider-v7" in backend
 assert "API_SPORTS_KEY" not in backend and "x-apisports-key" not in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
@@ -163,7 +177,7 @@ assert 'if (season !== "2026") url.searchParams.set("season", season)' in backen
 assert "fetchSofaScoreStandings" in backend
 assert 'const base = "https://www.sofascore.com/api/v1"' in backend
 assert "Prefer SofaScore's structured standings API" in backend
-assert "payload = await fetchSofaScoreStandings(leagueId, season)" in backend
+assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert "payload = await fetchAfcSyriaStandings(season)" in backend
 assert '"X-Requested-With": "XMLHttpRequest"' in backend
 assert '"standings_v2_${competition.id}_${competition.season}"' in rankings
