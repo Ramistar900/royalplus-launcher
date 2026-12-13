@@ -447,7 +447,7 @@ private fun FeaturedMatchCard(
             Text(fixture.homeTeam, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (fixture.homeGoals != null && fixture.awayGoals != null) "\${fixture.homeGoals} - \${fixture.awayGoals}" else "VS", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+            Text(if (fixture.homeGoals != null && fixture.awayGoals != null) "${fixture.homeGoals} - ${fixture.awayGoals}" else "VS", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
             Text(
                 when (fixture.status.uppercase(Locale.ROOT)) {
                     "FT", "AET", "PEN" -> if (arabic) "انتهت" else "FULL TIME"
