@@ -184,14 +184,14 @@ async function fetchSofaScoreStandings(
         },
         group: groupName,
         all: {
-          played: asNumber(row.matches) ?? 0,
+          played: asNumber(row.matches),
           win: asNumber(row.wins) ?? 0,
           draw: asNumber(row.draws) ?? 0,
           lose: asNumber(row.losses) ?? 0,
           goals: { for: goalsFor, against: goalsAgainst },
         },
         goalsDiff: asNumber(row.scoresDiff) ?? goalsFor - goalsAgainst,
-        points: asNumber(row.points) ?? 0,
+        points: asNumber(row.points),
         description: [String(promotion.text ?? ""), descriptions].filter(Boolean).join(" • "),
       };
     }).filter((entry) => entry.team.name !== "—");
