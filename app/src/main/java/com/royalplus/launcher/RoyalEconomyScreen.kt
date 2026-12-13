@@ -94,16 +94,13 @@ private object EconomyRepository {
         }.onFailure { warnings += "تعذر جلب أسعار الليرة السورية: ${it.message ?: "خطأ اتصال"}" }
 
         runCatching {
-            val root = getJson("$FRANKFURTER_BASE/rates?base=USD&quotes=EUR,GBP,TRY,SAR,AED,EGP,CHF,JPY,CNY")
-            val rows = root.optJSONArray("data") ?: root.optJSONArray("rates")
-            if (rows != null) {
-                for (i in 0 until rows.length()) {
-                    val row = rows.optJSONObject(i) ?: continue
-                    val code = row.optString("quote", row.optString("currency", ""))
-                    val value = row.optDouble("rate", row.optDouble("mid", Double.NaN))
-                    if (code.isNotBlank() && value.isFinite() && value > 0) {
-                        fx += EconomyQuote(code, currencyName(code), value, code + " لكل USD", "Frankfurter – سعر مرجعي", row.optString("date", ""))
-                    }
+            val rows = getJsonArray("$FRANKFURTER_BASE/rates?base=USD&quotes=EUR,GBP,TRY,SAR,AED,EGP,CHF,JPY,CNY")
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val code = row.optString("quote")
+                val value = row.optDouble("rate", Double.NaN)
+                if (code.isNotBlank() && value.isFinite() && value > 0) {
+                    fx += EconomyQuote(code, currencyName(code), value, code + " لكل USD", "Frankfurter – سعر مرجعي", row.optString("date", ""))
                 }
             }
             if (fx.isEmpty()) warnings += "لم تصل أسعار العملات العالمية المرجعية."
@@ -150,6 +147,25 @@ private object EconomyRepository {
             prefs.edit().putString(CACHE_KEY, encode(snapshot).toString()).putLong(CACHE_TIME, now).apply()
         }
         snapshot
+    }
+
+    private fun getJsonArray(address: String): org.json.JSONArray {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "ROYALPlus-Economy/1.0 (Android)")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (status !in 200..299) error("HTTP $status")
+            return org.json.JSONArray(body)
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun getJson(address: String): JSONObject {
