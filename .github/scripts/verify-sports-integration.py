@@ -31,6 +31,7 @@ assert "RoyalSportsStandingsPreview" in news
 assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "private fun FeaturedMatchCard(" in news
+assert "Phone-specific vertical layout" in news
 assert "syrian_standings_stale_cache_rejected" in rankings
 assert "syrian_standings_wrong_season" in rankings
 assert "syrian_standings_invalid_team_or_rank_count" in rankings
