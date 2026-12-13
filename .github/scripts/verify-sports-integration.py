@@ -48,7 +48,7 @@ assert "function validateSyrianStandings(" in validation
 assert "./standings-validation.ts" in backend
 assert "_stale_or_empty_table" in validation
 assert "provider-v7" in backend
-assert "wrong season HTML was accepted" in validation_tests
+assert "old season HTML was accepted" in validation_tests
 assert "empty table was accepted" in validation_tests
 assert "unplayed stale table was accepted" in validation_tests
 assert "duplicate team names and ranks are rejected" in validation_tests
