@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,15 +66,17 @@ private val EconAmber = Color(0xFFF2C94C)
 /**
  * Economy and markets dashboard.
  *
- * All numbers come from [EconomySampleData] and are placeholders. They must be
- * replaced by a licensed data source before the screen is shipped to users.
+ * Values are loaded from public market-data providers. Missing feeds remain explicitly unavailable.
  */
 @Composable
 internal fun RoyalEconomyScreen(language: String) {
     val context = LocalContext.current
     var liveData by remember { mutableStateOf<EconomyLiveSnapshot?>(null) }
     LaunchedEffect(Unit) {
-        liveData = withContext(Dispatchers.IO) { EconomyLiveRepository.load(context) }
+        while (true) {
+            liveData = withContext(Dispatchers.IO) { EconomyLiveRepository.load(context) }
+            delay(5 * 60 * 1000L)
+        }
     }
     val live = liveData
     fun t(ar: String, en: String, tr: String): String = when (language) {
@@ -139,7 +141,7 @@ internal fun RoyalEconomyScreen(language: String) {
             live?.status?.takeIf { it.isNotBlank() }?.let { EconomyStatusPanel(it, warning = live.stale) }
             EconomyFooter(
                 updated = live?.updated ?: "—",
-                live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("مصادر متصلة", "Sources checked", "Kaynaklar kontrol edildi"),
+                live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("تم فحص المصادر", "Sources checked", "Kaynaklar kontrol edildi"),
                 source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
             )
@@ -177,7 +179,7 @@ private fun EconomyTopBar(clock: String, title: String, pill: String) {
                     .border(1.dp, EconGreen.copy(alpha = 0.5f), RoundedCornerShape(50))
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
-                Text(text = "● LIVE", color = EconGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(text = "● DATA", color = EconGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -260,6 +262,9 @@ private fun PanelShell(title: String, modifier: Modifier, trailing: (@Composable
 @Composable
 private fun CommodityPanel(title: String, quotes: List<EconQuote>, modifier: Modifier = Modifier) {
     PanelShell(title = title, modifier = modifier) {
+        if (quotes.isEmpty()) {
+            Text("لا توجد أسعار مؤكدة متاحة حالياً", color = EconMuted, fontSize = 13.sp)
+        }
         quotes.forEach { quote ->
             val tone = if (quote.up) EconGreen else EconRed
             Row(
@@ -296,6 +301,9 @@ private fun ChartPanel(title: String, high: String, low: String, points: List<Fl
             )
         }
     ) {
+        if (points.isEmpty()) {
+            Text("لا تتوفر سلسلة تاريخية موثوقة حالياً", color = EconMuted, fontSize = 13.sp)
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
             val gridColor = Color.White.copy(alpha = 0.08f)
             for (i in 1..4) {
@@ -318,6 +326,9 @@ private fun ChartPanel(title: String, high: String, low: String, points: List<Fl
 @Composable
 private fun ForexPanel(title: String, quotes: List<EconQuote>, modifier: Modifier = Modifier) {
     PanelShell(title = title, modifier = modifier) {
+        if (quotes.isEmpty()) {
+            Text("لا توجد أسعار صرف مؤكدة متاحة حالياً", color = EconMuted, fontSize = 13.sp)
+        }
         quotes.forEach { quote ->
             val tone = if (quote.up) EconGreen else EconRed
             val flat = quote.change.startsWith("0.00")
@@ -471,37 +482,3 @@ internal data class EconEvent(
     val previous: String,
     val forecast: String
 )
-
-/** Placeholder values copied from the approved design. Replace with licensed feeds. */
-internal object EconomySampleData {
-    val indices = listOf(
-        EconQuote("DXY مؤشر الدولار", "104.32", "-0.15%", false, listOf(0.7f, 0.65f, 0.7f, 0.6f, 0.55f, 0.5f, 0.45f, 0.4f)),
-        EconQuote("Dow Jones داو جونز", "44,210.55", "-0.21%", false, listOf(0.75f, 0.7f, 0.68f, 0.6f, 0.62f, 0.5f, 0.45f, 0.42f)),
-        EconQuote("Nasdaq ناسداك", "19,840.10", "+1.05%", true, listOf(0.3f, 0.35f, 0.3f, 0.45f, 0.42f, 0.55f, 0.6f, 0.7f)),
-        EconQuote("S&P 500", "6,012.45", "+0.82%", true, listOf(0.25f, 0.4f, 0.35f, 0.5f, 0.45f, 0.6f, 0.55f, 0.8f))
-    )
-
-    val commodities = listOf(
-        EconQuote("Gold الذهب", "2,688.40", "+0.4%", true, listOf(0.4f, 0.45f, 0.42f, 0.5f, 0.48f, 0.6f, 0.62f, 0.7f)),
-        EconQuote("نفط برنت", "72.50", "-1.1%", false, listOf(0.7f, 0.66f, 0.68f, 0.6f, 0.58f, 0.55f, 0.5f, 0.45f)),
-        EconQuote("BTC بتكوين", "96,450", "+2.4%", true, listOf(0.3f, 0.35f, 0.4f, 0.38f, 0.5f, 0.55f, 0.6f, 0.66f)),
-        EconQuote("ETH إيثيريوم", "3,420", "+1.8%", true, listOf(0.35f, 0.38f, 0.36f, 0.45f, 0.5f, 0.52f, 0.58f, 0.62f))
-    )
-
-    val curve = listOf(0.2f, 0.45f, 0.5f, 0.55f, 0.6f, 0.75f, 0.9f, 0.7f, 0.6f, 0.85f, 0.95f)
-
-    val forex = listOf(
-        EconQuote("USD/SAR", "3.7500", "0.00%", true, emptyList()),
-        EconQuote("USD/EGP", "48.7500", "-0.15%", false, emptyList()),
-        EconQuote("USD/AED", "3.6400", "0.00%", true, emptyList()),
-        EconQuote("EUR/USD", "1.0850", "+0.22%", true, emptyList())
-    )
-
-    val calendar = listOf(
-        EconEvent("19:30", "US", "معدل البطالة الأمريكي", listOf(0, 1, 2), "5.6%", "5.7%"),
-        EconEvent("18:00", "EU", "الناتج المحلي الإجمالي", listOf(0), "0.6%", "0.5%"),
-        EconEvent("17:30", "US", "الوظائف غير الزراعية (NFP)", listOf(0, 1, 2), "70%", "75%"),
-        EconEvent("16:00", "US", "قرار الفائدة الفيدرالي", listOf(0, 1, 2), "4.25%", "4.00%"),
-        EconEvent("15:30", "US", "مؤشر أسعار المستهلكين (CPI)", listOf(0, 1, 2), "2.3%", "2.4%")
-    )
-}
