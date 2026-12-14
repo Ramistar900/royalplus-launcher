@@ -206,7 +206,7 @@ assert "fetchSofaScoreStandings" in backend
 assert 'const base = "https://www.sofascore.com/api/v1"' in backend
 assert "Prefer SofaScore's structured standings API" in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
-assert "payload = await fetchAfcSyriaStandings(season)" in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
 assert '"X-Requested-With": "XMLHttpRequest"' in backend
 assert '"standings_v3_${competition.id}_${competition.season}"' in rankings
 assert '"425": {' in backend and 'tournamentId: "17243"' in backend
