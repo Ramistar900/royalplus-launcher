@@ -70,9 +70,10 @@ internal object EconomyLiveRepository {
                 val row = rows.optJSONObject(i) ?: continue
                 val quote = row.optString("quote").takeIf { it.isNotBlank() } ?: continue
                 val rate = row.optDouble("rate", Double.NaN)
-                if (!rate.isFinite() || rate <= 0.0) continue
+                val date = row.optString("date")
+                if (!rate.isFinite() || rate <= 0.0 || !isFreshTimestamp(date, 10 * 24)) continue
                 quotesForex += EconQuote("USD/$quote", format(rate), "مرجعي", true, emptyList())
-                row.optString("date").takeIf { it.isNotBlank() }?.let(timestamps::add)
+                timestamps += date
             }
             if (quotesForex.isEmpty()) failures += "Frankfurter: لا توجد أسعار مفهومة"
             else connectedSources += "Frankfurter"
@@ -89,7 +90,7 @@ internal object EconomyLiveRepository {
                     val karat = row.optString("type").takeIf { it.matches(Regex("\\d{2}K")) } ?: continue
                     val price = row.optDouble("priceUSD", Double.NaN)
                     val stamp = row.optString("timestamp")
-                    if (row.optString("unit") != "gram" || !price.isFinite() || price <= 0.0 || !isFreshTimestamp(stamp, 10)) continue
+                    if (row.optString("unit") != "gram" || !price.isFinite() || price <= 0.0 || !isFreshTimestamp(stamp, 72)) continue
                     val change = signedNumber(row, "change24h")
                     val local = usdMarketSell?.let { " | ${format(price * it)} ل.س جديدة" }.orEmpty()
                     quotesCommodities += EconQuote("ذهب $karat · غرام", "$" + format(price) + local,
@@ -125,7 +126,7 @@ internal object EconomyLiveRepository {
                     val row = rows.optJSONObject(i) ?: continue
                     val stamp = row.optString("timestampUtc")
                     val price = row.optDouble("priceUSD", Double.NaN)
-                    if (row.optString("unit") == "gram" && price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 14)) {
+                    if (row.optString("unit") == "gram" && price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 14 * 24)) {
                         dated += stamp to price.toFloat()
                     }
                 }
@@ -252,7 +253,8 @@ internal object EconomyLiveRepository {
             val currency = row.optString("currency").takeIf { it.isNotBlank() } ?: continue
             val buy = row.optDouble("buy", Double.NaN)
             val sell = row.optDouble("sell", Double.NaN)
-            if (!buy.isFinite() || !sell.isFinite() || buy <= 0 || sell <= 0) continue
+            val stamp = row.optString("timestampUtc")
+            if (!buy.isFinite() || !sell.isFinite() || buy <= 0 || sell <= 0 || !isFreshTimestamp(stamp, 10 * 24)) continue
             val oldBuy = buy * 100.0
             val oldSell = sell * 100.0
             output += EconQuote(
@@ -262,7 +264,7 @@ internal object EconomyLiveRepository {
                 true,
                 emptyList()
             )
-            row.optString("timestampUtc").takeIf { it.isNotBlank() }?.let(timestamps::add)
+            timestamps += stamp
         }
     }
 
@@ -329,9 +331,10 @@ internal object EconomyLiveRepository {
 
     private fun parseIsoTimestamp(value: String): Date? {
         if (value.isBlank()) return null
-        for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
-            "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd")) {
-            val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(value) }.getOrNull()
+        // SimpleDateFormat counts fractional digits as milliseconds; discard precision beyond ms.
+        val normalized = value.replace(Regex("""(?<=\\.\\d{3})\\d+(?=(?:Z|[+-]\\d{2}:\\d{2})$)"""), "")
+        for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd")) {
+            val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(normalized) }.getOrNull()
             if (parsed != null) return parsed
         }
         return null
