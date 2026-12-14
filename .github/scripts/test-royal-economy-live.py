@@ -172,13 +172,13 @@ def check_world_bank():
     url = (
         "https://api.worldbank.org/v2/country/SYR;TUR/indicator/"
         + indicators
-        + "?format=json&date=2015:2025&per_page=1000"
+        + "?format=json&date=2015:2025&per_page=1000&source=2"
     )
     payload = fetch(url)
     assert isinstance(payload, list) and len(payload) >= 2, "World Bank: expected [metadata, rows] JSON envelope"
     metadata, rows = payload[0], payload[1]
     assert isinstance(metadata, dict) and isinstance(rows, list), "World Bank: invalid metadata/rows schema"
-    assert metadata.get("total", 0) > 0 and rows, "World Bank: no country indicator rows returned"
+    assert int(metadata.get("total", 0)) > 0 and rows, "World Bank: no country indicator rows returned"
     valid_codes = {
         "NY.GDP.MKTP.KD.ZG", "FP.CPI.TOTL.ZG", "SL.UEM.TOTL.ZS",
         "NY.GDP.MKTP.CD", "GC.DOD.TOTL.GD.ZS", "SP.POP.TOTL",
