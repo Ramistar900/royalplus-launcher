@@ -1,5 +1,12 @@
 package com.royalplus.launcher
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,17 +18,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,15 +40,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 // Visual system taken from the approved news dashboard design.
 private val NewsBgTop = Color(0xFF0E1A33)
@@ -124,12 +139,11 @@ internal fun RoyalNewsScreen(language: String) {
                 )
             }
             NewsTicker(
-                urgentLabel = t("عاجل", "Breaking", "Son dakika"),
-                items = listOf(
+                text = listOf(
                     t("عنوان تجريبي عاجل رقم 1 للمعاينة", "Sample breaking headline 1 for preview", "Önizleme için örnek son dakika başlığı 1"),
                     t("عنوان تجريبي عاجل رقم 2 للمعاينة", "Sample breaking headline 2 for preview", "Önizleme için örnek son dakika başlığı 2"),
                     t("عنوان تجريبي عاجل رقم 3 للمعاينة", "Sample breaking headline 3 for preview", "Önizleme için örnek son dakika başlığı 3")
-                )
+                ).joinToString("     •     ")
             )
         }
     }
@@ -304,33 +318,47 @@ private fun CategoryPanel(
     }
 }
 
+/** Same strip and scrolling behavior as the RAMI TV broadcast bar. */
 @Composable
-private fun NewsTicker(urgentLabel: String, items: List<String>) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(NewsCardFill)
-            .border(1.dp, NewsCardBorder, RoundedCornerShape(14.dp)),
-        verticalAlignment = Alignment.CenterVertically
+private fun NewsTicker(text: String) {
+    Box(modifier = Modifier.fillMaxWidth().height(64.dp).clipToBounds()) {
+        Image(
+            painter = painterResource(R.drawable.royal_news_strip_bar),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+        ScrollingTicker(text = text, fontSize = 22.sp, modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp))
+    }
+}
+
+/** Text that travels from the left edge of the bar to the right edge and starts again. */
+@Composable
+private fun ScrollingTicker(text: String, fontSize: TextUnit, modifier: Modifier) {
+    var boxPx by remember { mutableStateOf(0) }
+    var textPx by remember { mutableStateOf(0) }
+    val transition = rememberInfiniteTransition(label = "ticker")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 24_000, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        label = "ticker-progress"
+    )
+    Box(
+        modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
+        contentAlignment = Alignment.CenterStart
     ) {
-        Row(
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
-                .background(NewsRed)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-            Text(text = urgentLabel, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(
-            modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(28.dp)
-        ) {
-            items.forEach { item ->
-                Text(text = item, color = NewsText, fontSize = 15.sp, maxLines = 1)
-            }
-        }
+                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                .onSizeChanged { textPx = it.width }
+                .offset { IntOffset((-textPx + progress * (boxPx + textPx)).roundToInt(), 0) }
+        )
     }
 }
