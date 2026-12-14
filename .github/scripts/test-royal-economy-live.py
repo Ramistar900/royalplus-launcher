@@ -32,7 +32,7 @@ def fetch(url):
     raise AssertionError(f"Live provider request failed: {url}: {last_error}")
 
 
-def parse_time(value, label):
+def parse_time(value, label, allow_future=False):
     assert isinstance(value, str) and value.strip(), f"{label}: timestamp missing"
     # Frankfurter v2 returns date-only ISO strings; interpret those as UTC dates.
     if len(value) == 10:
@@ -42,7 +42,8 @@ def parse_time(value, label):
         parsed = datetime.fromisoformat(normalized)
         assert parsed.tzinfo is not None, f"{label}: timestamp has no timezone"
     age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
-    assert age >= -3600, f"{label}: timestamp is over one hour in the future ({value})"
+    if not allow_future:
+        assert age >= -3600, f"{label}: timestamp is over one hour in the future ({value})"
     return parsed
 
 
@@ -155,7 +156,7 @@ def check_calendar():
     valid = 0
     for event in events:
         assert event.get("name") and event.get("currency"), "Calendar event name/currency missing"
-        parse_time(event.get("date"), f"Calendar event {event.get('name')}")
+        parse_time(event.get("date"), f"Calendar event {event.get('name')}", allow_future=True)
         assert event.get("impact") in {"Low", "Medium", "High"}, f"Unknown event impact: {event.get('impact')}"
         valid += 1
     print(f"PASS PipAtlas calendar: {valid} dated events; source updated {age_minutes:.0f} minutes ago.")
