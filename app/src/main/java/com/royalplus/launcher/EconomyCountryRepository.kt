@@ -55,7 +55,15 @@ internal object EconomyCountryRepository {
         EconomyCountryOption("USA", "الولايات المتحدة", "United States", "ABD"),
         EconomyCountryOption("GBR", "بريطانيا", "United Kingdom", "Birleşik Krallık"),
         EconomyCountryOption("FRA", "فرنسا", "France", "Fransa"),
-        EconomyCountryOption("CHN", "الصين", "China", "Çin")
+        EconomyCountryOption("CHN", "الصين", "China", "Çin"),
+        EconomyCountryOption("IND", "الهند", "India", "Hindistan"),
+        EconomyCountryOption("JPN", "اليابان", "Japan", "Japonya"),
+        EconomyCountryOption("BRA", "البرازيل", "Brazil", "Brezilya"),
+        EconomyCountryOption("CAN", "كندا", "Canada", "Kanada"),
+        EconomyCountryOption("RUS", "روسيا", "Russia", "Rusya"),
+        EconomyCountryOption("AUS", "أستراليا", "Australia", "Avustralya"),
+        EconomyCountryOption("ESP", "إسبانيا", "Spain", "İspanya"),
+        EconomyCountryOption("ITA", "إيطاليا", "Italy", "İtalya")
     )
 
     val indicators = listOf(
