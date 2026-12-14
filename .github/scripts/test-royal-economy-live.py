@@ -162,6 +162,51 @@ def check_calendar():
     print(f"PASS PipAtlas calendar: {valid} dated events; source updated {age_minutes:.0f} minutes ago.")
 
 
+def check_world_bank():
+    # The World Bank V2 API is public and requires no API key. One request checks
+    # the six indicators used by the country selector for Syria and Türkiye.
+    indicators = (
+        "NY.GDP.MKTP.KD.ZG;FP.CPI.TOTL.ZG;SL.UEM.TOTL.ZS;"
+        "NY.GDP.MKTP.CD;GC.DOD.TOTL.GD.ZS;SP.POP.TOTL"
+    )
+    url = (
+        "https://api.worldbank.org/v2/country/SYR;TUR/indicator/"
+        + indicators
+        + "?format=json&date=2015:2025&per_page=1000"
+    )
+    payload = fetch(url)
+    assert isinstance(payload, list) and len(payload) >= 2, "World Bank: expected [metadata, rows] JSON envelope"
+    metadata, rows = payload[0], payload[1]
+    assert isinstance(metadata, dict) and isinstance(rows, list), "World Bank: invalid metadata/rows schema"
+    assert metadata.get("total", 0) > 0 and rows, "World Bank: no country indicator rows returned"
+    valid_codes = {
+        "NY.GDP.MKTP.KD.ZG", "FP.CPI.TOTL.ZG", "SL.UEM.TOTL.ZS",
+        "NY.GDP.MKTP.CD", "GC.DOD.TOTL.GD.ZS", "SP.POP.TOTL",
+    }
+    observed_countries = set()
+    observed_indicators = set()
+    for row in rows:
+        code = row.get("countryiso3code")
+        indicator = (row.get("indicator") or {}).get("id")
+        year = row.get("date")
+        value = row.get("value")
+        assert code in {"SYR", "TUR"}, f"World Bank: unexpected country code {code!r}"
+        assert indicator in valid_codes, f"World Bank: unexpected indicator {indicator!r}"
+        assert isinstance(year, str) and year.isdigit() and 2015 <= int(year) <= 2025, f"World Bank: invalid year {year!r}"
+        if value is not None:
+            assert isinstance(value, (int, float)) and isfinite(value), f"World Bank: non-numeric observation {value!r}"
+            observed_countries.add(code)
+            observed_indicators.add(indicator)
+    assert {"SYR", "TUR"}.issubset(observed_countries), f"World Bank: missing usable country series {observed_countries}"
+    assert {"NY.GDP.MKTP.KD.ZG", "FP.CPI.TOTL.ZG", "SP.POP.TOTL"}.issubset(observed_indicators), (
+        f"World Bank: required core indicators not observed {observed_indicators}"
+    )
+    print(
+        f"PASS World Bank country economy: {len(rows)} rows, "
+        f"{len(observed_indicators)} indicators, Syria and Türkiye; source updated {metadata.get('lastupdated', '—')}."
+    )
+
+
 checks = [
     check_lirascope_rates,
     check_lirascope_gold,
@@ -170,6 +215,7 @@ checks = [
     check_frankfurter,
     check_brent,
     check_calendar,
+    check_world_bank,
 ]
 try:
     for check in checks:
