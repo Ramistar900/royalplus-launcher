@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -92,7 +94,12 @@ internal fun RoyalEconomyScreen(language: String) {
             .background(Brush.verticalGradient(listOf(EconBgTop, EconBgBottom)))
             .padding(horizontal = 28.dp, vertical = 22.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
+        // Keep every dashboard section reachable on TV and smaller displays.
+        // The previous fixed-height column clipped everything below CountryEconomyPanel.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+        ) {
             EconomyTopBar(
                 clock = clock,
                 title = t("لوحة الاقتصاد والأسواق", "Economy & Markets", "Ekonomi ve Piyasalar"),
@@ -109,7 +116,8 @@ internal fun RoyalEconomyScreen(language: String) {
             CountryEconomyPanel(language = language)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                // A bounded section height keeps all three panels visible while scrolling.
+                modifier = Modifier.fillMaxWidth().height(250.dp)
             ) {
                 CommodityPanel(
                     title = t("السلع والعملات الرقمية", "Commodities & crypto", "Emtialar ve kripto"),
