@@ -1,5 +1,7 @@
 package com.royalplus.launcher
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +60,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // Visual system taken from the approved news dashboard design.
 private val NewsBgTop = Color(0xFF0E1A33)
@@ -84,6 +90,13 @@ internal fun RoyalNewsScreen(language: String) {
     }
     val clock = remember { SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date()) }
     var selected by remember { mutableStateOf(0) }
+    var items by remember { mutableStateOf<List<NewsItem>>(emptyList()) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        items = withContext(Dispatchers.IO) {
+            runCatching { NewsRepository.loadItems() }.getOrDefault(emptyList())
+        }
+    }
     val categories = listOf(
         t("أهم الأخبار", "Top stories", "Öne çıkanlar"),
         t("سياسة", "Politics", "Siyaset"),
@@ -91,6 +104,7 @@ internal fun RoyalNewsScreen(language: String) {
         t("تكنولوجيا", "Technology", "Teknoloji"),
         t("حول العالم", "World", "Dünya")
     )
+    val sectionKeys = listOf("top", "politics", "economy", "technology", "world")
     val categoryIcons = listOf(
         Icons.Rounded.Article,
         Icons.Rounded.Groups,
@@ -98,6 +112,11 @@ internal fun RoyalNewsScreen(language: String) {
         Icons.Rounded.Memory,
         Icons.Rounded.Public
     )
+    val visible = if (selected == 0) items else items.filter { it.section == sectionKeys[selected] }
+    val lead = visible.firstOrNull()
+    val empty = t("لا توجد أخبار حالياً", "No news right now", "Şu anda haber yok")
+    val sourcesLine = items.map { it.sourceName }.distinct().joinToString(" • ").ifEmpty { empty }
+    val tickerLine = items.joinToString("     •     ") { "${it.sourceName}: ${it.title}" }.ifEmpty { empty }
 
     Box(
         modifier = Modifier
@@ -109,9 +128,10 @@ internal fun RoyalNewsScreen(language: String) {
             NewsTopBar(
                 clock = clock,
                 title = t("مركز الأخبار", "News center", "Haber merkezi"),
-                sourceStrip = t("مصدر تجريبي 1 • مصدر تجريبي 2 • مصدر تجريبي 3", "Sample source 1 • Sample source 2 • Sample source 3", "Örnek kaynak 1 • Örnek kaynak 2 • Örnek kaynak 3"),
+                sourceStrip = sourcesLine,
                 liveLabel = t("مباشر", "Live", "Canlı"),
-                urgentLabel = t("عاجل الآن", "Breaking now", "Son dakika")
+                urgentLabel = t("عاجل الآن", "Breaking now", "Son dakika"),
+                showUrgent = items.any { it.isBreaking }
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -119,14 +139,17 @@ internal fun RoyalNewsScreen(language: String) {
             ) {
                 LeadStoryCard(
                     sectionLabel = categories[selected],
-                    meta = t("تجريبي • منذ 5 دقائق", "Sample • 5 min ago", "Örnek • 5 dk önce"),
-                    headline = t("عنوان خبر تجريبي للمعاينة فقط", "Sample headline for preview only", "Yalnızca önizleme için örnek başlık"),
-                    summary = t(
-                        "نص وصفي تجريبي يوضح شكل الخبر الرئيسي وطول المقدمة، ولا يمثل محتوى إخبارياً حقيقياً.",
-                        "Sample summary that shows the layout and length of the lead story. It is not real news content.",
-                        "Ana haberin düzenini ve uzunluğunu gösteren örnek özet. Gerçek haber içeriği değildir."
-                    ),
+                    meta = lead?.let { "${it.sourceName} • ${relativeTime(it.publishedAtMillis, language)}" }.orEmpty(),
+                    headline = lead?.title ?: empty,
+                    summary = "",
                     liveLabel = t("مباشر", "Live", "Canlı"),
+                    onClick = {
+                        lead?.let { item ->
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.sourceUrl)))
+                            }
+                        }
+                    },
                     modifier = Modifier.weight(1.9f)
                 )
                 CategoryPanel(
@@ -138,19 +161,20 @@ internal fun RoyalNewsScreen(language: String) {
                     modifier = Modifier.weight(1f)
                 )
             }
-            NewsTicker(
-                text = listOf(
-                    t("عنوان تجريبي عاجل رقم 1 للمعاينة", "Sample breaking headline 1 for preview", "Önizleme için örnek son dakika başlığı 1"),
-                    t("عنوان تجريبي عاجل رقم 2 للمعاينة", "Sample breaking headline 2 for preview", "Önizleme için örnek son dakika başlığı 2"),
-                    t("عنوان تجريبي عاجل رقم 3 للمعاينة", "Sample breaking headline 3 for preview", "Önizleme için örnek son dakika başlığı 3")
-                ).joinToString("     •     ")
-            )
+            NewsTicker(text = tickerLine)
         }
     }
 }
 
 @Composable
-private fun NewsTopBar(clock: String, title: String, sourceStrip: String, liveLabel: String, urgentLabel: String) {
+private fun NewsTopBar(
+    clock: String,
+    title: String,
+    sourceStrip: String,
+    liveLabel: String,
+    urgentLabel: String,
+    showUrgent: Boolean
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -158,13 +182,14 @@ private fun NewsTopBar(clock: String, title: String, sourceStrip: String, liveLa
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(text = clock, color = NewsText, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            Pill(text = "24°C", color = NewsText, background = NewsCardFill, border = NewsCardBorder)
-            Pill(
-                text = "◉ $urgentLabel",
-                color = Color.White,
-                background = NewsRed.copy(alpha = 0.9f),
-                border = NewsRed
-            )
+            if (showUrgent) {
+                Pill(
+                    text = "◉ $urgentLabel",
+                    color = Color.White,
+                    background = NewsRed.copy(alpha = 0.9f),
+                    border = NewsRed
+                )
+            }
             Text(
                 text = sourceStrip,
                 color = NewsGold,
@@ -207,6 +232,7 @@ private fun LeadStoryCard(
     headline: String,
     summary: String,
     liveLabel: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -215,6 +241,7 @@ private fun LeadStoryCard(
             .clip(RoundedCornerShape(20.dp))
             .background(NewsCardFill)
             .border(1.dp, NewsCardBorder, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
             .padding(18.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -248,12 +275,14 @@ private fun LeadStoryCard(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 8.dp)
         )
-        Text(
-            text = summary,
-            color = NewsMuted,
-            fontSize = 15.sp,
-            modifier = Modifier.padding(top = 6.dp)
-        )
+        if (summary.isNotBlank()) {
+            Text(
+                text = summary,
+                color = NewsMuted,
+                fontSize = 15.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
     }
 }
 
@@ -360,5 +389,18 @@ private fun ScrollingTicker(text: String, fontSize: TextUnit, modifier: Modifier
                 .onSizeChanged { textPx = it.width }
                 .offset { IntOffset((-textPx + progress * (boxPx + textPx)).roundToInt(), 0) }
         )
+    }
+}
+
+private fun relativeTime(publishedAtMillis: Long, language: String): String {
+    if (publishedAtMillis <= 0L) return ""
+    val minutes = ((System.currentTimeMillis() - publishedAtMillis) / 60_000L).coerceAtLeast(0L)
+    return when {
+        language == "en" && minutes < 60 -> "$minutes min ago"
+        language == "en" -> "${minutes / 60} h ago"
+        language == "tr" && minutes < 60 -> "$minutes dk önce"
+        language == "tr" -> "${minutes / 60} sa önce"
+        minutes < 60 -> "منذ $minutes دقيقة"
+        else -> "منذ ${minutes / 60} ساعة"
     }
 }
