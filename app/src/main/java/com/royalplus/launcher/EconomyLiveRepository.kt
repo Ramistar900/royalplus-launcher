@@ -361,12 +361,8 @@ internal object EconomyLiveRepository {
             .put("status", data.status)
             .put("history", JSONArray(data.history))
             .put("historyHigh", data.historyHigh).put("historyLow", data.historyLow)
-            .put("calendar", JSONArray().apply {
-                data.calendar.forEach { event ->
-                    put(JSONObject().put("time", event.time).put("region", event.region).put("title", event.title)
-                        .put("impact", JSONArray(event.impact)).put("previous", event.previous).put("forecast", event.forecast))
-                }
-            }).toString()
+            // Never replay expired calendar events from the market-price cache.
+            .put("calendar", JSONArray()).toString()
     }
 
     private fun decode(raw: String): EconomyLiveSnapshot? = runCatching {
