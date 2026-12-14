@@ -103,7 +103,7 @@ internal object EconomyLiveRepository {
                 if (ounce != null) {
                     val price = ounce.optDouble("priceUSD", Double.NaN)
                     val stamp = ounce.optString("timestamp")
-                    if (price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 10)) {
+                    if (price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 72)) {
                         val change = signedNumber(ounce, "change24h")
                         quotesCommodities += EconQuote("ذهب عالمي · أونصة", "$" + format(price),
                             change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—",
@@ -332,7 +332,7 @@ internal object EconomyLiveRepository {
     private fun parseIsoTimestamp(value: String): Date? {
         if (value.isBlank()) return null
         // SimpleDateFormat counts fractional digits as milliseconds; discard precision beyond ms.
-        val normalized = value.replace(Regex("""(?<=\\.\\d{3})\\d+(?=(?:Z|[+-]\\d{2}:\\d{2})$)"""), "")
+        val normalized = value.replace(Regex("""(?<=\.\d{3})\d+(?=(?:Z|[+-]\d{2}:\d{2})$)"""), "")
         for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd")) {
             val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(normalized) }.getOrNull()
             if (parsed != null) return parsed
