@@ -51,20 +51,17 @@ internal object EconomyLiveRepository {
 
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar") }
             .onSuccess { root ->
+                val marketRows = root.optJSONArray("marketRates")
                 appendSyrianRates(root.optJSONArray("cbsRates"), "المركزي", quotesSyria, timestamps)
-                appendSyrianRates(root.optJSONArray("marketRates"), "السوق", quotesSyria, timestamps)
-                if (quotesSyria.isEmpty()) failures += "LiraScope: لم تُفهم بنية أسعار الصرف"
-                else connectedSources += "LiraScope"
-            }.onFailure { failures += "LiraScope FX: ${it.message.orEmpty()}" }
-
-        runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar") }
-            .onSuccess { root ->
-                usdMarketSell = root.optJSONArray("marketRates")?.let { rows ->
+                appendSyrianRates(marketRows, "السوق", quotesSyria, timestamps)
+                usdMarketSell = marketRows?.let { rows ->
                     (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
                         .firstOrNull { it.optString("currency") == "USD" }
                         ?.optDouble("sell", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
                 }
-            }
+                if (quotesSyria.isEmpty()) failures += "LiraScope: لم تُفهم بنية أسعار الصرف"
+                else connectedSources += "LiraScope"
+            }.onFailure { failures += "LiraScope FX: ${it.message.orEmpty()}" }
 
         runCatching {
             getJsonArray("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,SAR,TRY,EGP,AED,JPY,CHF")
