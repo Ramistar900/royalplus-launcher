@@ -294,8 +294,17 @@ jobs:
           EXPECTED_API_LEVEL: "26"
         run: bash .github/scripts/android26-emulator-smoke.sh
 
+      - name: Preserve translation test artifact identity
+        if: github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="royalplus-test-translation-local"
+          echo "Translation test APKs will be uploaded as workflow artifacts (legacy draft-release publishing is intentionally avoided)."
+          echo "Translation test label: $TAG" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Prepare compact ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request')
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
         shell: bash
         run: |
           set -euo pipefail
@@ -327,7 +336,7 @@ jobs:
           sha256sum "$ARM64_APK" "$ARM32_APK" > "$RUNNER_TEMP/royalplus-test-apks/SHA256SUMS.txt"
 
       - name: Upload installable ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request')
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
         uses: actions/upload-artifact@v4
         with:
           name: royalplus-economy-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks
