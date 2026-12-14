@@ -34,9 +34,13 @@ def fetch(url):
 
 def parse_time(value, label):
     assert isinstance(value, str) and value.strip(), f"{label}: timestamp missing"
-    normalized = value.replace("Z", "+00:00")
-    parsed = datetime.fromisoformat(normalized)
-    assert parsed.tzinfo is not None, f"{label}: timestamp has no timezone"
+    # Frankfurter v2 returns date-only ISO strings; interpret those as UTC dates.
+    if len(value) == 10:
+        parsed = datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+    else:
+        normalized = value.replace("Z", "+00:00")
+        parsed = datetime.fromisoformat(normalized)
+        assert parsed.tzinfo is not None, f"{label}: timestamp has no timezone"
     age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
     assert age >= -3600, f"{label}: timestamp is over one hour in the future ({value})"
     return parsed
