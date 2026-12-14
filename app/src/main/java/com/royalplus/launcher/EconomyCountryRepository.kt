@@ -73,7 +73,7 @@ internal object EconomyCountryRepository {
         val countriesPath = countryCodes.joinToString(";")
         val url = URL(
             "https://api.worldbank.org/v2/country/$countriesPath/indicator/${indicator.code}" +
-                "?format=json&date=$START_YEAR:$END_YEAR&per_page=1000"
+                "?format=json&date=$START_YEAR:$END_YEAR&per_page=1000&source=2"
         )
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -92,19 +92,14 @@ internal object EconomyCountryRepository {
             val metadata = envelope.optJSONObject(0) ?: JSONObject()
             val rows = envelope.optJSONArray(1) ?: JSONArray()
             val pointsByCountry = countryCodes.associateWith { mutableListOf<EconomyCountryPoint>() }
-            val namesByCountry = mutableMapOf<String, String>()
             for (index in 0 until rows.length()) {
                 val row = rows.optJSONObject(index) ?: continue
                 val country = row.optJSONObject("country") ?: continue
-                val code = row.optJSONObject("countryiso3code")?.optString("value")
-                    ?.takeIf { it.isNotBlank() }
-                    ?: row.optString("countryiso3code").takeIf { it.isNotBlank() }
-                    ?: continue
+                val code = row.optString("countryiso3code").takeIf { it.isNotBlank() } ?: continue
                 val year = row.optString("date").toIntOrNull() ?: continue
                 val value = row.optDouble("value", Double.NaN)
                 if (code !in pointsByCountry || !value.isFinite() || year !in START_YEAR..END_YEAR) continue
                 pointsByCountry.getValue(code).add(EconomyCountryPoint(year, value))
-                namesByCountry[code] = country.optString("value").ifBlank { code }
             }
             val series = countryCodes.mapNotNull { code ->
                 val points = pointsByCountry.getValue(code).distinctBy { it.year }.sortedBy { it.year }
