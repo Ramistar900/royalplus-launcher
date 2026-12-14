@@ -34,7 +34,7 @@ assert "events = live?.calendar.orEmpty()" in economy
 assert "EconomyLiveRepository.load(context)" in economy
 
 # World Bank country-economy chart: official keyless API, selectable countries and indicators.
-assert "api.worldbank.org/v2/country/" in country_repository
+assert "api.worldbank.org/v2/country/" in country_repository and "source=2" in country_repository
 for indicator in ("NY.GDP.MKTP.KD.ZG", "FP.CPI.TOTL.ZG", "SL.UEM.TOTL.ZS", "NY.GDP.MKTP.CD", "GC.DOD.TOTL.GD.ZS", "SP.POP.TOTL"):
     assert indicator in country_repository, f"Missing World Bank indicator: {indicator}"
 for country in ('"SYR"', '"TUR"', '"SAU"', '"EGY"', '"ARE"', '"JOR"', '"IRQ"', '"DEU"', '"USA"'):
@@ -77,4 +77,4 @@ assert "test-royal-economy-live.py" in WORKFLOW
 for forbidden in ("service_role", "SUPABASE_SERVICE_ROLE_KEY", "API_KEY", "apikey", "sk_", "Bearer "):
     assert forbidden not in repository, f"Credential-like text in repository: {forbidden}"
 
-print("Verified ROYAL+ economy UI wiring, signed crypto changes, gold/history/calendar feeds, stale Brent handling, and real provider test coverage.")
+print("Verified ROYAL+ economy UI wiring, World Bank country comparison, signed crypto changes, gold/history/calendar feeds, stale Brent handling, and live provider test coverage.")
