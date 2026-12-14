@@ -331,7 +331,7 @@ private fun ForexPanel(title: String, quotes: List<EconQuote>, modifier: Modifie
         }
         quotes.forEach { quote ->
             val tone = if (quote.up) EconGreen else EconRed
-            val flat = quote.change.startsWith("0.00")
+            val flat = quote.change == "مرجعي" || quote.change.startsWith("0.00")
             Row(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
