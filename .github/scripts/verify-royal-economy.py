@@ -46,7 +46,7 @@ assert 'optJSONObject("ounce")' in repository
 assert 'optJSONArray("rates")' in repository
 assert "oldBuy = buy * 100.0" in repository
 assert "signedNumber(row, \"change24h\")" in repository
-assert "return value.takeIf { it.isFinite() }" in repository
+assert "return item.optDouble(key, Double.NaN).takeIf { it.isFinite() }" in repository
 assert 'quoteStatus == "last-available-close"' in repository
 assert "isFreshTimestamp" in repository and "parseIsoTimestamp" in repository
 assert "history = history" in repository and "calendar = calendar" in repository
