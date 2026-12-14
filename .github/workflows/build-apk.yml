@@ -2,7 +2,7 @@ name: ROYAL+ Launcher Android Build
 
 on:
   push:
-    branches: [ "main", "feature/quran-audio-clean", "fix/complete-royal-audio-fireplace", "feature/royal-adaptive-device-system", "fix/android8-native-weather-low-latency", "feature/weather-videos-optimized", "feature/weather-tv-load-optimization-main-rebased", "feature/sports-original-graphics", "feature/royal-sports-four-panels", "fix/royalplus-abi-test-assets", "feature/sinjar-tv-embedded-integration", "feature/universal-language-translation", "feature/settings-completion-light-theme", "fix/tv-audio-screensaver-main-sync", "feature/rami-tv-global-playback" ]
+    branches: [ "main", "feature/quran-audio-clean", "fix/complete-royal-audio-fireplace", "feature/royal-adaptive-device-system", "fix/android8-native-weather-low-latency", "feature/weather-videos-optimized", "feature/weather-tv-load-optimization-main-rebased", "feature/sports-original-graphics", "feature/royal-sports-four-panels", "fix/royalplus-abi-test-assets", "feature/sinjar-tv-embedded-integration", "feature/universal-language-translation", "feature/settings-completion-light-theme", "fix/tv-audio-screensaver-main-sync", "feature/rami-tv-global-playback", "feature/economy-dashboard" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-pr:
     name: Verify pull request build
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref))
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync", "refs/heads/feature/economy-dashboard"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -51,6 +51,12 @@ jobs:
 
       - name: Verify phone-to-TV floating caption workflow
         run: python3 .github/scripts/verify-phone-to-tv-caption-flow.py
+
+      - name: Verify economy dashboard wiring
+        run: python3 .github/scripts/verify-royal-economy.py
+      - name: Verify live economy provider connectivity and payload freshness
+        timeout-minutes: 4
+        run: python3 .github/scripts/test-royal-economy-live.py
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -291,11 +297,17 @@ jobs:
           EXPECTED_API_LEVEL: "26"
         run: bash .github/scripts/android26-emulator-smoke.sh
 
-      - name: Publish compact ARM test APKs to an isolated draft release
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/fix/royalplus-abi-test-assets' || github.ref == 'refs/heads/feature/sports-original-graphics' || github.ref == 'refs/heads/fix/complete-royal-audio-fireplace' || github.ref == 'refs/heads/feature/royal-adaptive-device-system' || github.ref == 'refs/heads/fix/android8-native-weather-low-latency' || github.ref == 'refs/heads/feature/weather-videos-optimized' || github.ref == 'refs/heads/feature/weather-tv-load-optimization-main-rebased' || github.ref == 'refs/heads/feature/royal-sports-four-panels')) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number || '' }}
+      - name: Preserve translation test artifact identity
+        if: github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="royalplus-test-translation-local"
+          echo "Translation test APKs will be uploaded as workflow artifacts (legacy draft-release publishing is intentionally avoided)."
+          echo "Translation test label: $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare compact ARM test APKs
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
         shell: bash
         run: |
           set -euo pipefail
@@ -317,87 +329,27 @@ jobs:
           cp "$ARM32_SOURCE" "$ARM32_APK"
 
           for APK in "$ARM64_APK" "$ARM32_APK"; do
-            PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)"
+            PACKAGE="$("$AAPT" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             test "$PACKAGE" = "com.royalplus.launcher.test"
             "$APKSIGNER" verify --verbose "$APK"
             sha256sum "$APK"
             du -h "$APK"
           done
 
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/feature/universal-language-translation" ]]; then
-            TAG="royalplus-test-translation-local"
-            TITLE="ROYAL+ Launcher • Local Translation Engine Test"
-          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            test -n "$PULL_REQUEST_NUMBER"
-            if [[ "${GITHUB_HEAD_REF:-}" == "fix/translation-speech-only-sync" ]]; then
-              TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}-translation-sync"
-              TITLE="ROYAL+ Launcher • Translation Speech Sync Test"
-            else
-              TAG="royalplus-test-pr-${PULL_REQUEST_NUMBER}"
-              TITLE="ROYAL+ Launcher • PR #${PULL_REQUEST_NUMBER} Compact ARM Test"
-            fi
-          elif [[ "$GITHUB_REF" == "refs/heads/feature/sports-original-graphics" ]]; then
-            TAG="royalplus-test-sports-graphics"
-            TITLE="ROYAL+ Launcher • Sports Graphics Test"
-          elif [[ "$GITHUB_REF" == "refs/heads/feature/royal-sports-four-panels" ]]; then
-            TAG="royalplus-test-royal-sports-favorites"
-            TITLE="ROYAL+ Launcher • Favorite Teams & Alerts Test"
-          elif [[ "$GITHUB_REF" == "refs/heads/feature/weather-tv-load-optimization-main-rebased" ]]; then
-            TAG="royalplus-test-interface-quality"
-            TITLE="ROYAL+ Launcher • Interface Quality Test"
-          elif [[ "$GITHUB_REF" == "refs/heads/fix/royalplus-abi-test-assets" ]]; then
-            TAG="royalplus-test-arm-split"
-            TITLE="ROYAL+ Launcher • Compact ARM Test APKs"
-          else
-            TAG="royalplus-test-installers"
-            TITLE="ROYAL+ Launcher • Latest Test Installers"
-          fi
-          NOTES="$(cat <<'NOTES_EOF'
-          Compact ABI-specific test APKs. Install only the APK matching the TV/device CPU architecture:
-          - royalplus-arm64-v8a-test.apk: 64-bit ARM devices.
-          - royalplus-armeabi-v7a-test.apk: 32-bit ARM devices.
+          sha256sum "$ARM64_APK" "$ARM32_APK" > "$RUNNER_TEMP/royalplus-test-apks/SHA256SUMS.txt"
 
-          These are minified test builds with a separate test application ID. Offline weather clips and all bundled features remain included. This is an unpublished test draft, not a production release.
-          NOTES_EOF
-          )"
-
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            IS_DRAFT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
-            if [[ "$IS_DRAFT" != "true" ]]; then
-              echo "::error::Refusing to overwrite an already published release."
-              exit 1
-            fi
-            while IFS= read -r ASSET_NAME; do
-              case "$ASSET_NAME" in
-                royalplus-arm64-v8a-test.apk|royalplus-armeabi-v7a-test.apk) ;;
-                *)
-                  echo "Removing stale draft asset: $ASSET_NAME"
-                  gh release delete-asset "$TAG" "$ASSET_NAME" --repo "$GITHUB_REPOSITORY" --yes
-                  ;;
-              esac
-            done < <(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-            gh release upload "$TAG" "$ARM64_APK" "$ARM32_APK" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
-          else
-            gh release create "$TAG" "$ARM64_APK" "$ARM32_APK" --repo "$GITHUB_REPOSITORY" --draft --title "$TITLE" --notes "$NOTES" --target "$GITHUB_SHA"
-          fi
-
-          ASSETS="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort | join(",")')"
-          EXPECTED="royalplus-arm64-v8a-test.apk,royalplus-armeabi-v7a-test.apk"
-          if [[ "$ASSETS" != "$EXPECTED" ]]; then
-            echo "::error::Expected exactly the two compact ARM APKs; found: $ASSETS"
-            exit 1
-          fi
-
-          {
-            echo "### Compact ROYAL+ ARM test APKs are ready"
-            echo
-            echo "- [64-bit ARM APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/royalplus-arm64-v8a-test.apk)"
-            echo "- [32-bit ARM APK](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/royalplus-armeabi-v7a-test.apk)"
-            echo
-            echo "Draft release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
-            echo "Source commit: ${GITHUB_SHA}"
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installable ARM test APKs
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: royalplus-economy-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks
+          path: |
+            ${{ runner.temp }}/royalplus-test-apks/royalplus-arm64-v8a-test.apk
+            ${{ runner.temp }}/royalplus-test-apks/royalplus-armeabi-v7a-test.apk
+            ${{ runner.temp }}/royalplus-test-apks/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
   release-main:
     name: Build signed APK and create GitHub draft release
