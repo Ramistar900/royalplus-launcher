@@ -27,6 +27,9 @@ assert "List(11) { FocusRequester() }" in HOME
 
 # Screen must use actual chart/calendar payloads and never display demo prices.
 assert "CountryEconomyPanel(language = language)" in economy
+# All lower dashboard sections must remain reachable on TV/short displays.
+assert "verticalScroll(rememberScrollState())" in economy
+assert "Modifier.fillMaxWidth().height(250.dp)" in economy
 assert "EconomySampleData" not in economy
 assert "● LIVE" not in economy
 assert "points = live?.history.orEmpty()" in economy
