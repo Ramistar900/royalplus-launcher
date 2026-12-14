@@ -121,10 +121,10 @@ internal fun RoyalEconomyScreen(language: String) {
                     modifier = Modifier.weight(1f)
                 )
                 ChartPanel(
-                    title = t("منحنى 5 أيام", "5-day curve", "5 günlük eğri"),
-                    high = "—",
-                    low = "—",
-                    points = emptyList(),
+                    title = t("منحنى الذهب 21 قيراط · 5 أيام", "21K gold · 5-day history", "21 ayar altın · 5 günlük geçmiş"),
+                    high = live?.historyHigh ?: "—",
+                    low = live?.historyLow ?: "—",
+                    points = live?.history.orEmpty(),
                     modifier = Modifier.weight(1.15f)
                 )
                 ForexPanel(
@@ -135,7 +135,7 @@ internal fun RoyalEconomyScreen(language: String) {
             }
             CalendarPanel(
                 title = t("التقويم الاقتصادي", "Economic calendar", "Ekonomik takvim"),
-                events = emptyList(),
+                events = live?.calendar.orEmpty(),
                 language = language
             )
             live?.status?.takeIf { it.isNotBlank() }?.let { EconomyStatusPanel(it, warning = live.stale) }
@@ -368,9 +368,9 @@ private fun CalendarPanel(title: String, events: List<EconEvent>, language: Stri
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (events.isEmpty()) {
             Text(
-                text = if (language == "en") "No verified free economic-calendar feed is connected. Events are hidden rather than fabricated."
-                    else if (language == "tr") "Doğrulanmış ücretsiz ekonomik takvim kaynağı bağlı değil. Uydurma etkinlikler gösterilmez."
-                    else "لا يوجد مصدر مجاني موثوق للتقويم الاقتصادي متصل حالياً؛ لذلك لا نعرض أحداثاً تجريبية.",
+                text = if (language == "en") "No upcoming verified events are available in the current feed window."
+                    else if (language == "tr") "Mevcut takvim aralığında doğrulanmış yaklaşan etkinlik yok."
+                    else "لا توجد أحداث قادمة مؤكدة ضمن نطاق التقويم الحالي.",
                 color = EconMuted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 10.dp)
