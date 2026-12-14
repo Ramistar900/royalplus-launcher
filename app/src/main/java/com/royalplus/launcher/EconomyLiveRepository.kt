@@ -20,7 +20,11 @@ internal data class EconomyLiveSnapshot(
     val updated: String,
     val sourceLabel: String,
     val stale: Boolean,
-    val status: String
+    val status: String,
+    val history: List<Float>,
+    val historyHigh: String,
+    val historyLow: String,
+    val calendar: List<EconEvent>
 )
 
 internal object EconomyLiveRepository {
@@ -39,6 +43,11 @@ internal object EconomyLiveRepository {
         val quotesCommodities = mutableListOf<EconQuote>()
         val timestamps = mutableListOf<String>()
         val connectedSources = linkedSetOf<String>()
+        var usdMarketSell: Double? = null
+        var history = emptyList<Float>()
+        var historyHigh = "—"
+        var historyLow = "—"
+        var calendar = emptyList<EconEvent>()
 
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar") }
             .onSuccess { root ->
@@ -47,6 +56,15 @@ internal object EconomyLiveRepository {
                 if (quotesSyria.isEmpty()) failures += "LiraScope: لم تُفهم بنية أسعار الصرف"
                 else connectedSources += "LiraScope"
             }.onFailure { failures += "LiraScope FX: ${it.message.orEmpty()}" }
+
+        runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar") }
+            .onSuccess { root ->
+                usdMarketSell = root.optJSONArray("marketRates")?.let { rows ->
+                    (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
+                        .firstOrNull { it.optString("currency") == "USD" }
+                        ?.optDouble("sell", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+                }
+            }
 
         runCatching {
             getJsonArray("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,SAR,TRY,EGP,AED,JPY,CHF")
@@ -63,18 +81,97 @@ internal object EconomyLiveRepository {
             else connectedSources += "Frankfurter"
         }.onFailure { failures += "Frankfurter: ${it.message.orEmpty()}" }
 
-        // Frankfurter includes precious metals as XAU/XAG units; request USD per troy ounce.
-        for ((symbol, label) in listOf("XAU" to "الذهب (أونصة)", "XAG" to "الفضة (أونصة)")) {
-            runCatching { getJson("https://api.frankfurter.dev/v2/rate/$symbol/USD") }
-                .onSuccess { row ->
-                    val price = row.optDouble("rate", Double.NaN)
-                    if (price.isFinite() && price > 0.0) {
-                        quotesCommodities += EconQuote(label, "$" + format(price), "مرجعي", true, emptyList())
-                        connectedSources += "Frankfurter"
-                        row.optString("date").takeIf { it.isNotBlank() }?.let(timestamps::add)
+        // LiraScope supplies actual Syrian gold prices by karat and global ounce.
+        runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/gold/latest?lang=ar") }
+            .onSuccess { root ->
+                check(root.optBoolean("ok")) { "LiraScope gold response not ok" }
+                val rows = root.optJSONArray("data") ?: JSONArray()
+                var accepted = 0
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val karat = row.optString("type").takeIf { it.matches(Regex("\\d{2}K")) } ?: continue
+                    val price = row.optDouble("priceUSD", Double.NaN)
+                    val stamp = row.optString("timestamp")
+                    if (row.optString("unit") != "gram" || !price.isFinite() || price <= 0.0 || !isFreshTimestamp(stamp, 10)) continue
+                    val change = signedNumber(row, "change24h")
+                    val local = usdMarketSell?.let { " | ${format(price * it)} ل.س جديدة" }.orEmpty()
+                    quotesCommodities += EconQuote("ذهب $karat · غرام", "$" + format(price) + local,
+                        change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—",
+                        change == null || change >= 0.0, emptyList())
+                    timestamps += stamp
+                    accepted++
+                }
+                val ounce = root.optJSONObject("ounce")
+                if (ounce != null) {
+                    val price = ounce.optDouble("priceUSD", Double.NaN)
+                    val stamp = ounce.optString("timestamp")
+                    if (price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 10)) {
+                        val change = signedNumber(ounce, "change24h")
+                        quotesCommodities += EconQuote("ذهب عالمي · أونصة", "$" + format(price),
+                            change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—",
+                            change == null || change >= 0.0, emptyList())
+                        timestamps += stamp
+                        accepted++
                     }
-                }.onFailure { failures += "$symbol: ${it.message.orEmpty()}" }
-        }
+                }
+                check(accepted > 0) { "LiraScope gold returned no valid quotes" }
+                connectedSources += "LiraScope Gold"
+            }.onFailure { failures += "LiraScope Gold: ${it.message.orEmpty()}" }
+
+        // Five-day 21K per-gram history powers the graph.
+        runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/gold/history?type=21K&days=5&maxPoints=30") }
+            .onSuccess { root ->
+                check(root.optBoolean("ok") && root.optString("type") == "21K") { "Unexpected gold history response" }
+                val rows = root.optJSONArray("rates") ?: JSONArray()
+                val dated = mutableListOf<Pair<String, Float>>()
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val stamp = row.optString("timestampUtc")
+                    val price = row.optDouble("priceUSD", Double.NaN)
+                    if (row.optString("unit") == "gram" && price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 14)) {
+                        dated += stamp to price.toFloat()
+                    }
+                }
+                val sorted = dated.sortedBy { it.first }.distinctBy { it.first }
+                if (sorted.size >= 2) {
+                    history = sorted.map { it.second }
+                    historyHigh = format(history.maxOrNull()?.toDouble() ?: 0.0)
+                    historyLow = format(history.minOrNull()?.toDouble() ?: 0.0)
+                    timestamps += sorted.last().first
+                    connectedSources += "LiraScope Gold History"
+                } else failures += "Gold history: fewer than two valid dated observations"
+            }.onFailure { failures += "Gold history: ${it.message.orEmpty()}" }
+
+        // Free weekly economic calendar. Stale or undated events are rejected.
+        runCatching { getJson("https://pipatlas.com/api/calendar") }
+            .onSuccess { root ->
+                val updatedAt = root.optString("updated")
+                check(!root.optBoolean("stale") && isFreshTimestamp(updatedAt, 3)) { "Calendar feed is stale or timestamp invalid" }
+                val rows = root.optJSONArray("events") ?: JSONArray()
+                val now = System.currentTimeMillis()
+                val end = now + 7L * 24L * 60L * 60L * 1000L
+                val parsed = mutableListOf<Pair<Long, EconEvent>>()
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val date = parseIsoTimestamp(row.optString("date")) ?: continue
+                    if (date.time !in now..end) continue
+                    val name = row.optString("name").takeIf { it.isNotBlank() } ?: continue
+                    val impact = when (row.optString("impact").lowercase(Locale.ROOT)) {
+                        "high" -> listOf(2, 2, 2)
+                        "medium" -> listOf(1, 1)
+                        else -> listOf(0)
+                    }
+                    parsed += date.time to EconEvent(
+                        SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(date),
+                        row.optString("currency").ifBlank { "—" }, name, impact,
+                        row.optString("previous").ifBlank { "—" },
+                        row.optString("forecast").ifBlank { "—" })
+                }
+                calendar = parsed.sortedBy { it.first }.take(8).map { it.second }
+                check(calendar.isNotEmpty()) { "Calendar contains no upcoming dated events" }
+                timestamps += updatedAt
+                connectedSources += "PipAtlas Calendar"
+            }.onFailure { failures += "Economic calendar: ${it.message.orEmpty()}" }
 
         runCatching { getJson("https://ukoilwatch.com/api/v1/brent") }
             .onSuccess { row ->
@@ -82,30 +179,41 @@ internal object EconomyLiveRepository {
                 if (price.isFinite() && price > 0.0) {
                     val staleReason = row.optString("staleReason")
                     val quoteType = row.optString("quoteType")
-                    val label = if (quoteType == "settled" || staleReason.isNotBlank()) "برنت (آخر إغلاق)" else "برنت"
+                    val quoteStatus = row.optString("quoteStatus")
+                    val sessionDate = row.optString("sessionDate")
+                    val observedAt = row.optString("observedAt")
+                    val previousClose = quoteStatus == "last-available-close" || quoteType == "settled" || staleReason.isNotBlank()
+                    val label = if (previousClose) "برنت · آخر إغلاق $sessionDate" else "برنت"
                     val change = row.optDouble("changePct", Double.NaN)
                     val changeLabel = if (change.isFinite()) String.format(Locale.US, "%+.2f%%", change) else "—"
                     quotesCommodities += EconQuote(label, "$" + format(price), changeLabel, !change.isFinite() || change >= 0, emptyList())
                     connectedSources += "UKOilWatch"
-                    row.optString("observedAt").takeIf { it.isNotBlank() }?.let(timestamps::add)
-                    if (staleReason.isNotBlank()) failures += "برنت: السعر آخر إغلاق وليس سعراً لحظياً"
+                    if (observedAt.isNotBlank() && parseIsoTimestamp(observedAt) != null) timestamps += observedAt
+                    if (previousClose) failures += "برنت: آخر إغلاق جلسة $sessionDate وليس سعراً لحظياً"
                 } else failures += "برنت: لم يصل سعر صالح"
             }.onFailure { failures += "برنت: ${it.message.orEmpty()}" }
 
-        // Crypto endpoint is intentionally parsed only when it returns recognizable price fields.
+        // Exact provider schema; signed change24h includes valid negative losses.
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/crypto/latest?lang=ar") }
             .onSuccess { root ->
-                val crypto = findPriceRows(root)
-                crypto.forEach { item ->
-                    val symbol = firstText(item, "symbol", "ticker", "code", "currency", "name") ?: return@forEach
-                    val price = firstNumber(item, "priceUsd", "price", "usd", "currentPrice", "value") ?: return@forEach
-                    if (price > 0.0) {
-                        val change = firstNumber(item, "change24h", "changePct", "changePercent", "priceChangePercent")
-                        quotesCommodities += EconQuote(symbol, "$" + format(price), change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—", change == null || change >= 0, emptyList())
-                        connectedSources += "LiraScope"
-                    }
+                check(root.optBoolean("ok")) { "LiraScope crypto response not ok" }
+                val rows = root.optJSONArray("data") ?: JSONArray()
+                var accepted = 0
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val symbol = row.optString("symbol").takeIf { it.isNotBlank() } ?: continue
+                    val price = row.optDouble("priceUSD", Double.NaN)
+                    val stamp = row.optString("timestamp")
+                    if (!price.isFinite() || price <= 0.0 || !isFreshTimestamp(stamp, 2)) continue
+                    val change = signedNumber(row, "change24h")
+                    quotesCommodities += EconQuote(symbol, "$" + format(price),
+                        change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—",
+                        change == null || change >= 0.0, emptyList())
+                    timestamps += stamp
+                    accepted++
                 }
-                if (crypto.isEmpty()) failures += "LiraScope Crypto: لم تُعرف بنية الأسعار؛ لم تُعرض بيانات تخمينية"
+                check(accepted > 0) { "No valid timestamped crypto quotes in data[]" }
+                connectedSources += "LiraScope Crypto"
             }.onFailure { failures += "LiraScope Crypto: ${it.message.orEmpty()}" }
 
         val updated = timestamps.maxOrNull() ?: "—"
@@ -116,7 +224,8 @@ internal object EconomyLiveRepository {
             updated = updated,
             sourceLabel = connectedSources.joinToString(" · ").ifBlank { "لا توجد مصادر متاحة" },
             stale = false,
-            status = if (failures.isEmpty()) "تم تحديث المصادر المتاحة" else failures.joinToString(" • ")
+            status = if (failures.isEmpty()) "تم تحديث المصادر المتاحة" else failures.joinToString(" • "),
+            history = history, historyHigh = historyHigh, historyLow = historyLow, calendar = calendar
         )
         if (quotesSyria.isNotEmpty() || quotesForex.isNotEmpty() || quotesCommodities.isNotEmpty()) {
             prefs.edit().putString(CACHE, encode(result)).putLong(CACHE_TIME, System.currentTimeMillis()).apply()
@@ -216,6 +325,27 @@ internal object EconomyLiveRepository {
             value.takeIf { it.isFinite() && it > 0.0 }
         }
 
+    private fun signedNumber(item: JSONObject, key: String): Double? {
+        if (!item.has(key) || item.isNull(key)) return null
+        return item.optDouble(key, Double.NaN).takeIf { it.isFinite() }
+    }
+
+    private fun parseIsoTimestamp(value: String): Date? {
+        if (value.isBlank()) return null
+        for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd")) {
+            val parsed = runCatching { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(value) }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return null
+    }
+
+    private fun isFreshTimestamp(value: String, maxAgeHours: Int): Boolean {
+        val date = parseIsoTimestamp(value) ?: return false
+        val age = System.currentTimeMillis() - date.time
+        return age >= -60L * 60L * 1000L && age <= maxAgeHours * 60L * 60L * 1000L
+    }
+
     private fun format(value: Double): String = String.format(Locale.US, "%,.4f", value)
 
     private fun encode(data: EconomyLiveSnapshot): String {
@@ -229,7 +359,14 @@ internal object EconomyLiveRepository {
             .put("updated", data.updated)
             .put("source", data.sourceLabel)
             .put("status", data.status)
-            .toString()
+            .put("history", JSONArray(data.history))
+            .put("historyHigh", data.historyHigh).put("historyLow", data.historyLow)
+            .put("calendar", JSONArray().apply {
+                data.calendar.forEach { event ->
+                    put(JSONObject().put("time", event.time).put("region", event.region).put("title", event.title)
+                        .put("impact", JSONArray(event.impact)).put("previous", event.previous).put("forecast", event.forecast))
+                }
+            }).toString()
     }
 
     private fun decode(raw: String): EconomyLiveSnapshot? = runCatching {
@@ -241,12 +378,23 @@ internal object EconomyLiveRepository {
                 EconQuote(item.optString("name"), item.optString("value"), item.optString("change"), item.optBoolean("up"), emptyList())
             }
         }
+        val h = root.optJSONArray("history") ?: JSONArray()
+        val history = (0 until h.length()).mapNotNull { i -> h.optDouble(i, Double.NaN).takeIf { it.isFinite() && it > 0 }?.toFloat() }
+        val c = root.optJSONArray("calendar") ?: JSONArray()
+        val calendar = (0 until c.length()).mapNotNull { i ->
+            val e = c.optJSONObject(i) ?: return@mapNotNull null
+            val impact = e.optJSONArray("impact") ?: JSONArray()
+            EconEvent(e.optString("time"), e.optString("region"), e.optString("title"),
+                (0 until impact.length()).map { impact.optInt(it) }, e.optString("previous"), e.optString("forecast"))
+        }
         EconomyLiveSnapshot(quotes("syria"), quotes("forex"), quotes("commodities"),
-            root.optString("updated"), root.optString("source"), true, root.optString("status"))
+            root.optString("updated"), root.optString("source"), true, root.optString("status"),
+            history, root.optString("historyHigh", "—"), root.optString("historyLow", "—"), calendar)
     }.getOrNull()
 
     private fun emptySnapshot(failures: List<String>) = EconomyLiveSnapshot(
         emptyList(), emptyList(), emptyList(), "—", "لا توجد بيانات مؤكدة",
-        false, failures.joinToString(" • ").ifBlank { "لا تتوفر بيانات حالياً" }
+        false, failures.joinToString(" • ").ifBlank { "لا تتوفر بيانات حالياً" },
+        emptyList(), "—", "—", emptyList()
     )
 }
