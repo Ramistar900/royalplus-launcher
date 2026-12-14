@@ -9,6 +9,16 @@ MANIFEST = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8
 GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 
 assert "MediaSessionService" in SERVICE
+# Foreground-service promotion must happen synchronously at the start of onCreate,
+# before ExoPlayer/MediaSession initialization can consume the Android startup deadline.
+assert "startForeground(" in SERVICE
+assert "createBootstrapNotificationChannel()" in SERVICE
+assert "NotificationChannel(" in SERVICE
+assert "NotificationCompat.Builder(this, BOOTSTRAP_NOTIFICATION_CHANNEL)" in SERVICE
+assert SERVICE.index("startForeground(") < SERVICE.index("ExoPlayer.Builder(this)")
+assert "override fun onUpdateNotification(" in SERVICE
+assert "super.onUpdateNotification(session, startInForegroundRequired)" in SERVICE
+assert "cancel(BOOTSTRAP_NOTIFICATION_ID)" in SERVICE
 assert "ExoPlayer.Builder(this)" in SERVICE
 assert "MediaSession.Builder(this, player)" in SERVICE
 assert ".setWakeMode(C.WAKE_MODE_LOCAL)" in SERVICE

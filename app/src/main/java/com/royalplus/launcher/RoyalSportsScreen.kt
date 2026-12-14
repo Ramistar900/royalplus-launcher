@@ -113,7 +113,16 @@ internal object RoyalSportsProviderImageCache {
             (uri.path.endsWith(".png", ignoreCase = true) || uri.path.endsWith(".svg", ignoreCase = true))
         val fifaFlag = uri.host.equals("api.fifa.com", ignoreCase = true) &&
             uri.path.matches(Regex("/api/v3/picture/flags-sq-2/[A-Z]{3}"))
-        secure && (apiSportsImage || fifaFlag)
+        val espnTeamImage = uri.host.equals("a.espncdn.com", ignoreCase = true) &&
+            (uri.path.startsWith("/i/teamlogos/soccer/") ||
+                uri.path.startsWith("/i/leaguelogos/soccer/")) &&
+            uri.path.endsWith(".png", ignoreCase = true)
+        val sofaScoreTeamImage = uri.host.equals("img.sofascore.com", ignoreCase = true) &&
+            uri.path.startsWith("/api/v1/team/") &&
+            uri.path.endsWith("/image")
+        val theSportsDbBadge = uri.host.equals("r2.thesportsdb.com", ignoreCase = true) &&
+            uri.path.matches(Regex("/images/media/(team|league)/badge/.+\\.png(?:/tiny)?"))
+        secure && (apiSportsImage || fifaFlag || espnTeamImage || sofaScoreTeamImage || theSportsDbBadge)
     }.getOrDefault(false)
 
     suspend fun load(url: String): Bitmap? = withContext(Dispatchers.IO) {
@@ -618,11 +627,14 @@ internal fun RoyalSportsScreen(language: String) {
     val context = LocalContext.current.applicationContext
     val arabic = language == "ar"
     val turkish = language == "tr"
-    var selectedTab by remember { mutableStateOf(RoyalSportsTab.UPCOMING) }
+    var selectedTab by remember { mutableStateOf(RoyalSportsTab.LIVE) }
     var loaded by remember { mutableStateOf<RoyalSportsLoadResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     var errorCode by remember { mutableStateOf<String?>(null) }
     var refreshSequence by remember { mutableStateOf(0) }
+    var newsItems by remember { mutableStateOf<List<RoyalSportsNewsItem>>(emptyList()) }
+    var newsLoading by remember { mutableStateOf(false) }
+    var newsRefreshSequence by remember { mutableStateOf(0) }
     var favoriteTeams by remember { mutableStateOf(RoyalSportsFavorites.load(context)) }
     var alertSettings by remember { mutableStateOf(RoyalSportsFavorites.loadAlertSettings(context)) }
     var showFavoritesDialog by remember { mutableStateOf(false) }
@@ -691,19 +703,33 @@ internal fun RoyalSportsScreen(language: String) {
             } finally {
                 loading = false
             }
+            delay(5 * 60 * 1000L)
+        }
+    }
+
+    LaunchedEffect(newsRefreshSequence) {
+        while (true) {
+            newsLoading = true
+            try {
+                newsItems = RoyalSportsNewsRepository.load(context, forceRefresh = newsRefreshSequence > 0)
+            } catch (_: Exception) {
+                // Keep the last cached headlines visible if a free RSS source is temporarily unavailable.
+            } finally {
+                newsLoading = false
+            }
             delay(20 * 60 * 1000L)
         }
     }
 
     val title = when {
-        arabic -> "كرة القدم"
-        turkish -> "FUTBOL"
-        else -> "FOOTBALL"
+        arabic -> "الرياضة"
+        turkish -> "SPOR"
+        else -> "SPORTS"
     }
     val tabLabels = when {
-        arabic -> listOf("مباريات الآن", "لم تبدأ", "انتهت", "التصنيفات")
-        turkish -> listOf("Canlı", "Başlamadı", "Bitti", "Sıralamalar")
-        else -> listOf("Live now", "Upcoming", "Finished", "Rankings")
+        arabic -> listOf("مباريات اليوم", "انتهت", "التصنيفات")
+        turkish -> listOf("Bugünün maçları", "Bitti", "Sıralamalar")
+        else -> listOf("Today’s matches", "Finished", "Rankings")
     }
     val emptyLabel = when {
         arabic -> "لا توجد مباريات في هذا القسم حالياً"
@@ -760,10 +786,9 @@ internal fun RoyalSportsScreen(language: String) {
         Box(
             modifier = Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xD91A7652), Color(0xC40C4937), Color(0xDC082C25))))
+                .background(Brush.verticalGradient(listOf(Color(0xFF29C5A5), Color(0xFF159E83), Color(0xFF087765))))
                 .border(1.dp, Color(0x667FFFC1), RoundedCornerShape(22.dp))
         ) {
-            SportsPitchGlassBackground(Modifier.matchParentSize())
             if (selectedFixture != null) {
                 BackHandler(enabled = true) { selectedFixture = null }
                 SportsMatchDetailsPage(
@@ -804,7 +829,7 @@ internal fun RoyalSportsScreen(language: String) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text("★", color = RoyalColors.Gold, fontSize = 14.sp)
+                        RoyalSportsIcon(RoyalSportsGlyph.FAVORITES, modifier = Modifier.size(royalSportsIconSize(20.dp)), contentDescription = if (arabic) "المفضلة" else "Favorites")
                         Text(
                             when {
                                 arabic -> "المفضلة " + favoriteTeams.size
@@ -837,15 +862,15 @@ internal fun RoyalSportsScreen(language: String) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val tabs = listOf(RoyalSportsTab.LIVE, RoyalSportsTab.UPCOMING, RoyalSportsTab.FINISHED, RoyalSportsTab.RANKINGS)
+                    val tabs = listOf(RoyalSportsTab.LIVE, RoyalSportsTab.FINISHED, RoyalSportsTab.RANKINGS)
                     tabs.forEachIndexed { index, tab ->
                         SportsTabButton(
                             label = tabLabels[index],
                             icon = when (tab) {
-                                RoyalSportsTab.LIVE -> RoyalSportsGlyph.LIVE
-                                RoyalSportsTab.UPCOMING -> RoyalSportsGlyph.FIXTURES
+                                RoyalSportsTab.LIVE -> RoyalSportsGlyph.TODAY_MATCHES
+                                RoyalSportsTab.UPCOMING -> RoyalSportsGlyph.TODAY_MATCHES
                                 RoyalSportsTab.FINISHED -> RoyalSportsGlyph.RESULTS
-                                RoyalSportsTab.RANKINGS -> RoyalSportsGlyph.TEAMS
+                                RoyalSportsTab.RANKINGS -> RoyalSportsGlyph.STANDINGS
                             },
                             selected = selectedTab == tab,
                             modifier = Modifier.weight(1f)
@@ -865,116 +890,39 @@ internal fun RoyalSportsScreen(language: String) {
                     val result = loaded
                     if (result?.stale == true) {
                         Text(staleLabel, color = Color(0xFFFFD27A), fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
-                    } else if (result?.remaining != null) {
-                        val quotaText = when {
-                            arabic -> "المتبقي من الحصة: " + result.remaining
-                            turkish -> "Kalan istek: " + result.remaining
-                            else -> "Requests remaining: " + result.remaining
-                        }
-                        Text(quotaText, color = RoyalColors.Muted, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
                     if (errorLabel != null) {
                         Text(errorLabel, color = Color(0xFFFFB4A9), fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                     }
-
-                    val wantedBucket = when (selectedTab) {
-                        RoyalSportsTab.LIVE -> RoyalSportsMatchBucket.LIVE
-                        RoyalSportsTab.UPCOMING -> RoyalSportsMatchBucket.NOT_STARTED
-                        RoyalSportsTab.FINISHED -> RoyalSportsMatchBucket.PLAYED
-                        RoyalSportsTab.RANKINGS -> error("rankings_have_no_fixture_bucket")
-                    }
-                    val selectedFixtures = result?.fixtures.orEmpty()
-                        .filter { sportsMatchBucket(it.status) == wantedBucket }
-                    val orderedFixtures = if (selectedTab == RoyalSportsTab.FINISHED) {
-                        selectedFixtures.sortedByDescending { it.date }
-                    } else {
-                        selectedFixtures.sortedBy { it.date }
-                    }
-
-                    if (selectedFixtures.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                if (loading) loadingLabel else (errorLabel ?: emptyLabel),
-                                color = RoyalColors.Pearl,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                    val selectedFixtures = result?.fixtures.orEmpty().filter { fixture ->
+                        when (selectedTab) {
+                            RoyalSportsTab.LIVE -> true
+                            RoyalSportsTab.UPCOMING -> sportsMatchBucket(fixture.status) == RoyalSportsMatchBucket.NOT_STARTED
+                            RoyalSportsTab.FINISHED -> sportsMatchBucket(fixture.status) == RoyalSportsMatchBucket.PLAYED
+                            RoyalSportsTab.RANKINGS -> false
                         }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            val leagueGroups = orderedFixtures
-                                .groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }
-                                .entries
-                                .sortedBy { entry -> entry.value.firstOrNull()?.date.orEmpty() }
-                            leagueGroups.forEachIndexed { groupIndex, entry ->
-                                val leagueName = entry.key.third.ifBlank { title }
-                                val countryName = entry.key.second
-                                val heading = if (countryName.isBlank()) {
-                                    localizedFootballLeagueName(leagueName, countryName, arabic, turkish)
-                                } else {
-                                    localizedFootballLeagueName(leagueName, countryName, arabic, turkish) + " • " +
-                                        localizedFootballName(countryName, arabic, turkish)
-                                }
-                                val countLabel = when {
-                                    arabic -> entry.value.size.toString() + " مباراة"
-                                    turkish -> entry.value.size.toString() + " maç"
-                                    else -> entry.value.size.toString() + " matches"
-                                }
-                                val firstFixture = entry.value.firstOrNull()
-                                val officialLogo = firstFixture?.leagueLogo
-                                    ?.takeIf { RoyalSportsProviderImageCache.isAllowed(it) }
-                                    ?: firstFixture?.countryFlag?.takeIf { RoyalSportsProviderImageCache.isAllowed(it) }
-                                item(key = "league-" + selectedTab.name + "-" + groupIndex + "-" + entry.key.third) {
-                                    SportsLeagueHeader(
-                                        title = heading,
-                                        caption = if (arabic) "البطولة والمسابقة" else if (turkish) "Lig ve turnuva" else "Competition",
-                                        count = countLabel,
-                                        imageUrl = officialLogo
-                                    )
-                                }
-
-                                val roundGroups = entry.value.groupBy { listOf(it.round.trim(), it.leg.trim()).filter { part -> part.isNotBlank() }.joinToString(" • ").ifBlank { "—" } }
-                                    .entries
-                                    .sortedBy { round -> round.value.firstOrNull()?.date.orEmpty() }
-                                roundGroups.forEachIndexed { roundIndex, roundEntry ->
-                                    if (roundEntry.key != "—") {
-                                        item(key = "round-" + groupIndex + "-" + roundIndex + "-" + roundEntry.key) {
-                                            SportsRoundHeader(
-                                                title = localizedFootballRound(roundEntry.key, arabic, turkish)
-                                            )
-                                        }
-                                    }
-                                    items(roundEntry.value, key = { it.id }) { fixture ->
-                                        SportsFixtureCard(
-                                            fixture = fixture,
-                                            arabic = arabic,
-                                            turkish = turkish,
-                                            favoriteTeamIds = favoriteTeamIds,
-                                            onToggleFavorite = onToggleFavorite,
-                                            onOpenDetails = { selectedFixture = it }
-                                        )
-                                    }
-                                }
-                            }
-                            if (loading) {
-                                item {
-                                    Text(
-                                        when {
-                                            arabic -> "جارٍ التحقق من آخر النتائج..."
-                                            turkish -> "Sonuçlar kontrol ediliyor..."
-                                            else -> "Checking for updated results..."
-                                        },
-                                        color = RoyalColors.Muted,
-                                        fontSize = 10.sp,
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        RoyalSportsDashboard(
+                            fixtures = selectedFixtures,
+                            favoriteTeamIds = favoriteTeamIds,
+                            arabic = arabic,
+                            language = language,
+                            refreshSequence = refreshSequence,
+                            loading = loading,
+                            error = errorLabel,
+                            onOpenFixture = { selectedFixture = it },
+                            onOpenRankings = { selectedTab = RoyalSportsTab.RANKINGS }
+                        )
+                        RoyalSportsNewsPanel(
+                            items = newsItems,
+                            loading = newsLoading,
+                            arabic = arabic,
+                            onRefresh = { newsRefreshSequence += 1 }
+                        )
                     }
                 }
             }
@@ -1239,11 +1187,11 @@ private fun SportsFixtureCard(
 ) {
     val shape = RoundedCornerShape(15.dp)
     val statusText = when (fixture.status) {
-        "1H", "2H", "ET", "LIVE", "P" -> when {
-            arabic -> "مباشر"
-            turkish -> "Canlı"
-            else -> "LIVE"
-        }
+        "1H" -> when { arabic -> "جارية الآن • الشوط الأول"; turkish -> "Şu an oynanıyor • 1. yarı"; else -> "Live now • First half" }
+        "2H" -> when { arabic -> "جارية الآن • الشوط الثاني"; turkish -> "Şu an oynanıyor • 2. yarı"; else -> "Live now • Second half" }
+        "ET" -> when { arabic -> "جارية الآن • وقت إضافي"; turkish -> "Şu an oynanıyor • Uzatma"; else -> "Live now • Extra time" }
+        "LIVE" -> when { arabic -> "جارية الآن"; turkish -> "Şu an oynanıyor"; else -> "Live now" }
+        "P" -> when { arabic -> "جارية الآن • ركلات الترجيح"; turkish -> "Şu an oynanıyor • Penaltılar"; else -> "Live now • Penalties" }
         "HT" -> when {
             arabic -> "استراحة"
             turkish -> "Devre arası"
@@ -1318,13 +1266,20 @@ private fun SportsFixtureCard(
                     maxLines = 1
                 )
                 Text(
-                    formatFixtureTime(fixture.date, arabic, turkish),
+                    (when { arabic -> "توقيت الجهاز"; turkish -> "Cihaz saati"; else -> "Device time" }) +
+                        " • " + formatFixtureTime(fixture.date, arabic, turkish),
                     color = RoyalColors.Muted,
                     fontSize = 9.sp,
                     maxLines = 1
                 )
+                Text(
+                    "GMT " + formatFixtureClock(fixture.date, TimeZone.getTimeZone("GMT")),
+                    color = RoyalColors.Muted.copy(alpha = 0.85f),
+                    fontSize = 8.sp,
+                    maxLines = 1
+                )
             }
-            if (fixture.elapsed != null && fixture.elapsed > 0 && fixture.status in setOf("1H", "2H", "ET", "LIVE")) {
+            if (fixture.elapsed != null && fixture.elapsed > 0 && fixture.status in setOf("1H", "2H", "ET", "LIVE", "P")) {
                 Text(fixture.elapsed.toString() + "'", color = Color(0xFFFFB36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -1670,15 +1625,9 @@ private fun SportsFavoriteTeamToggle(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Text(
-        text = if (selected) "★" else "☆",
-        color = when {
-            !enabled -> RoyalColors.Muted
-            selected -> RoyalColors.Gold
-            else -> Color(0xFFB7D7D0)
-        },
-        fontSize = 16.sp,
-        textAlign = TextAlign.Center,
+    RoyalSportsIcon(
+        icon = RoyalSportsGlyph.FAVORITES,
+        contentDescription = if (selected) "إزالة من المفضلة" else "إضافة إلى المفضلة",
         modifier = Modifier.size(25.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) Color(0x553F6A45) else Color(0x33264C3B))
@@ -1780,7 +1729,19 @@ private fun SportsLeagueHeader(
     }
 }
 
-private fun formatFixtureTime(value: String, arabic: Boolean, turkish: Boolean): String {
+private fun formatFixtureClock(value: String, zone: TimeZone): String {
+    if (value.isBlank()) return "—"
+    return try {
+        val normalized = value.replace(Regex("([+-]\\d{2}):(\\d{2})$"), "$1$2")
+            .replace(Regex("Z$"), "+0000")
+        val input = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US)
+        input.isLenient = false
+        val date = input.parse(normalized) ?: return "—"
+        SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = zone }.format(date)
+    } catch (_: Exception) { "—" }
+}
+
+internal fun formatFixtureTime(value: String, arabic: Boolean, turkish: Boolean): String {
     if (value.isBlank()) return "—"
     return try {
         // Keep API 23 compatibility: avoid the API-24-only ISO X pattern.
