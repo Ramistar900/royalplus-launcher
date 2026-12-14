@@ -54,6 +54,9 @@ jobs:
 
       - name: Verify economy dashboard wiring
         run: python3 .github/scripts/verify-royal-economy.py
+      - name: Verify live economy provider connectivity and payload freshness
+        timeout-minutes: 4
+        run: python3 .github/scripts/test-royal-economy-live.py
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
