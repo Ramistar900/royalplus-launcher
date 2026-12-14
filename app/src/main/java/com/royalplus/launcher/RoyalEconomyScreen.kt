@@ -96,21 +96,17 @@ internal fun RoyalEconomyScreen(language: String) {
             EconomyTopBar(
                 clock = clock,
                 title = t("لوحة الاقتصاد والأسواق", "Economy & Markets", "Ekonomi ve Piyasalar"),
-                pill = t("مؤشرات البورصة والأسواق", "Stock & market indices", "Borsa ve piyasa endeksleri")
+                pill = t("اقتصاد الدول", "Country economy", "Ülke ekonomisi")
             )
             Text(
-                text = t("الأسواق العالمية", "Global markets", "Küresel piyasalar"),
+                text = t("اقتصاد الدول", "Country economy", "Ülke ekonomisi"),
                 color = EconText,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End
             )
-            EconomyStatusPanel(
-                message = if (live == null) t("جارٍ جلب الأسعار الحقيقية…", "Loading live prices…", "Canlı fiyatlar yükleniyor…")
-                    else t("مؤشرات الأسهم العالمية: لا يوجد حالياً مصدر مجاني موثوق متصل", "Global equity indices: no verified free feed connected", "Küresel hisse endeksleri: doğrulanmış ücretsiz kaynak bağlı değil"),
-                warning = live?.stale == true
-            )
+            CountryEconomyPanel(language = language)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxWidth().weight(1f)
