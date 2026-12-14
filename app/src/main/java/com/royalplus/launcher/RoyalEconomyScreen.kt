@@ -138,7 +138,9 @@ internal fun RoyalEconomyScreen(language: String) {
                 events = live?.calendar.orEmpty(),
                 language = language
             )
-            live?.status?.takeIf { it.isNotBlank() }?.let { EconomyStatusPanel(it, warning = live.stale) }
+            live?.status?.takeIf { it.isNotBlank() }?.let {
+                EconomyStatusPanel(it, warning = live.stale || it.contains("آخر إغلاق"))
+            }
             EconomyFooter(
                 updated = live?.updated ?: "—",
                 live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("تم فحص المصادر", "Sources checked", "Kaynaklar kontrol edildi"),
