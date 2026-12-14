@@ -85,9 +85,9 @@ create policy "Public can read news countries" on public.royalplus_news_countrie
 drop policy if exists "Public can read news agency catalog" on public.royalplus_news_agencies;
 create policy "Public can read news agency catalog" on public.royalplus_news_agencies for select to anon, authenticated using (catalog_visible);
 drop policy if exists "Public can read verified news feeds" on public.royalplus_news_feeds;
-create policy "Public can read verified news feeds" on public.royalplus_news_feeds for select to anon, authenticated using (feed_status = 'verified' and rights_status in ('approved','public_domain','attribution_required_review'));
+create policy "Public can read verified news feeds" on public.royalplus_news_feeds for select to anon, authenticated using (feed_status = 'verified' and rights_status in ('approved','public_domain'));
 drop policy if exists "Public can read published news items" on public.royalplus_news_items;
-create policy "Public can read published news items" on public.royalplus_news_items for select to anon, authenticated using (status = 'published' and rights_status in ('approved','public_domain','attribution_required_review'));
+create policy "Public can read published news items" on public.royalplus_news_items for select to anon, authenticated using (status = 'published' and rights_status in ('approved','public_domain'));
 revoke all on public.royalplus_news_source_checks from anon, authenticated;
 revoke insert, update, delete on public.royalplus_news_countries, public.royalplus_news_agencies, public.royalplus_news_feeds, public.royalplus_news_items from anon, authenticated;
 grant select on public.royalplus_news_countries, public.royalplus_news_agencies, public.royalplus_news_feeds, public.royalplus_news_items to anon, authenticated;
