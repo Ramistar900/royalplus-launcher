@@ -30,7 +30,7 @@ assert order == sorted(order), "ticker segments must run news, economy, sports a
 for field in ("provider_name", "attribution_text", "canonical_url", "image_attribution", "image_rights_status",
               "image_reuse_allowed", "published_at", "expires_at"):
     assert field in REPO, f"Supabase field missing from app query: {field}"
-for predicate in ('"status=eq.published"', '"rights_status=in.(approved,public_domain)"', '"expires_at=gt.$expiry"'):
+for predicate in ('"&status=eq.published"', '"&rights_status=in.(approved,public_domain)"', '"&expires_at=gt.$expiry"'):
     assert predicate in REPO, f"Required public filter missing: {predicate}"
 assert 'row.optBoolean("image_reuse_allowed", false)' in REPO
 assert 'imageRights in setOf("approved", "public_domain")' in REPO
