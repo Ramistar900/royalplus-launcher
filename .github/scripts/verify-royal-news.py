@@ -49,6 +49,7 @@ assert 'url: "https://alhurra.com/feed"' in INGEST
 assert "SOURCE_POLICIES" in INGEST and "MIN_FETCH_INTERVAL_SECONDS = 600" in INGEST
 assert "claim_royalplus_news_feed_fetch" in INGEST
 assert "alhurraScreen" in INGEST and "third_party_text" in INGEST
+assert r"\bAP\b" in INGEST and "associated\\s+press" in INGEST
 assert "MBN_NOTICE" in INGEST and "Republishing authorized by MBN" in INGEST
 assert "images_disabled: true" in INGEST
 assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
