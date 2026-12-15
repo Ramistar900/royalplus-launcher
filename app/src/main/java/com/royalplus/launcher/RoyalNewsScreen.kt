@@ -81,7 +81,7 @@ private val NewsBlue = Color(0xFF4E8CFF)
 private const val URGENT_WINDOW_MS = 15 * 60_000L   // "عاجل" stays in the lead for 15 minutes
 private const val NOW_WINDOW_MS = 30 * 60_000L      // "الآن" stays in the lead for 30 minutes
 private const val SLIDE_INTERVAL_MS = 10_000L       // image changes every 10 seconds
-private const val TICKER_PASS_MS = 24_000           // one full pass of a ticker segment (RAMI TV timing)
+private const val TICKER_PASS_MS = 60_000           // one full pass of a ticker segment (RAMI TV timing)
 private const val REFRESH_MS = 120_000L             // pull new items from the server every 2 minutes
 private const val CLOCK_TICK_MS = 30_000L
 private const val FRESHNESS_WINDOW_MS = 60 * 60_000L
@@ -155,7 +155,7 @@ internal fun RoyalNewsScreen(language: String) {
     val visible = remember(active, selected) {
         val category = sectionCategories[selected]
         active.filter { category == null || it.category == category }
-            .sortedByDescending { it.publishedAtMillis }
+            .sortedWith(newsGeographyComparator())
     }
     val selectedLead = lead ?: visible.firstOrNull()
     val freshestAge = visible.firstOrNull()?.let { nowMillis - it.publishedAtMillis }
@@ -163,7 +163,7 @@ internal fun RoyalNewsScreen(language: String) {
     val freshnessText = freshestAge?.let { relativeTime(nowMillis - it, nowMillis, language) }.orEmpty()
 
     val slides = remember(active) {
-        active.filter { it.imageAllowed && it.imageUrl != null }.sortedByDescending { it.publishedAtMillis }
+        active.filter { it.imageAllowed && it.imageUrl != null }.sortedWith(newsGeographyComparator())
     }
     var slideIndex by remember { mutableStateOf(0) }
     LaunchedEffect(slides.size) {
@@ -177,7 +177,7 @@ internal fun RoyalNewsScreen(language: String) {
     }
     val currentSlide = slides.getOrNull(slideIndex)
 
-    val tickerItems = remember(active, lead) { active.filter { it != lead }.sortedByDescending { it.publishedAtMillis } }
+    val tickerItems = remember(active, lead) { active.filter { it != lead }.sortedWith(newsGeographyComparator()) }
     val segments = remember(tickerItems) {
         listOf(
             TickerSegment(
@@ -250,15 +250,23 @@ internal fun RoyalNewsScreen(language: String) {
     }
 }
 
+/** Syria first, then other Arab countries, then international stories. */
+private fun newsGeographyRank(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
+    "SY" -> 0
+    "SA", "AE", "QA", "KW", "BH", "OM", "JO", "LB", "IQ", "PS", "EG", "MA", "DZ", "TN", "LY", "SD", "YE", "MR", "SO", "KM", "DJ" -> 1
+    else -> 2
+}
+
+private fun newsGeographyComparator(): Comparator<NewsItem> =
+    compareBy<NewsItem> { newsGeographyRank(it.countryCode) }
+        .thenByDescending { it.publishedAtMillis }
+
 /** Priority items lead first: the newest "عاجل" within 15 minutes, then the newest "الآن" within 30 minutes. */
 private fun priorityLead(active: List<NewsItem>, now: Long): NewsItem? {
-    val urgent = active
-        .filter { it.priority == NewsPriority.URGENT && now - it.publishedAtMillis <= URGENT_WINDOW_MS }
-        .maxByOrNull { it.publishedAtMillis }
+    val ordered = active.sortedWith(newsGeographyComparator())
+    val urgent = ordered.firstOrNull { it.priority == NewsPriority.URGENT && now - it.publishedAtMillis <= URGENT_WINDOW_MS }
     if (urgent != null) return urgent
-    return active
-        .filter { it.priority == NewsPriority.NOW && now - it.publishedAtMillis <= NOW_WINDOW_MS }
-        .maxByOrNull { it.publishedAtMillis }
+    return ordered.firstOrNull { it.priority == NewsPriority.NOW && now - it.publishedAtMillis <= NOW_WINDOW_MS }
 }
 
 private fun openUrl(context: android.content.Context, url: String) {
@@ -604,7 +612,7 @@ private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, m
             modifier = Modifier
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
                 .onSizeChanged { textPx = it.width }
-                .offset { IntOffset((-textPx + progress * (boxPx + textPx)).roundToInt(), 0) }
+                .offset { IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0) }
         )
     }
 }
