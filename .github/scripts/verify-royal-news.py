@@ -32,7 +32,8 @@ assert order == sorted(order), "ticker segments must run news, economy, sports a
 # Navigation wiring: directly under Sports, before Economy.
 assert "SPORTS, NEWS, ECONOMY" in HOME
 assert "LauncherDestination.NEWS -> RoyalNewsScreen(language = selectedLanguage)" in HOME
-assert "labels[6], Icons.Rounded.Newspaper, selectedDestination == LauncherDestination.NEWS" in HOME
+assert "labels[6], null, selectedDestination == LauncherDestination.NEWS" in HOME
+assert "globe = true" in HOME and "SpinningGlobe(" in HOME, "news sidebar must show the spinning globe"
 
 # Data contract and read-only access.
 assert "NewsRepository.loadFeed" in NEWS

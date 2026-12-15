@@ -62,7 +62,6 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Collections
-import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Favorite
@@ -92,7 +91,17 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -2876,8 +2885,8 @@ private fun RoyalSidePanel(
         ) { onNavigate(LauncherDestination.SPORTS) }
         Spacer(Modifier.height(itemGap))
         SidebarNavItem(
-            labels[6], Icons.Rounded.Newspaper, selectedDestination == LauncherDestination.NEWS,
-            modifier = navigationFocusModifiers[6]
+            labels[6], null, selectedDestination == LauncherDestination.NEWS,
+            globe = true, modifier = navigationFocusModifiers[6]
         ) { onNavigate(LauncherDestination.NEWS) }
         Spacer(Modifier.height(itemGap))
         SidebarNavItem(
@@ -2963,6 +2972,7 @@ private fun SidebarNavItem(
     selected: Boolean,
     iconRes: Int? = null,
     sportsBall: Boolean = false,
+    globe: Boolean = false,
     sinjarLogo: Boolean = false,
     sound: RoyalUiSound = RoyalUiSound.NAV_SELECT,
     modifier: Modifier = Modifier,
@@ -3019,7 +3029,7 @@ private fun SidebarNavItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (compactPhone) Arrangement.Center else Arrangement.SpaceBetween
     ) {
-        if (!compactPhone && !sinjarLogo) Text(
+        if (!compactPhone && !sinjarLogo && !globe) Text(
             text = title,
             color = if (focused) RoyalColors.Activity else if (selected) RoyalColors.Gold else RoyalColors.Pearl,
             fontSize = 12.sp,
@@ -3042,6 +3052,22 @@ private fun SidebarNavItem(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     maxLines = 2
+                )
+            }
+            globe -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                SpinningGlobe(
+                    modifier = Modifier.size(royalAdaptiveIconSize(if (compactPhone) 22.dp else 26.dp)),
+                    tint = if (focused) RoyalColors.Activity else if (selected) RoyalColors.Gold else RoyalColors.Pearl
+                )
+                Text(
+                    title,
+                    color = if (focused) RoyalColors.Activity else if (selected) RoyalColors.Gold else RoyalColors.Pearl,
+                    fontSize = 9.sp,
+                    fontWeight = if (focused || selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1
                 )
             }
             sportsBall -> Column(
@@ -3337,6 +3363,83 @@ private fun RoyalAppManagementScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Slowly turning globe drawn with vector shapes: meridians, parallels and dotted landmasses. */
+@Composable
+private fun SpinningGlobe(modifier: Modifier, tint: Color) {
+    val transition = rememberInfiniteTransition(label = "globe")
+    val spin by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 40_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "globe-spin"
+    )
+    // Fixed, generic dot positions (latitude, longitude) in radians. Not map data.
+    val dots = remember {
+        val random = kotlin.random.Random(42)
+        List(140) { Pair(asin(random.nextDouble(-0.95, 0.95)), random.nextDouble(0.0, 2 * Math.PI)) }
+    }
+    Canvas(modifier = modifier) {
+        val radius = size.minDimension / 2f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val rotation = Math.toRadians(spin.toDouble())
+        val line = Stroke(width = radius * 0.05f)
+
+        // Sphere body with a soft highlight.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(tint.copy(alpha = 0.32f), Color(0xFF0E2A4A), Color(0xFF07111F)),
+                center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
+                radius = radius * 2.2f
+            ),
+            radius = radius,
+            center = center
+        )
+
+        // Parallels (fixed latitude rings).
+        for (latDeg in listOf(-60, -30, 0, 30, 60)) {
+            val lat = Math.toRadians(latDeg.toDouble())
+            val ringRadius = radius * cos(lat).toFloat()
+            val y = center.y - radius * sin(lat).toFloat()
+            drawOval(
+                color = tint.copy(alpha = 0.35f),
+                topLeft = Offset(center.x - ringRadius, y - ringRadius * 0.22f),
+                size = Size(ringRadius * 2f, ringRadius * 0.44f),
+                style = line
+            )
+        }
+
+        // Meridians turning around the vertical axis: front half brighter than the back half.
+        for (i in 0 until 6) {
+            val phase = rotation + i * Math.PI / 6
+            val width = radius * abs(cos(phase)).toFloat()
+            val front = cos(phase) >= 0
+            drawOval(
+                color = tint.copy(alpha = if (front) 0.55f else 0.18f),
+                topLeft = Offset(center.x - width, center.y - radius),
+                size = Size(width * 2f, radius * 2f),
+                style = line
+            )
+        }
+
+        // Dotted landmasses that rotate with the globe; only the visible hemisphere is drawn.
+        for ((lat, lon) in dots) {
+            val angle = lon + rotation
+            val z = cos(lat) * cos(angle)
+            if (z <= 0.0) continue
+            val x = center.x + radius * (cos(lat) * sin(angle)).toFloat()
+            val y = center.y - radius * sin(lat).toFloat()
+            drawCircle(
+                color = tint.copy(alpha = (0.35 + 0.6 * z).toFloat()),
+                radius = radius * 0.07f,
+                center = Offset(x, y)
+            )
         }
     }
 }
