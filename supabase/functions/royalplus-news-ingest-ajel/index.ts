@@ -27,6 +27,32 @@ function category(raw: string): string {
   if (/منوعات|مجتمع|ثقافة|culture|society|entertainment/i.test(s)) return "lifestyle";
   return "news";
 }
+// Infer the story's country from its headline/summary, not from the publisher's country.
+function detectCountryCode(text: string): string | null {
+  const s = text.toLocaleLowerCase("ar");
+  const countries: Array<[string, string[]]> = [
+    ["SY", ["سوريا", "سورية", "السوري", "السورية", "دمشق", "حلب", "حمص", "اللاذقية", "درعا", "الحسكة", "إدلب", "طرطوس", "القامشلي"]],
+    ["PS", ["فلسطين", "الفلسطيني", "الفلسطينية", "غزة", "الضفة الغربية", "القدس"]],
+    ["LB", ["لبنان", "اللبناني", "بيروت"]], ["JO", ["الأردن", "الاردن", "الأردني"]],
+    ["IQ", ["العراق", "العراقي", "بغداد", "أربيل"]], ["SA", ["السعودية", "السعودي", "الرياض", "جدة", "مكة"]],
+    ["AE", ["الإمارات", "الامارات", "الإماراتي", "أبوظبي", "دبي"]], ["QA", ["قطر", "القطري", "الدوحة"]],
+    ["KW", ["الكويت", "الكويتي"]], ["BH", ["البحرين", "البحريني"]], ["OM", ["سلطنة عمان", "العماني"]],
+    ["YE", ["اليمن", "اليمني", "صنعاء", "عدن"]], ["EG", ["مصر", "المصري", "القاهرة", "الإسكندرية"]],
+    ["SD", ["السودان", "السوداني", "الخرطوم"]], ["LY", ["ليبيا", "الليبي"]], ["TN", ["تونس", "التونسي"]],
+    ["DZ", ["الجزائر", "الجزائري"]], ["MA", ["المغرب", "المغربي"]], ["MR", ["موريتانيا", "الموريتاني"]],
+    ["SO", ["الصومال", "الصومالي"]], ["TR", ["تركيا", "التركي", "أنقرة", "إسطنبول"]],
+    ["US", ["الولايات المتحدة", "أمريكا", "الأمريكي", "واشنطن"]], ["GB", ["بريطانيا", "المملكة المتحدة", "البريطاني", "لندن"]],
+    ["FR", ["فرنسا", "الفرنسي", "باريس"]], ["DE", ["ألمانيا", "الألماني", "برلين"]],
+    ["RU", ["روسيا", "الروسي", "موسكو"]], ["CN", ["الصين", "الصيني", "بكين"]],
+    ["UA", ["أوكرانيا", "الأوكراني", "كييف"]], ["IR", ["إيران", "الإيراني", "طهران"]],
+    ["IL", ["إسرائيل", "الإسرائيلي", "تل أبيب"]]
+  ];
+  for (const [code, aliases] of countries) {
+    if (aliases.some((alias) => s.includes(alias))) return code;
+  }
+  return null;
+}
+
 function safeDate(value: string): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -139,7 +165,7 @@ Deno.serve(async (req: Request) => {
       image_url: null,
       language_code: feed.language_code || "ar",
       category: category(tag(item, "category")),
-      country_code: "SA",
+      country_code: detectCountryCode(title + " " + summary),
       published_at: published || now.toISOString(),
       fetched_at: now.toISOString(),
       status: "published",
