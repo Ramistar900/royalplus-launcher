@@ -8,7 +8,7 @@ const SOURCE_POLICIES = [
   { url: "https://alhurra.com/feed", host: "alhurra.com", key: "ALHURRA", ttlHours: 48, removalSyncHours: null, kind: "alhurra" },
 ] as const;
 const MBN_NOTICE = "© 2025 Middle East Broadcasting Networks, Inc. Republishing authorized by MBN.";
-const THIRD_PARTY = /رويترز|فرانس\s*برس|فرانس-برس|وكالة\s+الأنباء\s+الفرنسية|أسوشيتد\s*برس|اسوشيتد\s*برس|reuters|associated\s+press|\bAFP\b|itar[- ]tass/i;
+const THIRD_PARTY = /رويترز|فرانس\s*برس|فرانس-برس|وكالة\s+الأنباء\s+الفرنسية|أسوشيتد\s*برس|اسوشيتد\s*برس|reuters|associated\s+press|\bAFP\b|\bAP\b|itar[- ]tass/i;
 
 function decodeXml(value: string): string {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
