@@ -22,7 +22,12 @@ for title in ("لوحة الاقتصاد والأسواق", "اقتصاد الد
               "منحنى الذهب 21 قيراط · 5 أيام", "أسعار العملات (Forex)", "التقويم الاقتصادي"):
     assert title in economy, f"Missing section: {title}"
 assert "LauncherDestination.ECONOMY -> RoyalEconomyScreen(language = selectedLanguage)" in HOME
-assert "labels[6], Icons.Rounded.ShowChart, selectedDestination == LauncherDestination.ECONOMY" in HOME
+assert "labels[6], null, selectedDestination == LauncherDestination.ECONOMY" in HOME
+assert "economyGraph = true" in HOME
+assert "private fun EconomyNavGraphic(selected: Boolean, focused: Boolean)" in HOME
+assert "rememberInfiniteTransition(label = \"economy_nav_line\")" in HOME
+assert "economy_data_scan" in HOME
+assert "title," in HOME and "fontSize = if (compactPhone) 6.sp else 7.sp" in HOME
 assert "List(11) { FocusRequester() }" in HOME
 
 # Screen must use actual chart/calendar payloads and never display demo prices.

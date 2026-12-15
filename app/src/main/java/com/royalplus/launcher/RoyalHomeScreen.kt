@@ -89,6 +89,9 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -104,6 +107,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberInfiniteTransition
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -2874,8 +2878,8 @@ private fun RoyalSidePanel(
         ) { onNavigate(LauncherDestination.SPORTS) }
         Spacer(Modifier.height(itemGap))
         SidebarNavItem(
-            labels[6], Icons.Rounded.ShowChart, selectedDestination == LauncherDestination.ECONOMY,
-            modifier = navigationFocusModifiers[6]
+            labels[6], null, selectedDestination == LauncherDestination.ECONOMY,
+            economyGraph = true, modifier = navigationFocusModifiers[6]
         ) { onNavigate(LauncherDestination.ECONOMY) }
         Spacer(Modifier.height(itemGap))
         SidebarNavItem(
@@ -2956,6 +2960,7 @@ private fun SidebarNavItem(
     selected: Boolean,
     iconRes: Int? = null,
     sportsBall: Boolean = false,
+    economyGraph: Boolean = false,
     sinjarLogo: Boolean = false,
     sound: RoyalUiSound = RoyalUiSound.NAV_SELECT,
     modifier: Modifier = Modifier,
@@ -3012,7 +3017,7 @@ private fun SidebarNavItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (compactPhone) Arrangement.Center else Arrangement.SpaceBetween
     ) {
-        if (!compactPhone && !sinjarLogo) Text(
+        if (!compactPhone && !sinjarLogo && !economyGraph) Text(
             text = title,
             color = if (focused) RoyalColors.Activity else if (selected) RoyalColors.Gold else RoyalColors.Pearl,
             fontSize = 12.sp,
@@ -3020,6 +3025,19 @@ private fun SidebarNavItem(
             maxLines = 1
         )
         when {
+            economyGraph -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                EconomyNavGraphic(selected = selected, focused = focused)
+                Text(
+                    title,
+                    color = if (focused) RoyalColors.Activity else if (selected) RoyalColors.Gold else RoyalColors.Pearl,
+                    fontSize = if (compactPhone) 6.sp else 7.sp,
+                    fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
             sinjarLogo -> Box(
                 modifier = Modifier.width(27.dp).height(42.dp)
                     .clip(RoundedCornerShape(50))
@@ -3073,6 +3091,53 @@ private fun SidebarNavItem(
                 modifier = Modifier.size(royalAdaptiveIconSize(if (adaptiveProfile.isTelevision) 31.dp else if (compactPhone) 22.dp else 27.dp))
             )
         }
+    }
+}
+
+
+@Composable
+private fun EconomyNavGraphic(selected: Boolean, focused: Boolean) {
+    val transition = rememberInfiniteTransition(label = "economy_nav_line")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "economy_data_scan"
+    )
+    val lineColor = when {
+        focused -> RoyalColors.Activity
+        selected -> RoyalColors.Gold
+        else -> Color(0xFF62D6C8)
+    }
+    Canvas(Modifier.size(width = 36.dp, height = 23.dp)) {
+        val points = listOf(
+            androidx.compose.ui.geometry.Offset(0f, size.height * 0.72f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.55f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.34f, size.height * 0.64f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.51f, size.height * 0.27f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.43f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.16f),
+            androidx.compose.ui.geometry.Offset(size.width, size.height * 0.23f)
+        )
+        val path = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            points.drop(1).forEach { lineTo(it.x, it.y) }
+        }
+        drawPath(path, lineColor.copy(alpha = 0.24f), style = Stroke(width = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawPath(path, lineColor, style = Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        val scaled = progress * (points.size - 1)
+        val segment = scaled.toInt().coerceAtMost(points.size - 2)
+        val fraction = scaled - segment
+        val start = points[segment]
+        val end = points[segment + 1]
+        val x = start.x + (end.x - start.x) * fraction
+        val y = start.y + (end.y - start.y) * fraction
+        drawLine(lineColor.copy(alpha = 0.42f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), strokeWidth = 1.dp.toPx())
+        drawCircle(lineColor.copy(alpha = 0.22f), radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, y))
+        drawCircle(lineColor, radius = 2.2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, y))
     }
 }
 
