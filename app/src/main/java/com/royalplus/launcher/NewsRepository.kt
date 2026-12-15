@@ -1,0 +1,175 @@
+package com.royalplus.launcher
+
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import org.json.JSONArray
+
+internal enum class NewsCategory(val key: String) {
+    NEWS("news"),
+    ECONOMY("economy"),
+    SPORTS("sports"),
+    LIFESTYLE("lifestyle");
+
+    companion object {
+        fun fromKey(key: String): NewsCategory? = when (key.trim().lowercase(Locale.ROOT)) {
+            "news", "world", "local", "general", "politics" -> NEWS
+            "economy", "business", "markets" -> ECONOMY
+            "sports", "sport" -> SPORTS
+            "lifestyle", "culture", "entertainment", "society" -> LIFESTYLE
+            else -> null
+        }
+    }
+}
+
+internal enum class NewsPriority(val key: String) {
+    URGENT("urgent"),
+    NOW("now"),
+    NORMAL("normal");
+
+    companion object {
+        fun fromKey(key: String): NewsPriority = values().firstOrNull { it.key == key } ?: NORMAL
+    }
+}
+
+internal data class NewsItem(
+    val title: String,
+    val summary: String,
+    val sourceName: String,
+    val sourceUrl: String,
+    val category: NewsCategory,
+    val priority: NewsPriority,
+    val imageUrl: String?,
+    val imageCredit: String,
+    val imageAllowed: Boolean,
+    val publishedAtMillis: Long,
+    val expiresAtMillis: Long
+)
+
+internal data class NewsFeed(val items: List<NewsItem>, val isSample: Boolean)
+
+/**
+ * Reads the normalized, rights-filtered news records from the existing Supabase schema.
+ * This client uses only the public publishable key and can read published, approved,
+ * unexpired records through the database's RLS policies.
+ */
+internal object NewsRepository {
+    private const val SUPABASE_URL = "https://ymujjcdsdclptbpgckll.supabase.co"
+    private const val PUBLISHABLE_KEY = "sb_publishable_rltTQCQ_SlGkj_eRecMVaQ_gu-Sw_bW"
+    private const val TABLE = "royalplus_news_items"
+    private const val SELECT =
+        "title,summary,provider_name,canonical_url,category,priority,image_url," +
+            "image_attribution,image_rights_status,image_reuse_allowed,published_at,expires_at"
+
+    fun loadFeed(nowMillis: Long, limit: Int = 60): NewsFeed {
+        val rows = loadRemote(nowMillis, limit)
+        return NewsFeed(rows.filter { it.expiresAtMillis > nowMillis }, isSample = false)
+    }
+
+    private fun loadRemote(nowMillis: Long, limit: Int): List<NewsItem> {
+        val order = URLEncoder.encode("published_at.desc", "UTF-8")
+        val isoNow = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(nowMillis))
+        val expiry = URLEncoder.encode(isoNow, "UTF-8")
+        val endpoint = "$SUPABASE_URL/rest/v1/$TABLE?select=$SELECT" +
+            "&status=eq.published" +
+            "&rights_status=in.(approved,public_domain)" +
+            "&expires_at=gt.$expiry" +
+            "&order=$order&limit=$limit"
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12_000
+            readTimeout = 15_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("apikey", PUBLISHABLE_KEY)
+        }
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw IllegalStateException("News server HTTP $status")
+            val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return parse(JSONArray(text))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Downloads only HTTPS image URLs whose item-level reuse permission was approved. */
+    fun loadBitmap(url: String): ImageBitmap? {
+        if (!url.startsWith("https://")) return null
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12_000
+            readTimeout = 15_000
+        }
+        try {
+            if (connection.responseCode !in 200..299) return null
+            return connection.inputStream.use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    internal fun parse(array: JSONArray): List<NewsItem> {
+        val items = ArrayList<NewsItem>(array.length())
+        for (i in 0 until array.length()) {
+            val row = array.optJSONObject(i) ?: continue
+            val sourceUrl = row.optString("canonical_url")
+            val title = row.optString("title").trim()
+            val sourceName = row.optString("provider_name").trim()
+            val category = NewsCategory.fromKey(row.optString("category")) ?: continue
+            val publishedAt = parseTimestamp(row.optString("published_at"))
+            val expiresAt = parseTimestamp(row.optString("expires_at"))
+            if (!sourceUrl.startsWith("https://") || title.isEmpty() || sourceName.isEmpty()) continue
+            if (publishedAt <= 0L || expiresAt <= 0L) continue
+
+            val imageRights = row.optString("image_rights_status")
+            val imageAllowed = row.optBoolean("image_reuse_allowed", false) &&
+                imageRights in setOf("approved", "public_domain")
+            val imageUrl = row.optString("image_url")
+                .takeIf { imageAllowed && it.startsWith("https://") }
+
+            items += NewsItem(
+                title = title,
+                summary = row.optString("summary").trim(),
+                sourceName = sourceName,
+                sourceUrl = sourceUrl,
+                category = category,
+                priority = NewsPriority.fromKey(row.optString("priority")),
+                imageUrl = imageUrl,
+                imageCredit = row.optString("image_attribution").trim(),
+                imageAllowed = imageUrl != null,
+                publishedAtMillis = publishedAt,
+                expiresAtMillis = expiresAt
+            )
+        }
+        return items
+    }
+
+    /** Parses PostgREST timestamps on Android without requiring java.time desugaring. */
+    private fun parseTimestamp(value: String): Long {
+        if (value.isBlank() || value == "null") return 0L
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (pattern in patterns) {
+            try {
+                val format = SimpleDateFormat(pattern, Locale.ENGLISH).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                    isLenient = false
+                }
+                return format.parse(value)?.time ?: continue
+            } catch (_: Exception) {
+                // Try the next ISO-8601 representation.
+            }
+        }
+        return 0L
+    }
+}
