@@ -36,6 +36,7 @@ assert 'row.optBoolean("image_reuse_allowed", false)' in REPO
 assert 'imageRights in setOf("approved", "public_domain")' in REPO
 assert "NewsSampleData" not in REPO and "SHOW_SAMPLE_NEWS" not in REPO
 assert "service_role" not in REPO and "SUPABASE_SERVICE_ROLE_KEY" not in REPO
+assert "refreshSources()" in REPO and "/functions/v1/royalplus-news-ingest-ajel" in REPO
 
 # Ingestion is allow-listed to Ajel, maps to screen categories, expires rows, and never imports unlicensed images.
 assert 'const FEED_URL = "https://ajel.sa/rss.xml"' in INGEST
@@ -43,7 +44,9 @@ assert 'return "news"' in INGEST
 assert 'return "economy"' in INGEST and 'return "sports"' in INGEST and 'return "lifestyle"' in INGEST
 assert "expires_at: expiresAt" in INGEST
 assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
-assert 'user?.app_metadata?.news_admin !== true' in INGEST
+assert 'req.headers.get("apikey") !== PUBLISHABLE_KEY' in INGEST
+assert "claim_royalplus_news_feed_fetch" in INGEST
+assert "MIN_FETCH_INTERVAL_SECONDS = 600" in INGEST
 assert "royalplus_news_source_checks" in INGEST
 
 # The schema and hero view are present in the migration set.
@@ -51,8 +54,11 @@ migration_root = ROOT / "supabase/migrations"
 catalog = migration_root / "20261214031006_royalplus_global_news_agency_catalog.sql"
 hero = migration_root / "20261214064100_royalplus_news_hero_image_rotation.sql"
 permissions = migration_root / "20261214070000_royalplus_news_hero_read_only_permissions.sql"
+fetch_claim = migration_root / "20261215000000_royalplus_news_fetch_claim.sql"
 assert catalog.is_file(), "base news catalog migration missing"
 assert hero.is_file() and permissions.is_file(), "hero image rights migrations missing"
+assert fetch_claim.is_file(), "server-side feed cooldown migration missing"
+assert "claim_royalplus_news_feed_fetch" in fetch_claim.read_text(encoding="utf-8")
 hero_sql = hero.read_text(encoding="utf-8").lower()
 for field in ("image_rights_status", "image_reuse_allowed", "image_attribution", "expires_at"):
     assert field in hero_sql, f"hero migration missing {field}"
