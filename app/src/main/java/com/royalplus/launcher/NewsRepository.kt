@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import org.json.JSONArray
@@ -74,7 +75,8 @@ internal object NewsRepository {
 
     private fun loadRemote(nowMillis: Long, limit: Int): List<NewsItem> {
         val order = URLEncoder.encode("published_at.desc", "UTF-8")
-        val expiry = URLEncoder.encode(java.time.Instant.ofEpochMilli(nowMillis).toString(), "UTF-8")
+        val isoNow = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(nowMillis))
+        val expiry = URLEncoder.encode(isoNow, "UTF-8")
         val endpoint = "$SUPABASE_URL/rest/v1/$TABLE?select=$SELECT" +
             "&status=eq.published" +
             "&rights_status=in.(approved,public_domain)" +
