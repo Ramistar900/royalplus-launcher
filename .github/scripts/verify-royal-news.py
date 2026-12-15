@@ -48,6 +48,8 @@ assert 'req.headers.get("apikey") !== PUBLISHABLE_KEY' in INGEST
 assert "claim_royalplus_news_feed_fetch" in INGEST
 assert "MIN_FETCH_INTERVAL_SECONDS = 600" in INGEST
 assert "royalplus_news_source_checks" in INGEST
+assert "withdrawnHidden" in INGEST and "removalSyncHours: 24" in INGEST
+assert 'status=eq.published&fetched_at=lt.' in INGEST
 
 # The schema and hero view are present in the migration set.
 migration_root = ROOT / "supabase/migrations"
