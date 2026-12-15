@@ -51,11 +51,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -258,17 +260,21 @@ internal fun RoyalNewsScreen(language: String) {
     }
 }
 
-/** RAMI TV logo sitting directly above the ticker. Its height follows the screen height. */
+/**
+ * RAMI TV logo in the bottom-right corner, directly above the ticker.
+ * Its height follows the screen height. "Start" is the right edge in RTL, so the alignment is picked per direction.
+ */
 @Composable
 private fun NewsBrandLogo() {
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val logoHeight = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
         Image(
             painter = painterResource(R.drawable.royal_news_brand_logo),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.height(logoHeight).fillMaxWidth()
+            modifier = Modifier.height(logoHeight)
         )
     }
 }
