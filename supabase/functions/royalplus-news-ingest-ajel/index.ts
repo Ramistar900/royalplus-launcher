@@ -176,13 +176,38 @@ Deno.serve(async (req: Request) => {
   }
   const returned = body ? JSON.parse(body) : [];
 
+  // Ajel's policy requires removed stories to be synchronized within 24 hours.
+  // Every currently-present RSS item has fetched_at refreshed by the upsert above.
+  const removalCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const reconcileResp = await fetch(
+    base + "/rest/v1/royalplus_news_items?feed_id=eq." + feed.id +
+      "&status=eq.published&fetched_at=lt." + encodeURIComponent(removalCutoff),
+    {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=representation" },
+      body: JSON.stringify({ status: "hidden", updated_at: new Date().toISOString() }),
+    },
+  );
+  if (!reconcileResp.ok) {
+    await recordCheck("http_error", "RSS upsert succeeded but withdrawn-item reconciliation failed: " + (await reconcileResp.text()).slice(0, 700), reconcileResp.status, blocks.length, rows.length);
+    return Response.json({ error: "Withdrawn-item reconciliation failed" }, { status: 502 });
+  }
+  const hiddenRows = await reconcileResp.json();
+  const withdrawnHidden = Array.isArray(hiddenRows) ? hiddenRows.length : 0;
+
   const checkedAt = new Date().toISOString();
   await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
     method: "PATCH",
     headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
     body: JSON.stringify({ last_success_at: checkedAt, last_error: null }),
   });
-  await recordCheck("success", "Ajel RSS parsed; image URLs excluded pending item-level image rights.", rssResp.status, blocks.length, Array.isArray(returned) ? returned.length : rows.length);
+  await recordCheck(
+    "success",
+    "Ajel RSS parsed; images excluded pending item-level image rights; withdrawn RSS items hidden: " + withdrawnHidden,
+    rssResp.status,
+    blocks.length,
+    Array.isArray(returned) ? returned.length : rows.length,
+  );
 
   return Response.json({
     ok: true,
@@ -190,9 +215,11 @@ Deno.serve(async (req: Request) => {
     received: blocks.length,
     accepted: rows.length,
     upserted: Array.isArray(returned) ? returned.length : null,
+    withdrawnHidden,
     attribution: feed.attribution_text || ATTRIBUTION,
     imagesImported: 0,
     categoryMapping: "news/economy/sports/lifestyle",
     expiryHours: ITEM_TTL_HOURS,
+    removalSyncHours: 24,
   });
 });
