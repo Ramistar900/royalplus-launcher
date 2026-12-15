@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -445,13 +444,13 @@ private fun NewsSlide(item: NewsItem?, liveLabel: String, onOpen: (NewsItem) -> 
 @Composable
 private fun NewsMedia(url: String?, seed: Int, modifier: Modifier = Modifier) {
     val colors = PlaceholderGradients[(seed and Int.MAX_VALUE) % PlaceholderGradients.size]
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = url) {
-        val loaded = if (url == null || url.startsWith("sample://")) {
+    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(url) {
+        bitmap = if (url == null || url.startsWith("sample://")) {
             null
         } else {
             withContext(Dispatchers.IO) { runCatching { NewsRepository.loadBitmap(url) }.getOrNull() }
         }
-        value = loaded
     }
     Box(modifier = modifier.background(Brush.linearGradient(colors))) {
         bitmap?.let { loaded ->
