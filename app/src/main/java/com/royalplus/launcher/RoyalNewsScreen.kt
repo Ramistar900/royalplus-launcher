@@ -246,7 +246,11 @@ internal fun RoyalNewsScreen(language: String) {
                     modifier = Modifier.weight(1f)
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 NewsBrandLogo()
                 NewsTicker(segments = segments, emptyText = empty)
             }
