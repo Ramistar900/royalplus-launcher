@@ -70,8 +70,33 @@ internal object NewsRepository {
             "image_attribution,image_rights_status,image_reuse_allowed,published_at,expires_at"
 
     fun loadFeed(nowMillis: Long, limit: Int = 60): NewsFeed {
+        // Refresh the fixed, allow-listed source first. The server enforces a 10-minute
+        // atomic cooldown, so repeated screen refreshes do not repeatedly fetch the RSS.
+        refreshSources()
         val rows = loadRemote(nowMillis, limit)
         return NewsFeed(rows.filter { it.expiresAtMillis > nowMillis }, isSample = false)
+    }
+
+    private fun refreshSources() {
+        runCatching {
+            val endpoint = "$SUPABASE_URL/functions/v1/royalplus-news-ingest-ajel"
+            val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5_000
+                readTimeout = 12_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", PUBLISHABLE_KEY)
+            }
+            try {
+                connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 
     private fun loadRemote(nowMillis: Long, limit: Int): List<NewsItem> {
