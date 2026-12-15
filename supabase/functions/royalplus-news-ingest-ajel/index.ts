@@ -1,251 +1,223 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const FEED_URL = "https://ajel.sa/rss.xml";
 const PUBLISHABLE_KEY = "sb_publishable_rltTQCQ_SlGkj_eRecMVaQ_gu-Sw_bW";
-const ATTRIBUTION = "المصدر: صحيفة عاجل";
 const MAX_ITEMS = 60;
-const ITEM_TTL_HOURS = 48;
 const MIN_FETCH_INTERVAL_SECONDS = 600;
+const SOURCE_POLICIES = [
+  { url: "https://ajel.sa/rss.xml", host: "ajel.sa", key: "AJEL_WIRE", ttlHours: 48, removalSyncHours: 24, kind: "ajel" },
+  { url: "https://alhurra.com/feed", host: "alhurra.com", key: "ALHURRA", ttlHours: 48, removalSyncHours: null, kind: "alhurra" },
+] as const;
+const MBN_NOTICE = "© 2025 Middle East Broadcasting Networks, Inc. Republishing authorized by MBN.";
+const THIRD_PARTY = /رويترز|فرانس\s*برس|فرانس-برس|وكالة\s+الأنباء\s+الفرنسية|أسوشيتد\s*برس|اسوشيتد\s*برس|reuters|associated\s+press|\bAFP\b|itar[- ]tass/i;
 
 function decodeXml(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .trim();
+    .replace(/&nbsp;/g, " ").trim();
 }
-function tag(xml: string, name: string): string {
-  const m = xml.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
-  return m ? decodeXml(m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")) : "";
+function rawTag(xml: string, name: string): string {
+  const safeName = name.replace(/\./g, "\\.");
+  const m = xml.match(new RegExp("<" + safeName + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + safeName + "\\s*>", "i"));
+  return m ? m[1] : "";
 }
+function plain(value: string): string {
+  return decodeXml(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+function tag(xml: string, name: string): string { return plain(rawTag(xml, name)); }
 function category(raw: string): string {
-  const s = raw.trim();
-  if (/رياضة|sports/i.test(s)) return "sports";
-  if (/اقتصاد|econom/i.test(s)) return "economy";
-  if (/منوعات|مجتمع|ثقافة|culture|society|entertainment/i.test(s)) return "lifestyle";
+  if (/رياضة|sports|sport/i.test(raw)) return "sports";
+  if (/اقتصاد|مال|أعمال|business|econom|market/i.test(raw)) return "economy";
+  if (/منوعات|مجتمع|ثقافة|culture|society|entertainment|lifestyle/i.test(raw)) return "lifestyle";
   return "news";
 }
-// Infer the story's country from its headline/summary, not from the publisher's country.
-function detectCountryCode(text: string): string | null {
-  const s = text.toLocaleLowerCase("ar");
-  const countries: Array<[string, string[]]> = [
-    ["SY", ["سوريا", "سورية", "السوري", "السورية", "دمشق", "حلب", "حمص", "اللاذقية", "درعا", "الحسكة", "إدلب", "طرطوس", "القامشلي"]],
-    ["PS", ["فلسطين", "الفلسطيني", "الفلسطينية", "غزة", "الضفة الغربية", "القدس"]],
-    ["LB", ["لبنان", "اللبناني", "بيروت"]], ["JO", ["الأردن", "الاردن", "الأردني"]],
-    ["IQ", ["العراق", "العراقي", "بغداد", "أربيل"]], ["SA", ["السعودية", "السعودي", "الرياض", "جدة", "مكة"]],
-    ["AE", ["الإمارات", "الامارات", "الإماراتي", "أبوظبي", "دبي"]], ["QA", ["قطر", "القطري", "الدوحة"]],
-    ["KW", ["الكويت", "الكويتي"]], ["BH", ["البحرين", "البحريني"]], ["OM", ["سلطنة عمان", "العماني"]],
-    ["YE", ["اليمن", "اليمني", "صنعاء", "عدن"]], ["EG", ["مصر", "المصري", "القاهرة", "الإسكندرية"]],
-    ["SD", ["السودان", "السوداني", "الخرطوم"]], ["LY", ["ليبيا", "الليبي"]], ["TN", ["تونس", "التونسي"]],
-    ["DZ", ["الجزائر", "الجزائري"]], ["MA", ["المغرب", "المغربي"]], ["MR", ["موريتانيا", "الموريتاني"]],
-    ["SO", ["الصومال", "الصومالي"]], ["TR", ["تركيا", "التركي", "أنقرة", "إسطنبول"]],
-    ["US", ["الولايات المتحدة", "أمريكا", "الأمريكي", "واشنطن"]], ["GB", ["بريطانيا", "المملكة المتحدة", "البريطاني", "لندن"]],
-    ["FR", ["فرنسا", "الفرنسي", "باريس"]], ["DE", ["ألمانيا", "الألماني", "برلين"]],
-    ["RU", ["روسيا", "الروسي", "موسكو"]], ["CN", ["الصين", "الصيني", "بكين"]],
-    ["UA", ["أوكرانيا", "الأوكراني", "كييف"]], ["IR", ["إيران", "الإيراني", "طهران"]],
-    ["IL", ["إسرائيل", "الإسرائيلي", "تل أبيب"]]
-  ];
-  for (const [code, aliases] of countries) {
-    if (aliases.some((alias) => s.includes(alias))) return code;
-  }
-  return null;
-}
-
 function safeDate(value: string): string | null {
   if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
-
-Deno.serve(async (req: Request) => {
-  if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  // This endpoint can be called by the public app, but it accepts no caller-supplied URL,
-  // article content, or database operation. The only action is a fixed Ajel RSS refresh.
-  if (req.headers.get("apikey") !== PUBLISHABLE_KEY) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const base = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  if (!base || !serviceKey) return Response.json({ error: "Server configuration missing" }, { status: 500 });
-  const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
-
-  // Atomic database claim prevents public callers from fetching the upstream feed more than
-  // once every 10 minutes, even when several devices open the screen simultaneously.
+function allowedArticleUrl(value: string, host: string): string {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:" || u.hostname !== host || u.port || u.username || u.password) return "";
+    return u.toString();
+  } catch { return ""; }
+}
+function detectCountryCode(value: string): string | null {
+  const s = value.toLowerCase();
+  const countries: [string, string[]][] = [
+    ["SY", ["سوريا","السوري","دمشق","حلب","حمص","درعا","اللاذقية","الحسكة","القامشلي"]],
+    ["LB", ["لبنان","اللبناني","بيروت"]], ["PS", ["فلسطين","الفلسطيني","غزة","الضفة الغربية","رام الله"]],
+    ["JO", ["الأردن","الاردن","الأردني"]], ["IQ", ["العراق","العراقي","بغداد","أربيل"]],
+    ["SA", ["السعودية","السعودي","الرياض","جدة","مكة"]], ["AE", ["الإمارات","الامارات","أبوظبي","دبي"]],
+    ["QA", ["قطر","القطري","الدوحة"]], ["KW", ["الكويت","الكويتي"]], ["BH", ["البحرين","البحريني"]],
+    ["OM", ["سلطنة عمان","العماني"]], ["YE", ["اليمن","اليمني","صنعاء","عدن"]],
+    ["EG", ["مصر","المصري","القاهرة"]], ["SD", ["السودان","السوداني","الخرطوم"]],
+    ["LY", ["ليبيا","الليبي"]], ["TN", ["تونس","التونسي"]], ["DZ", ["الجزائر","الجزائري"]],
+    ["MA", ["المغرب","المغربي"]], ["TR", ["تركيا","التركي","أنقرة","إسطنبول"]],
+    ["US", ["الولايات المتحدة","أمريكا","الأمريكي","واشنطن"]], ["GB", ["بريطانيا","المملكة المتحدة","لندن"]],
+    ["FR", ["فرنسا","الفرنسي","باريس"]], ["DE", ["ألمانيا","الألماني","برلين"]],
+    ["RU", ["روسيا","الروسي","موسكو"]], ["CN", ["الصين","الصيني","بكين"]],
+    ["UA", ["أوكرانيا","الأوكراني","كييف"]], ["IR", ["إيران","الإيراني","طهران"]],
+  ];
+  for (const [code, aliases] of countries) if (aliases.some((a) => s.includes(a))) return code;
+  return null;
+}
+function alhurraScreen(item: string): string {
+  const creator = tag(item, "dc:creator");
+  if (THIRD_PARTY.test(creator)) return "third_party_byline";
+  const content = rawTag(item, "content:encoded")
+    .replace(/<figure[\s\S]*?<\/figure>/gi, " ")
+    .replace(/<p[^>]*class=["'][^"']*caption[^"']*["'][^>]*>[\s\S]*?<\/p>/gi, " ")
+    .replace(/<media:content\b[^>]*\/?>/gi, " ");
+  const articleText = tag(item, "title") + " " + tag(item, "description") + " " + plain(content);
+  return THIRD_PARTY.test(articleText) ? "third_party_text" : "eligible";
+}
+async function ingestSource(base: string, headers: Record<string, string>, policy: (typeof SOURCE_POLICIES)[number]): Promise<Record<string, unknown>> {
   const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_feed_url: FEED_URL, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_feed_url: policy.url, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
   });
-  if (!claimResp.ok) return Response.json({ error: "Could not claim source refresh" }, { status: 502 });
+  if (!claimResp.ok) return { source: policy.key, ok: false, error: "claim_failed", httpStatus: claimResp.status };
   const claimed = await claimResp.json();
   const feed = Array.isArray(claimed) ? claimed[0] : null;
-  if (!feed) return Response.json({ ok: true, skipped: true, reason: "source refresh cooldown" });
+  if (!feed) return { source: policy.key, ok: true, skipped: true, reason: "cooldown" };
 
   const startedAt = Date.now();
   const recordCheck = async (outcome: string, details: string, httpStatus: number | null, seen = 0, accepted = 0) => {
-    const checkedAt = new Date().toISOString();
     await fetch(base + "/rest/v1/royalplus_news_source_checks", {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
-      body: JSON.stringify({
-        feed_id: feed.id,
-        checked_at: checkedAt,
-        http_status: httpStatus,
-        response_ms: Date.now() - startedAt,
-        items_seen: seen,
-        items_inserted: accepted,
-        outcome,
-        details: details.slice(0, 1000),
-      }),
+      method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ feed_id: feed.id, checked_at: new Date().toISOString(), http_status: httpStatus,
+        response_ms: Date.now() - startedAt, items_seen: seen, items_inserted: accepted, outcome, details: details.slice(0, 1000) }),
     });
-    if (outcome !== "success") {
-      await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
-        method: "PATCH",
-        headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
-        body: JSON.stringify({ last_error: details.slice(0, 1000) }),
-      });
-    }
+    if (outcome !== "success") await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
+      method: "PATCH", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ last_error: details.slice(0, 1000) }),
+    });
   };
 
-  let rssResp: Response;
+  let response: Response;
   let xml: string;
   try {
-    rssResp = await fetch(FEED_URL, {
-      headers: {
-        "User-Agent": "ROYALplus-News/1.0 (+https://ajel.sa/)",
-        "Accept": "application/rss+xml, application/xml, text/xml",
-      },
-    });
-    if (!rssResp.ok) {
-      await recordCheck("http_error", "RSS origin returned HTTP " + rssResp.status, rssResp.status);
-      return Response.json({ error: "RSS origin returned HTTP " + rssResp.status }, { status: 502 });
+    response = await fetch(policy.url, { redirect: "error", headers: {
+      "User-Agent": "ROYALplus-News/1.1 (+https://royalplus.app/)",
+      Accept: "application/rss+xml, application/xml, text/xml",
+    }});
+    if (!response.ok) {
+      await recordCheck("http_error", "RSS origin returned HTTP " + response.status, response.status);
+      return { source: policy.key, ok: false, error: "origin_http_error", httpStatus: response.status };
     }
-    xml = await rssResp.text();
+    xml = await response.text();
   } catch (error) {
     await recordCheck("timeout", String(error), null);
-    return Response.json({ error: "RSS origin request failed" }, { status: 502 });
+    return { source: policy.key, ok: false, error: "origin_request_failed" };
   }
-
   if (!/<rss\b/i.test(xml) || !/<channel\b/i.test(xml)) {
-    await recordCheck("parse_error", "Origin response is not valid RSS", rssResp.status);
-    return Response.json({ error: "Origin response is not valid RSS" }, { status: 502 });
+    await recordCheck("parse_error", "Origin response is not valid RSS", response.status);
+    return { source: policy.key, ok: false, error: "invalid_rss" };
   }
-
   const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, MAX_ITEMS);
   if (!blocks.length) {
-    await recordCheck("parse_error", "RSS contains no items", rssResp.status);
-    return Response.json({ error: "RSS contains no items" }, { status: 502 });
+    await recordCheck("parse_error", "RSS contains no items", response.status);
+    return { source: policy.key, ok: false, error: "empty_rss" };
   }
 
   const now = new Date();
-  const rows = [];
+  const rows: Record<string, unknown>[] = [];
+  let excludedThirdParty = 0;
+  const excludedReasons: Record<string, number> = {};
   for (const match of blocks) {
     const item = match[1];
+    if (policy.kind === "alhurra") { const screen = alhurraScreen(item); if (screen !== "eligible") { excludedThirdParty++; excludedReasons[screen] = (excludedReasons[screen] || 0) + 1; continue; } }
     const title = tag(item, "title").slice(0, 500);
-    const summary = tag(item, "description").slice(0, 900);
+    const rawDescription = tag(item, "description");
     const guid = tag(item, "guid");
-    const link = tag(item, "link") || (/^https:\/\/ajel\.sa\//i.test(guid) ? guid : "");
-    const canonical = link.startsWith("https://ajel.sa/") ? link : "";
+    const guidUrl = new RegExp("^https://" + policy.host.replace(/\./g, "\\.") + "/", "i").test(guid) ? guid : "";
+    const link = tag(item, "link") || guidUrl;
+    const canonical = allowedArticleUrl(link, policy.host);
     const published = safeDate(tag(item, "pubDate"));
+    const creator = tag(item, "dc:creator");
     if (!title || !canonical) continue;
-
     const publishedDate = published ? new Date(published) : now;
-    const expiresAt = new Date(publishedDate.getTime() + ITEM_TTL_HOURS * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(publishedDate.getTime() + policy.ttlHours * 3600000).toISOString();
+    const summary = policy.kind === "alhurra"
+      ? ("مقتطف من المقال الأصلي لدى الحرة: " + rawDescription).slice(0, 900)
+      : rawDescription.slice(0, 900);
     rows.push({
-      agency_id: feed.agency_id,
-      feed_id: feed.id,
-      provider_name: feed.provider_name,
-      external_id: guid.slice(0, 500) || canonical,
-      canonical_url: canonical,
-      title,
-      summary,
-      image_url: null,
-      language_code: feed.language_code || "ar",
+      agency_id: feed.agency_id, feed_id: feed.id, provider_name: feed.provider_name,
+      external_id: guid.slice(0, 500) || canonical, canonical_url: canonical, title, summary,
+      image_url: null, language_code: feed.language_code || "ar",
       category: category(tag(item, "category")),
-      country_code: detectCountryCode(title + " " + summary),
-      published_at: published || now.toISOString(),
-      fetched_at: now.toISOString(),
-      status: "published",
-      priority: "normal",
-      is_featured: false,
-      ticker_eligible_at: now.toISOString(),
+      country_code: policy.kind === "ajel" ? "SA" : detectCountryCode(title + " " + summary),
+      published_at: published || now.toISOString(), fetched_at: now.toISOString(),
+      status: "published", priority: "normal", is_featured: false, ticker_eligible_at: now.toISOString(),
       expires_at: expiresAt,
-      attribution_text: feed.attribution_text || ATTRIBUTION,
-      rights_status: "approved",
-      image_rights_status: "unverified",
-      image_reuse_allowed: false,
+      attribution_text: policy.kind === "alhurra" ? "المصدر: الحرة — " + MBN_NOTICE : (feed.attribution_text || "المصدر: صحيفة عاجل"),
+      rights_status: "approved", image_rights_status: "unverified", image_reuse_allowed: false,
       image_attribution: null,
-      metadata: {
-        ingestion: "ajel_wire_rss",
-        image_policy: "images_disabled_until_item_level_permission",
-        source_guid: guid || null,
-      },
+      metadata: { ingestion: policy.kind === "alhurra" ? "alhurra_original_arabic_rss" : "ajel_wire_rss",
+        rights_basis: policy.kind === "alhurra" ? "MBN_noncommercial_original_text_terms" : "Ajel_republication_policy",
+        excerpt_marked: policy.kind === "alhurra", author: creator || null, images_disabled: true, source_guid: guid || null },
     });
   }
   if (!rows.length) {
-    await recordCheck("parse_error", "No valid RSS items after URL validation", rssResp.status, blocks.length);
-    return Response.json({ error: "No valid RSS items after validation" }, { status: 502 });
+    await recordCheck("rights_blocked", "No eligible original RSS items after rights and URL screening; excluded reasons: " + JSON.stringify(excludedReasons), response.status, blocks.length, 0);
+    return { source: policy.key, ok: true, received: blocks.length, accepted: 0, excludedThirdParty, excludedReasons, reason: "no_eligible_items" };
   }
 
   const save = await fetch(base + "/rest/v1/royalplus_news_items?on_conflict=canonical_url", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=representation" },
+    method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
     body: JSON.stringify(rows),
   });
   const body = await save.text();
   if (!save.ok) {
     await recordCheck("http_error", "Database upsert failed: " + body.slice(0, 700), save.status, blocks.length, rows.length);
-    return Response.json({ error: "Database upsert failed" }, { status: 502 });
+    return { source: policy.key, ok: false, error: "database_upsert_failed", httpStatus: save.status };
   }
   const returned = body ? JSON.parse(body) : [];
-
-  // Ajel's policy requires removed stories to be synchronized within 24 hours.
-  // Every currently-present RSS item has fetched_at refreshed by the upsert above.
-  const removalCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const reconcileResp = await fetch(
-    base + "/rest/v1/royalplus_news_items?feed_id=eq." + feed.id +
-      "&status=eq.published&fetched_at=lt." + encodeURIComponent(removalCutoff),
-    {
-      method: "PATCH",
-      headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=representation" },
+  let withdrawnHidden = 0;
+  if (policy.removalSyncHours !== null) {
+    const cutoff = new Date(Date.now() - policy.removalSyncHours * 3600000).toISOString();
+    const reconcile = await fetch(base + "/rest/v1/royalplus_news_items?feed_id=eq." + feed.id +
+      "&status=eq.published&fetched_at=lt." + encodeURIComponent(cutoff), {
+      method: "PATCH", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify({ status: "hidden", updated_at: new Date().toISOString() }),
-    },
-  );
-  if (!reconcileResp.ok) {
-    await recordCheck("http_error", "RSS upsert succeeded but withdrawn-item reconciliation failed: " + (await reconcileResp.text()).slice(0, 700), reconcileResp.status, blocks.length, rows.length);
-    return Response.json({ error: "Withdrawn-item reconciliation failed" }, { status: 502 });
+    });
+    if (!reconcile.ok) {
+      await recordCheck("http_error", "Upsert succeeded but withdrawal reconciliation failed: " + (await reconcile.text()).slice(0, 700), reconcile.status, blocks.length, rows.length);
+      return { source: policy.key, ok: false, error: "reconciliation_failed", httpStatus: reconcile.status };
+    }
+    const hidden = await reconcile.json();
+    withdrawnHidden = Array.isArray(hidden) ? hidden.length : 0;
   }
-  const hiddenRows = await reconcileResp.json();
-  const withdrawnHidden = Array.isArray(hiddenRows) ? hiddenRows.length : 0;
-
   const checkedAt = new Date().toISOString();
   await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
-    method: "PATCH",
-    headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
+    method: "PATCH", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ last_success_at: checkedAt, last_error: null }),
   });
-  await recordCheck(
-    "success",
-    "Ajel RSS parsed; images excluded pending item-level image rights; withdrawn RSS items hidden: " + withdrawnHidden,
-    rssResp.status,
-    blocks.length,
-    Array.isArray(returned) ? returned.length : rows.length,
-  );
+  await recordCheck("success", policy.kind === "alhurra"
+    ? "Original MBN Arabic RSS items imported; third-party wire material excluded; summaries marked as excerpts; all images excluded."
+    : "Ajel RSS parsed; images excluded pending item-level image rights; withdrawn stories synchronized within 24 hours.",
+    response.status, blocks.length, Array.isArray(returned) ? returned.length : rows.length);
+  return { source: policy.key, ok: true, received: blocks.length, accepted: rows.length,
+    upserted: Array.isArray(returned) ? returned.length : null, excludedThirdParty, excludedReasons, withdrawnHidden, imagesImported: 0 };
+}
 
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+  if (req.headers.get("apikey") !== PUBLISHABLE_KEY) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const base = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!base || !serviceKey) return Response.json({ error: "Server configuration missing" }, { status: 500 });
+  const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
+  const results = [];
+  for (const policy of SOURCE_POLICIES) results.push(await ingestSource(base, headers, policy));
+  const successCount = results.filter((r) => r.ok === true).length;
   return Response.json({
-    ok: true,
-    source: "Ajel Wire",
-    received: blocks.length,
-    accepted: rows.length,
-    upserted: Array.isArray(returned) ? returned.length : null,
-    withdrawnHidden,
-    attribution: feed.attribution_text || ATTRIBUTION,
-    imagesImported: 0,
-    categoryMapping: "news/economy/sports/lifestyle",
-    expiryHours: ITEM_TTL_HOURS,
-    removalSyncHours: 24,
+    ok: successCount > 0, sources: results,
+    activeSourceCount: results.filter((r) => r.ok === true && r.skipped !== true).length,
+    rightsPolicy: "Only exact server-allowlisted, verified and approved feeds; third-party MBN wire material and all images excluded.",
   });
 });
