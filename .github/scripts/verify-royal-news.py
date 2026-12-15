@@ -27,7 +27,7 @@ order = [NEWS.index(label) for label in ('label = t("أخبار"', 'label = t("�
 assert order == sorted(order), "ticker segments must run news, economy, sports and lifestyle"
 
 # Repository must match the actual normalized Supabase table, not the obsolete UI schema.
-for field in ("provider_name", "canonical_url", "image_attribution", "image_rights_status",
+for field in ("provider_name", "attribution_text", "canonical_url", "image_attribution", "image_rights_status",
               "image_reuse_allowed", "published_at", "expires_at"):
     assert field in REPO, f"Supabase field missing from app query: {field}"
 for predicate in ('"status=eq.published"', '"rights_status=in.(approved,public_domain)"', '"expires_at=gt.$expiry"'):
