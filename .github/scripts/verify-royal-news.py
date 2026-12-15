@@ -28,7 +28,7 @@ assert order == sorted(order), "ticker segments must run news, economy, sports a
 
 # Repository must match the actual normalized Supabase table, not the obsolete UI schema.
 for field in ("provider_name", "attribution_text", "canonical_url", "image_attribution", "image_rights_status",
-              "image_reuse_allowed", "published_at", "expires_at"):
+              "image_reuse_allowed", "country_code", "published_at", "expires_at"):
     assert field in REPO, f"Supabase field missing from app query: {field}"
 for predicate in ('"&status=eq.published"', '"&rights_status=in.(approved,public_domain)"', '"&expires_at=gt.$expiry"'):
     assert predicate in REPO, f"Required public filter missing: {predicate}"
@@ -46,6 +46,10 @@ assert "expires_at: expiresAt" in INGEST
 assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
 assert 'req.headers.get("apikey") !== PUBLISHABLE_KEY' in INGEST
 assert "claim_royalplus_news_feed_fetch" in INGEST
+assert 'detectCountryCode(title + " " + summary)' in INGEST
+assert 'countryCode = row.optString("country_code")' in REPO
+assert "newsGeographyRank" in NEWS
+assert '"SY" -> 0' in NEWS
 assert "MIN_FETCH_INTERVAL_SECONDS = 600" in INGEST
 assert "royalplus_news_source_checks" in INGEST
 assert "withdrawnHidden" in INGEST and "removalSyncHours: 24" in INGEST
