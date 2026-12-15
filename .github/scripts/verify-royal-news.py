@@ -66,11 +66,16 @@ hero = migration_root / "20261214064100_royalplus_news_hero_image_rotation.sql"
 permissions = migration_root / "20261214070000_royalplus_news_hero_read_only_permissions.sql"
 fetch_claim = migration_root / "20261215000000_royalplus_news_fetch_claim.sql"
 alhurra_feed = migration_root / "20261215042210_royalplus_news_alhurra_feed.sql"
+kurdistan_candidate = migration_root / "20261215042717_royalplus_news_kurdistan24_candidate.sql"
 assert catalog.is_file(), "base news catalog migration missing"
 assert hero.is_file() and permissions.is_file(), "hero image rights migrations missing"
 assert fetch_claim.is_file(), "server-side feed cooldown migration missing"
 assert alhurra_feed.is_file(), "Alhurra approved feed migration missing"
 assert "https://alhurra.com/feed" in alhurra_feed.read_text(encoding="utf-8")
+assert kurdistan_candidate.is_file(), "Sorani Kurdistan24 candidate migration missing"
+candidate_sql = kurdistan_candidate.read_text(encoding="utf-8").lower()
+assert "permission_required" in candidate_sql and "fetch_enabled=false" in candidate_sql
+assert "https://www.kurdistan24.net/ckb/rss.xml" in candidate_sql
 assert "claim_royalplus_news_feed_fetch" in fetch_claim.read_text(encoding="utf-8")
 hero_sql = hero.read_text(encoding="utf-8").lower()
 for field in ("image_rights_status", "image_reuse_allowed", "image_attribution", "expires_at"):
