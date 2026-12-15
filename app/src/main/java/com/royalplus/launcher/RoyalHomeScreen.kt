@@ -3369,7 +3369,7 @@ private fun RoyalAppManagementScreen(
 
 /** Slowly turning globe drawn with vector shapes: meridians, parallels and dotted landmasses. */
 @Composable
-private fun SpinningGlobe(modifier: Modifier, tint: Color) {
+internal fun SpinningGlobe(modifier: Modifier, tint: Color) {
     val transition = rememberInfiniteTransition(label = "globe")
     val spin by transition.animateFloat(
         initialValue = 0f,
