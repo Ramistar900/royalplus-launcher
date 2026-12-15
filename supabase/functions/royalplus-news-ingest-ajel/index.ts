@@ -1,9 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const FEED_URL = "https://ajel.sa/rss.xml";
+const PUBLISHABLE_KEY = "sb_publishable_rltTQCQ_SlGkj_eRecMVaQ_gu-Sw_bW";
 const ATTRIBUTION = "المصدر: صحيفة عاجل";
 const MAX_ITEMS = 60;
 const ITEM_TTL_HOURS = 48;
+const MIN_FETCH_INTERVAL_SECONDS = 600;
 
 function decodeXml(value: string): string {
   return value
@@ -23,7 +25,6 @@ function category(raw: string): string {
   if (/رياضة|sports/i.test(s)) return "sports";
   if (/اقتصاد|econom/i.test(s)) return "economy";
   if (/منوعات|مجتمع|ثقافة|culture|society|entertainment/i.test(s)) return "lifestyle";
-  // Local/world/general stories all map to the app's unified News section.
   return "news";
 }
 function safeDate(value: string): string | null {
@@ -34,47 +35,86 @@ function safeDate(value: string): string | null {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  const auth = req.headers.get("Authorization") || "";
-  const token = auth.replace(/^Bearer\s+/i, "");
-  if (!token) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  // This endpoint can be called by the public app, but it accepts no caller-supplied URL,
+  // article content, or database operation. The only action is a fixed Ajel RSS refresh.
+  if (req.headers.get("apikey") !== PUBLISHABLE_KEY) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const base = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   if (!base || !serviceKey) return Response.json({ error: "Server configuration missing" }, { status: 500 });
-
-  // Require a trusted administrator claim. No client-provided feed URL or SQL is accepted.
-  const userResp = await fetch(base + "/auth/v1/user", {
-    headers: { apikey: serviceKey, Authorization: "Bearer " + token },
-  });
-  if (!userResp.ok) return Response.json({ error: "Invalid session" }, { status: 401 });
-  const user = await userResp.json();
-  if (user?.app_metadata?.news_admin !== true) return Response.json({ error: "Forbidden" }, { status: 403 });
-
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
-  const feedResp = await fetch(base + "/rest/v1/royalplus_news_feeds?select=id,agency_id,provider_name,attribution_text,language_code,rights_status,feed_status,fetch_enabled&feed_url=eq." + encodeURIComponent(FEED_URL) + "&limit=1", { headers });
-  if (!feedResp.ok) return Response.json({ error: "Could not read feed configuration" }, { status: 502 });
-  const feeds = await feedResp.json();
-  const feed = feeds?.[0];
-  if (!feed || feed.feed_status !== "verified" || feed.rights_status !== "approved" || feed.fetch_enabled !== true || !feed.agency_id) {
-    return Response.json({ error: "Feed is not verified and enabled" }, { status: 409 });
+
+  // Atomic database claim prevents public callers from fetching the upstream feed more than
+  // once every 10 minutes, even when several devices open the screen simultaneously.
+  const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_feed_url: FEED_URL, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+  });
+  if (!claimResp.ok) return Response.json({ error: "Could not claim source refresh" }, { status: 502 });
+  const claimed = await claimResp.json();
+  const feed = Array.isArray(claimed) ? claimed[0] : null;
+  if (!feed) return Response.json({ ok: true, skipped: true, reason: "source refresh cooldown" });
+
+  const startedAt = Date.now();
+  const recordCheck = async (outcome: string, details: string, httpStatus: number | null, seen = 0, accepted = 0) => {
+    const checkedAt = new Date().toISOString();
+    await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
+      body: JSON.stringify({
+        feed_id: feed.id,
+        checked_at: checkedAt,
+        http_status: httpStatus,
+        response_ms: Date.now() - startedAt,
+        items_seen: seen,
+        items_inserted: accepted,
+        outcome,
+        details: details.slice(0, 1000),
+      }),
+    });
+    if (outcome !== "success") {
+      await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
+        body: JSON.stringify({ last_error: details.slice(0, 1000) }),
+      });
+    }
+  };
+
+  let rssResp: Response;
+  let xml: string;
+  try {
+    rssResp = await fetch(FEED_URL, {
+      headers: {
+        "User-Agent": "ROYALplus-News/1.0 (+https://ajel.sa/)",
+        "Accept": "application/rss+xml, application/xml, text/xml",
+      },
+    });
+    if (!rssResp.ok) {
+      await recordCheck("http_error", "RSS origin returned HTTP " + rssResp.status, rssResp.status);
+      return Response.json({ error: "RSS origin returned HTTP " + rssResp.status }, { status: 502 });
+    }
+    xml = await rssResp.text();
+  } catch (error) {
+    await recordCheck("timeout", String(error), null);
+    return Response.json({ error: "RSS origin request failed" }, { status: 502 });
   }
 
-  const startedAt = new Date();
-  const rssResp = await fetch(FEED_URL, {
-    headers: {
-      "User-Agent": "ROYALplus-News/1.0 (+https://ajel.sa/)",
-      "Accept": "application/rss+xml, application/xml, text/xml",
-    },
-  });
-  if (!rssResp.ok) return Response.json({ error: "RSS origin returned HTTP " + rssResp.status }, { status: 502 });
-  const xml = await rssResp.text();
   if (!/<rss\b/i.test(xml) || !/<channel\b/i.test(xml)) {
+    await recordCheck("parse_error", "Origin response is not valid RSS", rssResp.status);
     return Response.json({ error: "Origin response is not valid RSS" }, { status: 502 });
   }
 
   const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, MAX_ITEMS);
-  if (!blocks.length) return Response.json({ error: "RSS contains no items" }, { status: 502 });
+  if (!blocks.length) {
+    await recordCheck("parse_error", "RSS contains no items", rssResp.status);
+    return Response.json({ error: "RSS contains no items" }, { status: 502 });
+  }
 
+  const now = new Date();
   const rows = [];
   for (const match of blocks) {
     const item = match[1];
@@ -86,7 +126,7 @@ Deno.serve(async (req: Request) => {
     const published = safeDate(tag(item, "pubDate"));
     if (!title || !canonical) continue;
 
-    const publishedDate = published ? new Date(published) : startedAt;
+    const publishedDate = published ? new Date(published) : now;
     const expiresAt = new Date(publishedDate.getTime() + ITEM_TTL_HOURS * 60 * 60 * 1000).toISOString();
     rows.push({
       agency_id: feed.agency_id,
@@ -100,12 +140,12 @@ Deno.serve(async (req: Request) => {
       language_code: feed.language_code || "ar",
       category: category(tag(item, "category")),
       country_code: "SA",
-      published_at: published || startedAt.toISOString(),
-      fetched_at: new Date().toISOString(),
+      published_at: published || now.toISOString(),
+      fetched_at: now.toISOString(),
       status: "published",
       priority: "normal",
       is_featured: false,
-      ticker_eligible_at: new Date().toISOString(),
+      ticker_eligible_at: now.toISOString(),
       expires_at: expiresAt,
       attribution_text: feed.attribution_text || ATTRIBUTION,
       rights_status: "approved",
@@ -119,7 +159,10 @@ Deno.serve(async (req: Request) => {
       },
     });
   }
-  if (!rows.length) return Response.json({ error: "No valid RSS items after validation" }, { status: 502 });
+  if (!rows.length) {
+    await recordCheck("parse_error", "No valid RSS items after URL validation", rssResp.status, blocks.length);
+    return Response.json({ error: "No valid RSS items after validation" }, { status: 502 });
+  }
 
   const save = await fetch(base + "/rest/v1/royalplus_news_items?on_conflict=canonical_url", {
     method: "POST",
@@ -127,29 +170,19 @@ Deno.serve(async (req: Request) => {
     body: JSON.stringify(rows),
   });
   const body = await save.text();
-  if (!save.ok) return Response.json({ error: "Database upsert failed", detail: body.slice(0, 500) }, { status: 502 });
+  if (!save.ok) {
+    await recordCheck("http_error", "Database upsert failed: " + body.slice(0, 700), save.status, blocks.length, rows.length);
+    return Response.json({ error: "Database upsert failed" }, { status: 502 });
+  }
   const returned = body ? JSON.parse(body) : [];
 
   const checkedAt = new Date().toISOString();
   await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
     method: "PATCH",
     headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
-    body: JSON.stringify({ last_checked_at: checkedAt, last_success_at: checkedAt, last_error: null }),
+    body: JSON.stringify({ last_success_at: checkedAt, last_error: null }),
   });
-  await fetch(base + "/rest/v1/royalplus_news_source_checks", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" },
-    body: JSON.stringify({
-      feed_id: feed.id,
-      checked_at: checkedAt,
-      http_status: rssResp.status,
-      response_ms: Date.now() - startedAt.getTime(),
-      items_seen: blocks.length,
-      items_inserted: Array.isArray(returned) ? returned.length : 0,
-      outcome: "success",
-      details: "Ajel RSS parsed; image URLs intentionally excluded pending item-level image rights.",
-    }),
-  });
+  await recordCheck("success", "Ajel RSS parsed; image URLs excluded pending item-level image rights.", rssResp.status, blocks.length, Array.isArray(returned) ? returned.length : rows.length);
 
   return Response.json({
     ok: true,
@@ -157,7 +190,7 @@ Deno.serve(async (req: Request) => {
     received: blocks.length,
     accepted: rows.length,
     upserted: Array.isArray(returned) ? returned.length : null,
-    attribution: ATTRIBUTION,
+    attribution: feed.attribution_text || ATTRIBUTION,
     imagesImported: 0,
     categoryMapping: "news/economy/sports/lifestyle",
     expiryHours: ITEM_TTL_HOURS,
