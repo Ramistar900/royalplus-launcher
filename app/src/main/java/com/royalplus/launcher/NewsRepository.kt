@@ -58,7 +58,8 @@ internal data class NewsFeed(val items: List<NewsItem>, val isSample: Boolean)
 /**
  * Reads the normalized, rights-filtered news records from the existing Supabase schema.
  * This client uses only the public publishable key and can read published, approved,
- * unexpired records through the database's RLS policies.
+ * unexpired records through the database's RLS policies. It deliberately returns an empty feed
+ * on a successful empty response; the UI must never substitute invented sample headlines.
  */
 internal object NewsRepository {
     private const val SUPABASE_URL = "https://ymujjcdsdclptbpgckll.supabase.co"
