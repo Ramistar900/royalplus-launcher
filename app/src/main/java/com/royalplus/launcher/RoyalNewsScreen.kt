@@ -446,11 +446,12 @@ private fun NewsSlide(item: NewsItem?, liveLabel: String, onOpen: (NewsItem) -> 
 private fun NewsMedia(url: String?, seed: Int, modifier: Modifier = Modifier) {
     val colors = PlaceholderGradients[(seed and Int.MAX_VALUE) % PlaceholderGradients.size]
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = url) {
-        value = if (url == null || url.startsWith("sample://")) {
+        val loaded = if (url == null || url.startsWith("sample://")) {
             null
         } else {
             withContext(Dispatchers.IO) { runCatching { NewsRepository.loadBitmap(url) }.getOrNull() }
         }
+        value = loaded
     }
     Box(modifier = modifier.background(Brush.linearGradient(colors))) {
         bitmap?.let { loaded ->
