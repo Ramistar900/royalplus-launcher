@@ -7,7 +7,7 @@ const SOURCE_POLICIES = [
   { url: "https://ajel.sa/rss.xml", host: "ajel.sa", key: "AJEL_WIRE", ttlHours: 48, removalSyncHours: 24, kind: "ajel" },
   { url: "https://alhurra.com/feed", host: "alhurra.com", key: "ALHURRA", ttlHours: 48, removalSyncHours: null, kind: "alhurra" },
 ] as const;
-const MBN_NOTICE = "© 2025 Middle East Broadcasting Networks, Inc. Republishing authorized by MBN.";
+const MBN_NOTICE = "حقوق الطبع محفوظة لشبكة الشرق الأوسط للإرسال 2015. إعادة النشر تمت بموافقة شبكة الشرق الأوسط للإرسال.";
 const THIRD_PARTY = /رويترز|فرانس\s*برس|فرانس-برس|وكالة\s+الأنباء\s+الفرنسية|أسوشيتد\s*برس|اسوشيتد\s*برس|reuters|associated\s+press|\bAFP\b|\bAP\b|itar[- ]tass/i;
 
 function decodeXml(value: string): string {
@@ -67,6 +67,7 @@ function detectCountryCode(value: string): string | null {
 }
 function alhurraScreen(item: string): string {
   const creator = tag(item, "dc:creator");
+  if (!creator) return "missing_author";
   if (THIRD_PARTY.test(creator)) return "third_party_byline";
   const content = rawTag(item, "content:encoded")
     .replace(/<figure[\s\S]*?<\/figure>/gi, " ")
