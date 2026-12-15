@@ -49,6 +49,7 @@ internal data class NewsItem(
     val imageUrl: String?,
     val imageCredit: String,
     val imageAllowed: Boolean,
+    val countryCode: String?,
     val publishedAtMillis: Long,
     val expiresAtMillis: Long
 )
@@ -67,7 +68,7 @@ internal object NewsRepository {
     private const val TABLE = "royalplus_news_items"
     private const val SELECT =
         "title,summary,provider_name,attribution_text,canonical_url,category,priority,image_url," +
-            "image_attribution,image_rights_status,image_reuse_allowed,published_at,expires_at"
+            "image_attribution,image_rights_status,image_reuse_allowed,country_code,published_at,expires_at"
 
     fun loadFeed(nowMillis: Long, limit: Int = 60): NewsFeed {
         // Refresh the fixed, allow-listed source first. The server enforces a 10-minute
@@ -169,6 +170,7 @@ internal object NewsRepository {
                 imageUrl = imageUrl,
                 imageCredit = row.optString("image_attribution").trim(),
                 imageAllowed = imageUrl != null,
+                countryCode = row.optString("country_code").trim().takeIf { it.isNotEmpty() && it != "null" },
                 publishedAtMillis = publishedAt,
                 expiresAtMillis = expiresAt
             )
