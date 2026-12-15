@@ -66,7 +66,7 @@ internal object NewsRepository {
     private const val PUBLISHABLE_KEY = "sb_publishable_rltTQCQ_SlGkj_eRecMVaQ_gu-Sw_bW"
     private const val TABLE = "royalplus_news_items"
     private const val SELECT =
-        "title,summary,provider_name,canonical_url,category,priority,image_url," +
+        "title,summary,provider_name,attribution_text,canonical_url,category,priority,image_url," +
             "image_attribution,image_rights_status,image_reuse_allowed,published_at,expires_at"
 
     fun loadFeed(nowMillis: Long, limit: Int = 60): NewsFeed {
@@ -121,7 +121,7 @@ internal object NewsRepository {
             val row = array.optJSONObject(i) ?: continue
             val sourceUrl = row.optString("canonical_url")
             val title = row.optString("title").trim()
-            val sourceName = row.optString("provider_name").trim()
+            val sourceName = row.optString("attribution_text").trim().ifEmpty { row.optString("provider_name").trim() }
             val category = NewsCategory.fromKey(row.optString("category")) ?: continue
             val publishedAt = parseTimestamp(row.optString("published_at"))
             val expiresAt = parseTimestamp(row.optString("expires_at"))
