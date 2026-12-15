@@ -81,7 +81,7 @@ private val NewsBlue = Color(0xFF4E8CFF)
 private const val URGENT_WINDOW_MS = 15 * 60_000L   // "عاجل" stays in the lead for 15 minutes
 private const val NOW_WINDOW_MS = 30 * 60_000L      // "الآن" stays in the lead for 30 minutes
 private const val SLIDE_INTERVAL_MS = 10_000L       // image changes every 10 seconds
-private const val TICKER_PASS_MS = 24_000           // one full pass of a ticker segment (RAMI TV timing)
+private const val TICKER_PASS_MS = 60_000           // one full pass of a ticker segment (RAMI TV timing)
 private const val REFRESH_MS = 120_000L             // pull new items from the server every 2 minutes
 private const val CLOCK_TICK_MS = 30_000L
 private const val FRESHNESS_WINDOW_MS = 60 * 60_000L
@@ -604,7 +604,7 @@ private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, m
             modifier = Modifier
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
                 .onSizeChanged { textPx = it.width }
-                .offset { IntOffset((-textPx + progress * (boxPx + textPx)).roundToInt(), 0) }
+                .offset { IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0) }
         )
     }
 }
