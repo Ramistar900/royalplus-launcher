@@ -54,6 +54,9 @@ jobs:
 
       - name: Verify economy dashboard wiring
         run: python3 .github/scripts/verify-royal-economy.py
+
+      - name: Verify news center wiring
+        run: python3 .github/scripts/verify-royal-news.py
       - name: Verify live economy provider connectivity and payload freshness
         timeout-minutes: 4
         run: python3 .github/scripts/test-royal-economy-live.py

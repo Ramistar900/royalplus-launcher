@@ -10,15 +10,15 @@ GRADLE = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/build-apk.yml").read_text(encoding="utf-8")
 
 assert "LauncherDestination.FILES -> RoyalFileManagerScreen" in HOME
-assert "List(11) { FocusRequester() }" in HOME
+assert "List(12) { FocusRequester() }" in HOME
 sidebar = HOME[HOME.index("private fun RoyalSidePanel("):HOME.index("private fun StatusIcon(")]
 for forbidden in ('"مسلم"', '"اختصاراتي"', "LauncherDestination.MUSLIM", "LauncherDestination.SHORTCUTS"):
     assert forbidden not in sidebar, f"Hidden sidebar item returned: {forbidden}"
 assert "labels[3], null, selectedDestination == LauncherDestination.SCREEN_CAST" in sidebar
 assert "iconRes = R.drawable.royal_screen_cast" in sidebar
 assert "LauncherDestination.SCREEN_CAST -> RoyalCastScreen" in HOME
-assert "labels[10], Icons.Rounded.Apps" in sidebar
-assert "labels[11]" not in sidebar
+assert "labels[11], Icons.Rounded.Apps" in sidebar
+assert "labels[12]" not in sidebar
 assert "Icons.Rounded.Settings" not in sidebar
 assert "R.drawable.royal_settings_luxe" not in sidebar
 assert "sinjarLogo = true" in sidebar and '"Sinjar\\nTV"' in HOME
