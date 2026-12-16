@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,14 +44,16 @@ private const val TICKER_PASS_MS = 24_000 // one full pass of a ticker segment (
 
 internal data class TickerSegment(val label: String, val text: String)
 
+/** Logo height rule shared by every RAMI strip. */
+internal fun royalBrandLogoHeight(screenHeightDp: Int): Dp = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
+
 /**
  * RAMI TV-style logo in the bottom-right corner, directly above the ticker.
  * Its height follows the screen height. "Start" is the right edge in RTL, so the alignment is picked per direction.
  */
 @Composable
 internal fun RoyalBrandLogo(drawableRes: Int) {
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val logoHeight = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
+    val logoHeight = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp)
     val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
         Image(

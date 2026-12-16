@@ -57,11 +57,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -754,6 +756,32 @@ internal fun RoyalSportsScreen(language: String) {
         }
     }
 
+    // Bottom RAMI strip: logo + scrolling ticker of today's fixtures, grouped by state.
+    val stripReserve = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp) + 78.dp
+    val sportsItems = loaded?.fixtures.orEmpty()
+    fun fixtureLine(fixture: RoyalSportsFixture, withScore: Boolean): String =
+        if (withScore) {
+            "${fixture.homeTeam} ${fixture.homeGoals ?: "-"} - ${fixture.awayGoals ?: "-"} ${fixture.awayTeam}"
+        } else {
+            "${formatFixtureTime(fixture.date, arabic, turkish)}  ${fixture.homeTeam} - ${fixture.awayTeam}"
+        }
+    val liveLabel = when { arabic -> "مباشر"; turkish -> "Canlı"; else -> "Live" }
+    val upcomingLabel = when { arabic -> "القادمة"; turkish -> "Yaklaşan"; else -> "Upcoming" }
+    val resultsLabel = when { arabic -> "النتائج"; turkish -> "Sonuçlar"; else -> "Results" }
+    val sportsSegments = listOf(
+        TickerSegment(liveLabel, sportsItems.filter { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.LIVE }
+            .take(30).joinToString(TICKER_SEPARATOR) { fixtureLine(it, true) }),
+        TickerSegment(upcomingLabel, sportsItems.filter { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.NOT_STARTED }
+            .sortedBy { it.date }.take(30).joinToString(TICKER_SEPARATOR) { fixtureLine(it, false) }),
+        TickerSegment(resultsLabel, sportsItems.filter { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.PLAYED }
+            .sortedByDescending { it.date }.take(30).joinToString(TICKER_SEPARATOR) { fixtureLine(it, true) })
+    ).filter { it.text.isNotEmpty() }
+    val sportsEmpty = when {
+        arabic -> "لا توجد مباريات حالياً"
+        turkish -> "Şu anda maç yok"
+        else -> "No matches right now"
+    }
+
     CompositionLocalProvider(
         LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
     ) {
@@ -774,7 +802,7 @@ internal fun RoyalSportsScreen(language: String) {
                 )
             } else {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)
+                modifier = Modifier.fillMaxSize().padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp + stripReserve)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -978,6 +1006,16 @@ internal fun RoyalSportsScreen(language: String) {
                     }
                 }
             }
+            }
+            if (selectedFixture == null) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                ) {
+                    RoyalBrandLogo(R.drawable.royal_sports_brand_logo)
+                    RoyalStripTicker(segments = sportsSegments, emptyText = sportsEmpty)
+                }
             }
             if (showFavoritesDialog && selectedFixture == null) {
                 SportsFavoritesDialog(
