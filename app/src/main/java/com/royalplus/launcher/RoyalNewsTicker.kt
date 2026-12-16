@@ -90,7 +90,7 @@ private fun TickerText(
     modifier: Modifier
 ) {
     var boxPx by remember(text) { mutableStateOf(0) }
-    var textPx by remember(text) { mutableIntStateOf(0) }
+    var textPx by remember(text) { mutableStateOf(0) }
     Box(
         modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
         contentAlignment = Alignment.CenterStart
