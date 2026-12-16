@@ -1013,7 +1013,7 @@ internal fun RoyalSportsScreen(language: String) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 ) {
-                    RoyalBrandLogo(R.drawable.royal_sports_brand_logo)
+                    RoyalWriteLogo(R.drawable.royal_sports_brand_base, R.drawable.royal_sports_brand_word, 0.0008f, 0.6695f)
                     RoyalStripTicker(segments = sportsSegments, emptyText = sportsEmpty)
                 }
             }

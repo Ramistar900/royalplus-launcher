@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -136,3 +139,46 @@ private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, m
     }
 }
 
+
+/**
+ * RAMI logo whose word is written in and out. The word is revealed from its right end over
+ * 2.5 seconds, stays for 10 seconds, then is written again. The word fractions are measured
+ * from the artwork (left and right edge of the word as a share of the logo width).
+ */
+@Composable
+internal fun RoyalWriteLogo(baseRes: Int, wordRes: Int, wordLeft: Float, wordRight: Float) {
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(durationMillis = 2_500, easing = LinearEasing))
+            delay(10_000)
+        }
+    }
+    val logoHeight = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp)
+    val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
+        // Same aspect ratio as the artwork, so the word fractions line up exactly.
+        Box(modifier = Modifier.height(logoHeight).aspectRatio(1280f / 624f)) {
+            Image(
+                painter = painterResource(baseRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            Image(
+                painter = painterResource(wordRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    val start = size.width * wordLeft
+                    val end = size.width * wordRight
+                    val edge = end - (end - start) * reveal.value
+                    clipRect(left = edge, top = 0f, right = size.width, bottom = size.height) {
+                        this@drawWithContent.drawContent()
+                    }
+                }
+            )
+        }
+    }
+}
