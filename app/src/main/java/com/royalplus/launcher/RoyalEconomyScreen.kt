@@ -87,6 +87,15 @@ internal fun RoyalEconomyScreen(language: String) {
         else -> ar
     }
     val clock = remember { SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date()) }
+    val marketLine = (live?.commodities.orEmpty() + live?.forex.orEmpty() + live?.syria.orEmpty())
+        .joinToString(TICKER_SEPARATOR) { "${it.name}: ${it.value} ${it.change}" }
+    val calendarLine = live?.calendar.orEmpty()
+        .joinToString(TICKER_SEPARATOR) { "${it.time} ${it.region}: ${it.title}" }
+    val tickerSegments = listOf(
+        TickerSegment(t("السلع والعملات", "Commodities & FX", "Emtia ve döviz"), marketLine),
+        TickerSegment(t("التقويم الاقتصادي", "Economic calendar", "Ekonomik takvim"), calendarLine)
+    ).filter { it.text.isNotEmpty() }
+    val tickerEmpty = t("لا توجد بيانات اقتصادية مؤكدة حالياً", "No confirmed economic data right now", "Şu anda doğrulanmış ekonomik veri yok")
 
     Box(
         modifier = Modifier
@@ -96,9 +105,10 @@ internal fun RoyalEconomyScreen(language: String) {
     ) {
         // Keep every dashboard section reachable on TV and smaller displays.
         // The previous fixed-height column clipped everything below CountryEconomyPanel.
+        Column(modifier = Modifier.fillMaxSize()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
         ) {
             EconomyTopBar(
                 clock = clock,
@@ -151,6 +161,16 @@ internal fun RoyalEconomyScreen(language: String) {
                 source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
             )
+        }
+        // Same bottom strip as the news center: logo at the bottom-right, then the scrolling ticker.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            RoyalBrandLogo(R.drawable.royal_economy_brand_logo)
+            RoyalStripTicker(segments = tickerSegments, emptyText = tickerEmpty)
+        }
         }
     }
 }

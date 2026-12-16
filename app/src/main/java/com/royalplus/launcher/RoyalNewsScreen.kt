@@ -84,7 +84,6 @@ private val NewsBlue = Color(0xFF4E8CFF)
 private const val URGENT_WINDOW_MS = 15 * 60_000L   // "عاجل" stays in the lead for 15 minutes
 private const val NOW_WINDOW_MS = 30 * 60_000L      // "الآن" stays in the lead for 30 minutes
 private const val SLIDE_INTERVAL_MS = 10_000L       // image changes every 10 seconds
-private const val TICKER_PASS_MS = 24_000           // one full pass of a ticker segment (RAMI TV timing)
 private const val REFRESH_MS = 120_000L             // pull new items from the server every 2 minutes
 private const val CLOCK_TICK_MS = 30_000L
 private const val FRESHNESS_WINDOW_MS = 60 * 60_000L
@@ -96,7 +95,6 @@ private val PlaceholderGradients = listOf(
     listOf(Color(0xFF26423F), Color(0xFF1E2A44))
 )
 
-private data class TickerSegment(val label: String, val text: String)
 
 /**
  * News center layout.
@@ -253,29 +251,10 @@ internal fun RoyalNewsScreen(language: String) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                NewsBrandLogo()
-                NewsTicker(segments = segments, emptyText = empty)
+                RoyalBrandLogo(R.drawable.royal_news_brand_logo)
+                RoyalStripTicker(segments = segments, emptyText = empty)
             }
         }
-    }
-}
-
-/**
- * RAMI TV logo in the bottom-right corner, directly above the ticker.
- * Its height follows the screen height. "Start" is the right edge in RTL, so the alignment is picked per direction.
- */
-@Composable
-private fun NewsBrandLogo() {
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val logoHeight = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
-    val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
-        Image(
-            painter = painterResource(R.drawable.royal_news_brand_logo),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.height(logoHeight)
-        )
     }
 }
 
@@ -294,7 +273,6 @@ private fun openUrl(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
-private const val TICKER_SEPARATOR = "     •     "
 
 @Composable
 private fun NewsTopBar(
@@ -564,77 +542,6 @@ private fun CategoryPanel(
             }
             Spacer(Modifier.height(6.dp))
         }
-    }
-}
-
-/**
- * Bottom strip, same as the RAMI TV broadcast bar. Each segment travels once across the bar,
- * then the next segment starts: news, economy, sports and lifestyle, then news again.
- */
-@Composable
-private fun NewsTicker(segments: List<TickerSegment>, emptyText: String) {
-    val latest by rememberUpdatedState(segments)
-    var segment by remember { mutableStateOf(0) }
-    val progress = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        var index = 0
-        while (true) {
-            if (latest.isEmpty()) {
-                delay(1_000)
-                continue
-            }
-            index %= latest.size
-            progress.snapTo(0f)
-            segment = index
-            progress.animateTo(1f, tween(durationMillis = TICKER_PASS_MS, easing = LinearEasing))
-            index = (index + 1) % latest.size.coerceAtLeast(1)
-        }
-    }
-
-    val current = if (segments.isEmpty()) {
-        emptyText
-    } else {
-        segments[segment % segments.size].let { "${it.label}     ${it.text}" }
-    }
-
-    Box(modifier = Modifier.fillMaxWidth().height(64.dp).clipToBounds()) {
-        Image(
-            painter = painterResource(R.drawable.royal_news_strip_bar),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
-        )
-        ScrollingTicker(
-            text = current,
-            progress = progress.value,
-            fontSize = 22.sp,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
-        )
-    }
-}
-
-/** Text that travels from the left edge of the bar to the right edge (same formula as RAMI TV). */
-@Composable
-private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, modifier: Modifier) {
-    var boxPx by remember { mutableStateOf(0) }
-    var textPx by remember { mutableStateOf(0) }
-    Box(
-        modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = fontSize,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .onSizeChanged { textPx = it.width }
-                .offset { IntOffset((-textPx + progress * (boxPx + textPx)).roundToInt(), 0) }
-        )
     }
 }
 

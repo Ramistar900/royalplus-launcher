@@ -8,7 +8,7 @@ HOME = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalHomeScreen.kt").re
 # Screen entry point and placeholder rule.
 assert "internal fun RoyalNewsScreen(language: String)" in NEWS
 assert "PlaceholderGradients" in NEWS
-assert "royal_news_brand_logo" in NEWS and "NewsBrandLogo()" in NEWS, "RAMI logo must sit above the ticker"
+assert "royal_news_brand_logo" in NEWS and "RoyalBrandLogo(R.drawable.royal_news_brand_logo)" in NEWS, "RAMI logo must sit above the ticker"
 assert "SpinningGlobe(" in NEWS and "Icons.Rounded.Public, contentDescription = null, tint = NewsBlue" not in NEWS, "top bar globe must spin"
 assert 'title = t("الأخبار"' in NEWS
 
@@ -21,7 +21,9 @@ for brand in BRANDS:
 # Timing rules from the approved spec.
 assert "SLIDE_INTERVAL_MS = 10_000L" in NEWS, "images must change every 10 seconds"
 assert "URGENT_WINDOW_MS" in NEWS and "NOW_WINDOW_MS" in NEWS, "priority windows missing"
-assert "TICKER_PASS_MS = 24_000" in NEWS
+SHARED = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalStripTicker.kt").read_text(encoding="utf-8")
+assert "TICKER_PASS_MS = 24_000" in SHARED
+assert "RoyalStripTicker(" in NEWS and "RoyalStripTicker(" in SHARED
 assert "slideIndex = (slideIndex + 1) % slides.size" in NEWS, "slides must loop back to the first"
 
 # Rotating images: only authorized, unexpired items.

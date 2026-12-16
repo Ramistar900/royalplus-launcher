@@ -139,7 +139,12 @@ def check_brent():
     positive_number(data.get("priceUsd"), "Brent priceUsd")
     assert data.get("quoteStatus") in {"current", "last-available-close"}, "Brent quoteStatus missing/unrecognized"
     assert data.get("quoteType") in {"live", "intraday", "settled", "delayed"}, "Brent quoteType missing/unrecognized"
-    parse_time(data.get("observedAt"), "Brent observedAt")
+    # The provider may omit observedAt for a previous close; the app then shows the session date instead.
+    if isinstance(data.get("observedAt"), str) and data["observedAt"].strip():
+        parse_time(data.get("observedAt"), "Brent observedAt")
+    else:
+        assert data.get("quoteStatus") == "last-available-close", "Brent observedAt missing on a live quote"
+        parse_time(data.get("sessionDate"), "Brent sessionDate")
     if data["quoteStatus"] == "last-available-close":
         assert data.get("staleReason") or data.get("quoteType") == "settled", "Brent previous close must carry an explicit stale reason"
     print(f"PASS UKOilWatch Brent: {data['quoteStatus']} / {data['quoteType']} / session {data.get('sessionDate')}.")
