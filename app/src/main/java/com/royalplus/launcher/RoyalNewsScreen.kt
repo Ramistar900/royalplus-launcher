@@ -3,9 +3,6 @@ package com.royalplus.launcher
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,10 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -38,30 +33,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -81,7 +69,6 @@ private val NewsBlue = Color(0xFF4E8CFF)
 private const val URGENT_WINDOW_MS = 15 * 60_000L   // "عاجل" stays in the lead for 15 minutes
 private const val NOW_WINDOW_MS = 30 * 60_000L      // "الآن" stays in the lead for 30 minutes
 private const val SLIDE_INTERVAL_MS = 10_000L       // image changes every 10 seconds
-private const val TICKER_PASS_MS = 60_000           // one full pass of a ticker segment (RAMI TV timing)
 private const val REFRESH_MS = 120_000L             // pull new items from the server every 2 minutes
 private const val CLOCK_TICK_MS = 30_000L
 private const val FRESHNESS_WINDOW_MS = 60 * 60_000L
@@ -93,14 +80,12 @@ private val PlaceholderGradients = listOf(
     listOf(Color(0xFF26423F), Color(0xFF1E2A44))
 )
 
-private data class TickerSegment(val label: String, val text: String)
-
 /**
  * News center layout.
  *
  * Images rotate every 10 seconds, only for items with authorized, unexpired images.
  * The lead story follows priority (urgent, then "now") and then joins the ticker.
- * The ticker cycles: news, economy, sports and lifestyle, then back to news.
+ * The news ticker contains only general/political news and lifestyle; economy and sports have separate destinations.
  */
 @Composable
 internal fun RoyalNewsScreen(language: String) {
@@ -177,23 +162,8 @@ internal fun RoyalNewsScreen(language: String) {
     }
     val currentSlide = slides.getOrNull(slideIndex)
 
-    val tickerItems = remember(active, lead) { active.filter { it != lead }.sortedWith(newsGeographyComparator()) }
-    val segments = remember(tickerItems) {
-        listOf(
-            TickerSegment(
-                label = t("أخبار", "News", "Haberler"),
-                text = tickerItems.filter { it.category == NewsCategory.NEWS }.joinToString(TICKER_SEPARATOR) { "${it.sourceName}: ${it.title}" }
-            ),
-            TickerSegment(
-                label = t("اقتصاد", "Economy", "Ekonomi"),
-                text = tickerItems.filter { it.category == NewsCategory.ECONOMY }.joinToString(TICKER_SEPARATOR) { "${it.sourceName}: ${it.title}" }
-            ),
-            TickerSegment(
-                label = t("الرياضة والمنوعات", "Sports & lifestyle", "Spor ve magazin"),
-                text = tickerItems.filter { it.category == NewsCategory.SPORTS || it.category == NewsCategory.LIFESTYLE }
-                    .joinToString(TICKER_SEPARATOR) { "${it.sourceName}: ${it.title}" }
-            )
-        ).filter { it.text.isNotEmpty() }
+    val tickerItems = remember(active, lead) {
+        active.filter { it != lead }.sortedWith(newsGeographyComparator())
     }
 
     val empty = t("لا توجد أخبار حالياً", "No news right now", "Şu anda haber yok")
@@ -245,7 +215,7 @@ internal fun RoyalNewsScreen(language: String) {
                     modifier = Modifier.weight(1f)
                 )
             }
-            NewsTicker(segments = segments, emptyText = empty)
+            RoyalNewsTicker(items = tickerItems, channel = NewsTickerChannel.NEWS, label = t("أخبار", "News", "Haberler"), emptyText = empty)
         }
     }
 }
@@ -272,8 +242,6 @@ private fun priorityLead(active: List<NewsItem>, now: Long): NewsItem? {
 private fun openUrl(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
-
-private const val TICKER_SEPARATOR = "     •     "
 
 @Composable
 private fun NewsTopBar(
@@ -543,77 +511,6 @@ private fun CategoryPanel(
             }
             Spacer(Modifier.height(6.dp))
         }
-    }
-}
-
-/**
- * Bottom strip, same as the RAMI TV broadcast bar. Each segment travels once across the bar,
- * then the next segment starts: news, economy, sports and lifestyle, then news again.
- */
-@Composable
-private fun NewsTicker(segments: List<TickerSegment>, emptyText: String) {
-    val latest by rememberUpdatedState(segments)
-    var segment by remember { mutableStateOf(0) }
-    val progress = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        var index = 0
-        while (true) {
-            if (latest.isEmpty()) {
-                delay(1_000)
-                continue
-            }
-            index %= latest.size
-            progress.snapTo(0f)
-            segment = index
-            progress.animateTo(1f, tween(durationMillis = TICKER_PASS_MS, easing = LinearEasing))
-            index = (index + 1) % latest.size.coerceAtLeast(1)
-        }
-    }
-
-    val current = if (segments.isEmpty()) {
-        emptyText
-    } else {
-        segments[segment % segments.size].let { "${it.label}     ${it.text}" }
-    }
-
-    Box(modifier = Modifier.fillMaxWidth().height(64.dp).clipToBounds()) {
-        Image(
-            painter = painterResource(R.drawable.royal_news_strip_bar),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
-        )
-        ScrollingTicker(
-            text = current,
-            progress = progress.value,
-            fontSize = 22.sp,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
-        )
-    }
-}
-
-/** Text that travels from the left edge of the bar to the right edge (same formula as RAMI TV). */
-@Composable
-private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, modifier: Modifier) {
-    var boxPx by remember { mutableStateOf(0) }
-    var textPx by remember { mutableStateOf(0) }
-    Box(
-        modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = fontSize,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                .onSizeChanged { textPx = it.width }
-                .offset { IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0) }
-        )
     }
 }
 
