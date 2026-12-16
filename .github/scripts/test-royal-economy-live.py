@@ -139,7 +139,18 @@ def check_brent():
     positive_number(data.get("priceUsd"), "Brent priceUsd")
     assert data.get("quoteStatus") in {"current", "last-available-close"}, "Brent quoteStatus missing/unrecognized"
     assert data.get("quoteType") in {"live", "intraday", "settled", "delayed"}, "Brent quoteType missing/unrecognized"
-    parse_time(data.get("observedAt"), "Brent observedAt")
+    previous_close = data.get("quoteStatus") == "last-available-close" or data.get("quoteType") == "settled"
+    observed_at = data.get("observedAt")
+    if observed_at:
+        parse_time(observed_at, "Brent observedAt")
+    else:
+        # A settled/previous-close response may omit the exact observation timestamp.
+        # In that case require its explicit sessionDate and keep it labelled as a close;
+        # never accept an untimestamped live/intraday quote.
+        assert previous_close, "Brent live/intraday quote requires observedAt"
+        session = parse_time(data.get("sessionDate"), "Brent sessionDate", allow_future=True)
+        session_age_days = (datetime.now(timezone.utc) - session.astimezone(timezone.utc)).total_seconds() / 86400
+        assert -1 <= session_age_days <= 10, f"Brent sessionDate is stale or invalid: {session_age_days:.1f} days"
     if data["quoteStatus"] == "last-available-close":
         assert data.get("staleReason") or data.get("quoteType") == "settled", "Brent previous close must carry an explicit stale reason"
     print(f"PASS UKOilWatch Brent: {data['quoteStatus']} / {data['quoteType']} / session {data.get('sessionDate')}.")
