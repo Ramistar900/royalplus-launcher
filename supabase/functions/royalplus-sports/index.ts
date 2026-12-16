@@ -1161,7 +1161,7 @@ Deno.serve(async (req: Request) => {
   const cacheKey = resource === "standings"
     ? `standings:provider-v7:${canonicalQuery}`
     : resource === "fixtures"
-    ? `fixtures:espn-v1:${view || "default"}:${canonicalQuery}`
+    ? `fixtures:espn-v2:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
   if (cacheKey.length > 512) {
     return json({ error: "query_too_large" }, 400);
