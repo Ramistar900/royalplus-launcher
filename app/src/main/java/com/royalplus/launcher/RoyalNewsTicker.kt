@@ -89,7 +89,7 @@ private fun TickerText(
     progress: Float,
     modifier: Modifier
 ) {
-    var boxPx by remember(text) { mutableStateOf(0) }
+    var boxPx by remember(text) { mutableStateOf<Int>(0) }
     var textPx by remember(text) { mutableStateOf(0) }
     Box(
         modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
