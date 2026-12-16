@@ -84,7 +84,7 @@ private val PlaceholderGradients = listOf(
  * News center layout.
  *
  * Images rotate every 10 seconds, only for items with authorized, unexpired images.
- * The lead story follows priority (urgent, then "now") and then joins the ticker.
+ * The lead story stays in the story card; the ticker shows only general/political and lifestyle headlines.
  * The news ticker contains only general/political news and lifestyle; economy and sports have separate destinations.
  */
 @Composable
