@@ -11,14 +11,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -74,17 +75,11 @@ internal fun RoyalNewsTicker(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize()
         )
-        var boxPx = 0
-        var textPx = 0
-        androidx.compose.runtime.key(message) {
-            TickerText(
-                text = message,
-                progress = progress.value,
-                onBoxWidth = { boxPx = it },
-                onTextWidth = { textPx = it },
-                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
-            )
-        }
+        TickerText(
+            text = message,
+            progress = progress.value,
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
+        )
     }
 }
 
@@ -92,16 +87,10 @@ internal fun RoyalNewsTicker(
 private fun TickerText(
     text: String,
     progress: Float,
-    onBoxWidth: (Int) -> Unit,
-    onTextWidth: (Int) -> Unit,
     modifier: Modifier
 ) {
-    var boxPx by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
-    var textPx by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.SideEffect {
-        onBoxWidth(boxPx)
-        onTextWidth(textPx)
-    }
+    var boxPx by remember(text) { mutableIntStateOf(0) }
+    var textPx by remember(text) { mutableIntStateOf(0) }
     Box(
         modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
         contentAlignment = Alignment.CenterStart
