@@ -42,9 +42,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
@@ -182,7 +186,7 @@ internal fun RoyalNewsScreen(language: String) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
             NewsTopBar(
                 clock = clock,
-                title = t("مركز الأخبار", "News center", "Haber merkezi"),
+                title = t("الأخبار", "News", "Haberler"),
                 sourceStrip = sourcesLine,
                 liveLabel = live,
                 urgentLabel = t("عاجل الآن", "Breaking now", "Son dakika"),
@@ -215,7 +219,19 @@ internal fun RoyalNewsScreen(language: String) {
                     modifier = Modifier.weight(1f)
                 )
             }
-            RoyalNewsTicker(items = tickerItems, channel = NewsTickerChannel.NEWS, label = t("أخبار", "News", "Haberler"), emptyText = empty)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                NewsBrandLogo()
+                RoyalNewsTicker(
+                    items = tickerItems,
+                    channel = NewsTickerChannel.NEWS,
+                    label = t("أخبار", "News", "Haberler"),
+                    emptyText = empty
+                )
+            }
         }
     }
 }
@@ -230,6 +246,25 @@ private fun newsGeographyRank(countryCode: String?): Int = when (countryCode?.up
 private fun newsGeographyComparator(): Comparator<NewsItem> =
     compareBy<NewsItem> { newsGeographyRank(it.countryCode) }
         .thenByDescending { it.publishedAtMillis }
+
+/**
+ * RAMI TV logo in the bottom-right corner, directly above the ticker.
+ * Its height follows the screen height; alignment adapts to RTL and LTR layouts.
+ */
+@Composable
+private fun NewsBrandLogo() {
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val logoHeight = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
+    val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
+        Image(
+            painter = painterResource(R.drawable.royal_news_brand_logo),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(logoHeight)
+        )
+    }
+}
 
 /** Priority items lead first: the newest "عاجل" within 15 minutes, then the newest "الآن" within 30 minutes. */
 private fun priorityLead(active: List<NewsItem>, now: Long): NewsItem? {
@@ -280,7 +315,7 @@ private fun NewsTopBar(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Pill(text = "● $liveLabel", color = Color.White, background = NewsRed, border = NewsRed)
-            Icon(Icons.Rounded.Public, contentDescription = null, tint = NewsBlue, modifier = Modifier.size(34.dp))
+            SpinningGlobe(modifier = Modifier.size(34.dp), tint = NewsBlue)
             Text(text = title, color = NewsText, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Icon(Icons.Rounded.ArrowForward, contentDescription = null, tint = NewsText, modifier = Modifier.size(28.dp))
         }
