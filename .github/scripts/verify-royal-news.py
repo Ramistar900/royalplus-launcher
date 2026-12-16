@@ -117,3 +117,4 @@ assert "security_invoker = true" in hero_sql
 assert "revoke all privileges" in permissions.read_text(encoding="utf-8").lower()
 
 print("Verified isolated news/economy/sports ticker routing, right-to-left 60-second ticker motion, Royal News wiring, normalized Supabase reads, source rights, and 10-second image rotation.")
+# Guardrail: economic and sports stories must never leak into the general-news ticker.
