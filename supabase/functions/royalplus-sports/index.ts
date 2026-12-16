@@ -919,6 +919,9 @@ async function fetchEspnFixtures(
     const rightDate = Date.parse(String((right.fixture as Record<string, unknown>).date ?? ""));
     return leftDate - rightDate;
   });
+  if (response.length === 0) {
+    throw new Error("fixtures_no_matches_from_providers");
+  }
   return {
     get: "fixtures",
     parameters: { date: params.get("date"), from, to, timezone, view },
