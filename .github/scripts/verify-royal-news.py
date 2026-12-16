@@ -3,6 +3,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NEWS = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalNewsScreen.kt").read_text(encoding="utf-8")
 REPO = (ROOT / "app/src/main/java/com/royalplus/launcher/NewsRepository.kt").read_text(encoding="utf-8")
+ECONOMY = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalEconomyScreen.kt").read_text(encoding="utf-8")
+TICKER = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalNewsTicker.kt").read_text(encoding="utf-8")
+TICKER_TEST = (ROOT / "app/src/test/java/com/royalplus/launcher/NewsTickerRoutingTest.kt").read_text(encoding="utf-8")
 HOME = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalHomeScreen.kt").read_text(encoding="utf-8")
 INGEST = (ROOT / "supabase/functions/royalplus-news-ingest-ajel/index.ts").read_text(encoding="utf-8")
 
@@ -20,16 +23,39 @@ for brand in BRANDS:
     assert brand not in NEWS, f"Real brand name found in news screen: {brand}"
     assert brand not in REPO, f"Real brand name found in news repository: {brand}"
 
-# Preserve the existing screen's behavior.
+# Preserve screen behavior and route every category to its own destination ticker.
 assert "SLIDE_INTERVAL_MS = 10_000L" in NEWS
 assert "URGENT_WINDOW_MS" in NEWS and "NOW_WINDOW_MS" in NEWS
 assert "slideIndex = (slideIndex + 1) % slides.size" in NEWS
-assert "TICKER_PASS_MS = 60_000" in NEWS
-assert "IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0)" in NEWS
 assert "it.imageAllowed && it.imageUrl != null" in NEWS
 assert "expiresAtMillis > nowMillis" in NEWS
-order = [NEWS.index(label) for label in ('label = t("أخبار"', 'label = t("اقتصاد"', 'label = t("الرياضة والمنوعات"')]
-assert order == sorted(order), "ticker segments must run news, economy, sports and lifestyle"
+assert "RoyalNewsTicker(items = tickerItems, channel = NewsTickerChannel.NEWS" in NEWS
+assert "NewsTickerChannel.ECONOMY" not in NEWS and "NewsTickerChannel.SPORTS" not in NEWS
+assert "TickerSegment" not in NEWS and "الرياضة والمنوعات" not in NEWS
+
+# News screen ticker is a single feed; economy gets its own independent ticker.
+assert "RoyalNewsTicker(" in ECONOMY
+assert "channel = NewsTickerChannel.ECONOMY" in ECONOMY
+assert "NewsRepository.loadFeed" in ECONOMY
+assert "delay(2 * 60 * 1000L)" in ECONOMY
+assert "NewsTickerChannel.SPORTS" not in ECONOMY
+
+# Shared routing contract: general/political + lifestyle, economy only, sports only.
+assert "NewsTickerChannel.NEWS ->" in REPO
+assert "item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE" in REPO
+assert "NewsTickerChannel.ECONOMY ->" in REPO
+assert "item.category == NewsCategory.ECONOMY" in REPO
+assert "NewsTickerChannel.SPORTS ->" in REPO
+assert "item.category == NewsCategory.SPORTS" in REPO
+assert "TICKER_PASS_MS = 60_000" in TICKER
+assert "IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0)" in TICKER
+assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
+assert "progress.snapTo(0f)" in TICKER
+
+# Sports routing exists for the future sports ticker, without adding its UI before design is ready.
+assert "sportsTickerFeedContainsOnlySportsUntilSportsUiIsReady" in TICKER_TEST
+assert "newsTickerIncludesPoliticalAndLifestyleButExcludesEconomyAndSports" in TICKER_TEST
+assert "economyTickerIncludesOnlyEconomyItems" in TICKER_TEST
 
 # Repository must match the actual normalized Supabase table, not the obsolete UI schema.
 for field in ("provider_name", "attribution_text", "canonical_url", "image_attribution", "image_rights_status",
@@ -87,4 +113,4 @@ for field in ("image_rights_status", "image_reuse_allowed", "image_attribution",
 assert "security_invoker = true" in hero_sql
 assert "revoke all privileges" in permissions.read_text(encoding="utf-8").lower()
 
-print("Verified Royal News screen wiring, exact Supabase schema mapping, image-rights gate, Ajel ingestion contract, ticker order, and 10-second slide loop.")
+print("Verified isolated news/economy/sports ticker routing, right-to-left 60-second ticker motion, Royal News wiring, normalized Supabase reads, source rights, and 10-second image rotation.")
