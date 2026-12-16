@@ -201,3 +201,36 @@ internal object NewsRepository {
         return 0L
     }
 }
+
+/**
+ * Independent destinations for the shared news ticker component.
+ * NEWS intentionally includes lifestyle/entertainment; ECONOMY and SPORTS remain isolated.
+ */
+internal enum class NewsTickerChannel {
+    NEWS,
+    ECONOMY,
+    SPORTS
+}
+
+internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem> =
+    filter { item ->
+        when (channel) {
+            NewsTickerChannel.NEWS ->
+                item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE
+            NewsTickerChannel.ECONOMY ->
+                item.category == NewsCategory.ECONOMY
+            NewsTickerChannel.SPORTS ->
+                item.category == NewsCategory.SPORTS
+        }
+    }.sortedWith(
+        compareBy<NewsItem> { tickerCountryPriority(it.countryCode) }
+            .thenByDescending { it.publishedAtMillis }
+    )
+
+private fun tickerCountryPriority(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
+    "SY" -> 0
+    "SA", "AE", "QA", "KW", "BH", "OM", "JO", "LB", "IQ", "PS", "EG",
+    "MA", "DZ", "TN", "LY", "SD", "YE", "MR", "SO", "KM", "DJ" -> 1
+    else -> 2
+}
+
