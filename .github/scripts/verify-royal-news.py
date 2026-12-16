@@ -12,6 +12,9 @@ INGEST = (ROOT / "supabase/functions/royalplus-news-ingest-ajel/index.ts").read_
 # Preserve the user's approved screen and navigation placement.
 assert "internal fun RoyalNewsScreen(language: String)" in NEWS
 assert "PlaceholderGradients" in NEWS
+assert "royal_news_brand_logo" in NEWS and "NewsBrandLogo()" in NEWS, "RAMI logo must sit above the ticker"
+assert "SpinningGlobe(" in NEWS and "Icons.Rounded.Public, contentDescription = null, tint = NewsBlue" not in NEWS, "top bar globe must spin"
+assert 'title = t("الأخبار"' in NEWS
 assert "LauncherDestination.NEWS -> RoyalNewsScreen(language = selectedLanguage)" in HOME
 assert "SPORTS, NEWS, ECONOMY" in HOME
 assert "labels[6], null, selectedDestination == LauncherDestination.NEWS" in HOME
