@@ -75,6 +75,8 @@ for phrase in ("check_lirascope_rates", "check_lirascope_gold", "check_lirascope
                "negative_changes", "parse_time", "check_world_bank"):
     assert phrase in live_test, f"Live integration test missing: {phrase}"
 assert "test-royal-economy-live.py" in WORKFLOW
+assert 'assert previous_close, "Brent live/intraday quote requires observedAt"' in live_test
+assert 'parse_time(data.get("sessionDate"), "Brent sessionDate", allow_future=True)' in live_test
 
 # No embedded provider credentials or server secrets.
 for forbidden in ("service_role", "SUPABASE_SERVICE_ROLE_KEY", "API_KEY", "apikey", "sk_", "Bearer "):
