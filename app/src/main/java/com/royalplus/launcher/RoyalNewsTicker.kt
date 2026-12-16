@@ -16,7 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +89,7 @@ private fun TickerText(
     progress: Float,
     modifier: Modifier
 ) {
-    var boxPx by remember(text) { mutableIntStateOf(0) }
+    var boxPx by remember(text) { mutableStateOf(0) }
     var textPx by remember(text) { mutableIntStateOf(0) }
     Box(
         modifier = modifier.clipToBounds().onSizeChanged { boxPx = it.width },
