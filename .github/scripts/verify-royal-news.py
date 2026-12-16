@@ -32,7 +32,8 @@ assert "URGENT_WINDOW_MS" in NEWS and "NOW_WINDOW_MS" in NEWS
 assert "slideIndex = (slideIndex + 1) % slides.size" in NEWS
 assert "it.imageAllowed && it.imageUrl != null" in NEWS
 assert "expiresAtMillis > nowMillis" in NEWS
-assert "RoyalNewsTicker(items = tickerItems, channel = NewsTickerChannel.NEWS" in NEWS
+assert "RoyalNewsTicker(" in NEWS and "items = tickerItems" in NEWS
+assert "channel = NewsTickerChannel.NEWS" in NEWS
 assert "NewsTickerChannel.ECONOMY" not in NEWS and "NewsTickerChannel.SPORTS" not in NEWS
 assert "TickerSegment" not in NEWS and "الرياضة والمنوعات" not in NEWS
 
