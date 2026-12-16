@@ -310,7 +310,7 @@ jobs:
           echo "Translation test label: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare compact ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/feature/royal-news-live-integration"]'), github.ref)))
         shell: bash
         run: |
           set -euo pipefail
@@ -342,10 +342,10 @@ jobs:
           sha256sum "$ARM64_APK" "$ARM32_APK" > "$RUNNER_TEMP/royalplus-test-apks/SHA256SUMS.txt"
 
       - name: Upload installable ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/feature/royal-news-live-integration"]'), github.ref)))
         uses: actions/upload-artifact@v4
         with:
-          name: royalplus-economy-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks
+          name: royalplus-news-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks
           path: |
             ${{ runner.temp }}/royalplus-test-apks/royalplus-arm64-v8a-test.apk
             ${{ runner.temp }}/royalplus-test-apks/royalplus-armeabi-v7a-test.apk
