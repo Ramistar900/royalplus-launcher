@@ -74,10 +74,20 @@ private val EconAmber = Color(0xFFF2C94C)
 internal fun RoyalEconomyScreen(language: String) {
     val context = LocalContext.current
     var liveData by remember { mutableStateOf<EconomyLiveSnapshot?>(null) }
+    var newsFeed by remember { mutableStateOf(NewsFeed(emptyList(), isSample = false)) }
     LaunchedEffect(Unit) {
         while (true) {
             liveData = withContext(Dispatchers.IO) { EconomyLiveRepository.load(context) }
             delay(5 * 60 * 1000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            newsFeed = withContext(Dispatchers.IO) {
+                runCatching { NewsRepository.loadFeed(System.currentTimeMillis()) }
+                    .getOrElse { NewsFeed(emptyList(), isSample = false) }
+            }
+            delay(2 * 60 * 1000L)
         }
     }
     val live = liveData
@@ -150,6 +160,12 @@ internal fun RoyalEconomyScreen(language: String) {
                 live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("تم فحص المصادر", "Sources checked", "Kaynaklar kontrol edildi"),
                 source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
+            )
+            RoyalNewsTicker(
+                items = newsFeed.items,
+                channel = NewsTickerChannel.ECONOMY,
+                label = t("اقتصاد", "Economy", "Ekonomi"),
+                emptyText = t("لا توجد أخبار اقتصادية حالياً", "No economy headlines right now", "Şu anda ekonomi haberi yok")
             )
         }
     }
