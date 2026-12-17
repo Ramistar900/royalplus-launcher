@@ -856,3 +856,37 @@ private fun localizedRankingCompetitionName(value: String, country: String, arab
     }
     return value
 }
+
+// Compact standings rows for the sports board's standings card (first group of the table).
+internal data class RoyalSportsTablePreviewRow(
+    val rank: Int,
+    val teamId: Int,
+    val team: String,
+    val logo: String,
+    val played: Int,
+    val goalsDiff: Int,
+    val points: Int
+)
+
+internal suspend fun loadSportsTablePreview(
+    context: Context,
+    leagueId: Int,
+    season: Int
+): List<RoyalSportsTablePreviewRow> {
+    if (leagueId <= 0 || season <= 0) return emptyList()
+    val standings = RoyalSportsRankingRepository.loadStandings(
+        context,
+        RoyalSportsRankingCompetition(leagueId, "", season, "")
+    )
+    return standings.groups.firstOrNull()?.entries.orEmpty().map { entry ->
+        RoyalSportsTablePreviewRow(
+            rank = entry.rank,
+            teamId = entry.teamId,
+            team = entry.team,
+            logo = entry.logo,
+            played = entry.played,
+            goalsDiff = entry.goalsDiff,
+            points = entry.points
+        )
+    }
+}
