@@ -16,9 +16,9 @@ TIMEOUT = 18
 HEADERS = {"Accept": "application/json", "User-Agent": "ROYALPlus-Economy-CI/1.0"}
 
 
-def fetch(url):
+def fetch(url, optional_network=False):
     last_error = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             request = Request(url, headers=HEADERS)
             with urlopen(request, timeout=TIMEOUT) as response:
@@ -27,8 +27,14 @@ def fetch(url):
                 return json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
             last_error = exc
-            if attempt == 0:
+            if attempt < 2:
                 time.sleep(2)
+
+    # A temporary DNS/connection/timeout failure must not block the whole APK
+    # build for this optional public calendar. HTTP errors and invalid JSON are
+    # still hard failures, and a reachable response is always fully validated.
+    if optional_network and isinstance(last_error, (URLError, TimeoutError)) and not isinstance(last_error, HTTPError):
+        return None
     raise AssertionError(f"Live provider request failed: {url}: {last_error}")
 
 
@@ -156,8 +162,15 @@ def check_brent():
     print(f"PASS UKOilWatch Brent: {data['quoteStatus']} / {data['quoteType']} / session {data.get('sessionDate')}.")
 
 
+SKIPPED_CHECKS = []
+
+
 def check_calendar():
-    data = fetch("https://pipatlas.com/api/calendar")
+    data = fetch("https://pipatlas.com/api/calendar", optional_network=True)
+    if data is None:
+        SKIPPED_CHECKS.append("PipAtlas calendar (network unavailable)")
+        print("::warning::PipAtlas calendar live check skipped after three network attempts; response freshness and schema checks remain strict whenever the endpoint is reachable.")
+        return
     assert data.get("stale") is not True, "PipAtlas calendar explicitly marked stale"
     updated = parse_time(data.get("updated"), "PipAtlas calendar updated")
     age_minutes = (datetime.now(timezone.utc) - updated.astimezone(timezone.utc)).total_seconds() / 60
@@ -234,4 +247,11 @@ try:
 except Exception as exc:
     print(f"FAIL {exc}", file=sys.stderr)
     raise
-print(f"All {len(checks)} live economy provider checks passed.")
+if SKIPPED_CHECKS:
+    passed = len(checks) - len(SKIPPED_CHECKS)
+    print(
+        f"Completed {len(checks)} live economy provider checks: "
+        f"{passed} passed, {len(SKIPPED_CHECKS)} skipped ({'; '.join(SKIPPED_CHECKS)})."
+    )
+else:
+    print(f"All {len(checks)} live economy provider checks passed.")
