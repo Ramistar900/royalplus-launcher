@@ -224,6 +224,9 @@ jobs:
       - name: Verify native sports illustrations and rotating football navigation
         run: python3 .github/scripts/verify-royal-sports-graphics.py
 
+      - name: Verify Muslim brand logo
+        run: python3 .github/scripts/verify-royal-muslim-logo.py
+
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
 
@@ -407,6 +410,9 @@ jobs:
 
       - name: Verify native sports illustrations and rotating football navigation
         run: python3 .github/scripts/verify-royal-sports-graphics.py
+
+      - name: Verify Muslim brand logo
+        run: python3 .github/scripts/verify-royal-muslim-logo.py
 
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
