@@ -168,7 +168,7 @@ internal fun RoyalEconomyScreen(language: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
-            RoyalBrandLogo(R.drawable.royal_economy_brand_logo)
+            RoyalWriteLogo(R.drawable.royal_economy_brand_base, R.drawable.royal_economy_brand_word, 0.0000f, 0.6914f)
             RoyalStripTicker(segments = tickerSegments, emptyText = tickerEmpty)
         }
         }

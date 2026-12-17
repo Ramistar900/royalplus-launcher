@@ -32,8 +32,8 @@ assert "verticalScroll(rememberScrollState())" in economy
 assert "Modifier.fillMaxWidth().height(250.dp)" in economy
 assert "EconomySampleData" not in economy
 # Same RAMI bottom strip as the news screen: bottom-right logo above the shared ticker.
-assert "RoyalStripTicker(" in economy and "RoyalBrandLogo(R.drawable.royal_economy_brand_logo)" in economy
-assert (ROOT / "app/src/main/res/drawable-nodpi/royal_economy_brand_logo.png").is_file()
+assert "RoyalStripTicker(" in economy and "RoyalWriteLogo(R.drawable.royal_economy_brand_base" in economy
+assert (ROOT / "app/src/main/res/drawable-nodpi/royal_economy_brand_base.png").is_file() and (ROOT / "app/src/main/res/drawable-nodpi/royal_economy_brand_word.png").is_file()
 assert "● LIVE" not in economy
 assert "points = live?.history.orEmpty()" in economy
 assert "events = live?.calendar.orEmpty()" in economy
