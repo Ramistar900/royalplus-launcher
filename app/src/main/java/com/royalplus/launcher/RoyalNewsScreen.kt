@@ -251,7 +251,7 @@ internal fun RoyalNewsScreen(language: String) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                RoyalBrandLogo(R.drawable.royal_news_brand_logo)
+                RoyalWriteLogo(R.drawable.royal_news_brand_base, R.drawable.royal_news_brand_word, 0.0008f, 0.5898f)
                 RoyalStripTicker(segments = segments, emptyText = empty)
             }
         }
