@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -928,10 +929,10 @@ internal fun RoyalSportsScreen(language: String) {
                     }
                 }
 
-                // Sport selector: football is live; other sports are shown but not yet connected.
+                // Sport selector: football is the only sport with a data source in this app.
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sportsChipItems(arabic, turkish).forEachIndexed { index, item ->
-                        SportsSportChip(label = item.first, emoji = item.second, selected = index == 0, enabled = index == 0)
+                    sportsChipItems(arabic, turkish).forEach { item ->
+                        SportsSportChip(label = item.first, emoji = item.second, modifier = Modifier.wrapContentWidth())
                     }
                 }
 
@@ -1959,20 +1960,13 @@ private fun localizedFootballName(name: String, arabic: Boolean, turkish: Boolea
 
 // ---- Sports layout helpers (three-column board) ----
 
-private fun sportsChipItems(arabic: Boolean, turkish: Boolean): List<Pair<String, String>> = when {
-    arabic -> listOf(
-        "كرة القدم" to "⚽", "كرة السلة" to "🏀", "التنس" to "🎾", "كرة اليد" to "🤾", "الكرة الطائرة" to "🏐",
-        "كرة القدم الأمريكية" to "🏈", "الهوكي" to "🏒", "البيسبول" to "⚾", "الرجبي" to "🏉"
-    )
-    turkish -> listOf(
-        "Futbol" to "⚽", "Basketbol" to "🏀", "Tenis" to "🎾", "Hentbol" to "🤾", "Voleybol" to "🏐",
-        "Amerikan futbolu" to "🏈", "Buz hokeyi" to "🏒", "Beyzbol" to "⚾", "Ragbi" to "🏉"
-    )
-    else -> listOf(
-        "Football" to "⚽", "Basketball" to "🏀", "Tennis" to "🎾", "Handball" to "🤾", "Volleyball" to "🏐",
-        "American football" to "🏈", "Hockey" to "🏒", "Baseball" to "⚾", "Rugby" to "🏉"
-    )
-}
+private fun sportsChipItems(arabic: Boolean, turkish: Boolean): List<Pair<String, String>> = listOf(
+    when {
+        arabic -> "كرة القدم"
+        turkish -> "Futbol"
+        else -> "Football"
+    } to "⚽"
+)
 
 private fun sportsLiveWord(arabic: Boolean, turkish: Boolean): String = when {
     arabic -> "مباشر"
@@ -1987,20 +1981,19 @@ private fun sportsFinishedWord(arabic: Boolean, turkish: Boolean): String = when
 }
 
 @Composable
-private fun RowScope.SportsSportChip(label: String, emoji: String, selected: Boolean, enabled: Boolean) {
-    val alpha = if (enabled) 1f else 0.45f
+private fun SportsSportChip(label: String, emoji: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Color(0xFF2BB58A) else Color(0x66214B39))
-            .border(1.dp, if (selected) Color(0xFF9CF5D0) else Color(0x558EE6B4), RoundedCornerShape(14.dp))
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+        modifier = modifier.clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF2BB58A))
+            .border(1.dp, Color(0xFF9CF5D0), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         Text(emoji, fontSize = 14.sp, modifier = Modifier.padding(end = 5.dp))
         Text(
             label,
-            color = Color.White.copy(alpha = alpha),
+            color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
