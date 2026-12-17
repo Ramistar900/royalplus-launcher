@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -31,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,14 +47,16 @@ private const val TICKER_PASS_MS = 24_000 // one full pass of a ticker segment (
 
 internal data class TickerSegment(val label: String, val text: String)
 
+/** Logo height rule shared by every RAMI strip. */
+internal fun royalBrandLogoHeight(screenHeightDp: Int): Dp = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
+
 /**
  * RAMI TV-style logo in the bottom-right corner, directly above the ticker.
  * Its height follows the screen height. "Start" is the right edge in RTL, so the alignment is picked per direction.
  */
 @Composable
 internal fun RoyalBrandLogo(drawableRes: Int) {
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val logoHeight = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
+    val logoHeight = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp)
     val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
         Image(
@@ -133,3 +139,46 @@ private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, m
     }
 }
 
+
+/**
+ * RAMI logo whose word is written in and out. The word is revealed from its right end over
+ * 2.5 seconds, stays for 10 seconds, then is written again. The word fractions are measured
+ * from the artwork (left and right edge of the word as a share of the logo width).
+ */
+@Composable
+internal fun RoyalWriteLogo(baseRes: Int, wordRes: Int, wordLeft: Float, wordRight: Float) {
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(durationMillis = 2_500, easing = LinearEasing))
+            delay(10_000)
+        }
+    }
+    val logoHeight = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp)
+    val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
+        // Same aspect ratio as the artwork, so the word fractions line up exactly.
+        Box(modifier = Modifier.height(logoHeight).aspectRatio(1280f / 624f)) {
+            Image(
+                painter = painterResource(baseRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            Image(
+                painter = painterResource(wordRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    val start = size.width * wordLeft
+                    val end = size.width * wordRight
+                    val edge = end - (end - start) * reveal.value
+                    clipRect(left = edge, top = 0f, right = size.width, bottom = size.height) {
+                        this@drawWithContent.drawContent()
+                    }
+                }
+            )
+        }
+    }
+}
