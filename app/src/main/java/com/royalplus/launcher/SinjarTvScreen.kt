@@ -938,10 +938,14 @@ private fun SinjarPlayerPane(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(
-                    countryFlag(info.country),
-                    fontSize = 30.sp
-                )
+                if (isSyriaCountry(info.country)) {
+                    SyrianFlag(Modifier.size(width = 54.dp, height = 36.dp).clip(RoundedCornerShape(4.dp)))
+                } else {
+                    Text(
+                        countryFlag(info.country),
+                        fontSize = 30.sp
+                    )
+                }
                 Text(
                     info.name,
                     color = gold,

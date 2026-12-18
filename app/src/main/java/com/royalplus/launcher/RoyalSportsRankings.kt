@@ -671,7 +671,9 @@ private fun FifaRankingRow(team: RoyalSportsFifaTeam) {
                 .background(Color(0xFF274D42)),
             contentAlignment = Alignment.Center
         ) {
-            if (!team.flagUrl.isNullOrBlank() && RoyalSportsProviderImageCache.isAllowed(team.flagUrl)) {
+            if (isSyriaCountry(team.code) || isSyriaCountry(team.country)) {
+                SyrianFlag(Modifier.fillMaxSize())
+            } else if (!team.flagUrl.isNullOrBlank() && RoyalSportsProviderImageCache.isAllowed(team.flagUrl)) {
                 RoyalSportsProviderImage(team.flagUrl, Modifier.fillMaxSize(), RoyalSportsGlyph.TEAMS, team.country)
             } else {
                 Text(team.code.take(3), color = RoyalColors.Pearl, fontSize = 8.sp, fontWeight = FontWeight.Bold)
