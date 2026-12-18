@@ -15,6 +15,8 @@ assert "PlaceholderGradients" in NEWS
 assert "royal_news_brand_logo" in NEWS and "NewsBrandLogo()" in NEWS, "RAMI logo must sit above the ticker"
 assert "SpinningGlobe(" in NEWS and "Icons.Rounded.Public, contentDescription = null, tint = NewsBlue" not in NEWS, "top bar globe must spin"
 assert 'title = t("الأخبار"' in NEWS
+assert "NewsSourcesDirectory(" in NEWS and "sourceNamesFor(NewsTickerChannel.NEWS)" in NEWS
+assert "sourceStrip" not in NEWS
 assert "LauncherDestination.NEWS -> RoyalNewsScreen(language = selectedLanguage)" in HOME
 assert "SPORTS, NEWS, ECONOMY" in HOME
 assert "labels[6], null, selectedDestination == LauncherDestination.NEWS" in HOME
@@ -40,7 +42,8 @@ assert "TickerSegment" not in NEWS and "الرياضة والمنوعات" not i
 # News screen ticker is a single feed; economy gets its own independent ticker.
 assert "RoyalNewsTicker(" in ECONOMY
 assert "channel = NewsTickerChannel.ECONOMY" in ECONOMY
-assert "NewsRepository.loadFeed" in ECONOMY
+assert "NewsRepository.loadCategoryFeed" in ECONOMY and "NewsCategory.ECONOMY" in ECONOMY
+assert "NewsSourcesDirectory(" in ECONOMY and "sourceNamesFor(NewsTickerChannel.ECONOMY)" in ECONOMY
 assert "delay(2 * 60 * 1000L)" in ECONOMY
 assert "NewsTickerChannel.SPORTS" not in ECONOMY
 
@@ -55,6 +58,7 @@ assert "TICKER_SPEED_DP_PER_SECOND = 72f" in TICKER
 assert "IntOffset((boxPx - progress.value * (boxPx + textPx)).roundToInt(), 0)" in TICKER
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
 assert "sourceName" not in TICKER, "ticker must not show publisher names"
+assert "fun sourceNamesFor(channel: NewsTickerChannel)" in REPO
 assert "Icons.Rounded.Public" in TICKER and "Icons.Rounded.BarChart" in TICKER and "Icons.Rounded.SportsSoccer" in TICKER
 assert "appendInlineContent(TICKER_ICON_ID" in TICKER
 assert "distancePx / speedPxPerSecond" in TICKER
@@ -66,7 +70,9 @@ SPORTS = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsScreen.kt"
 assert "sportsTickerIncludesOnlySportsItems" in TICKER_TEST
 assert "newsTickerIncludesPoliticalAndLifestyleButExcludesEconomyAndSports" in TICKER_TEST
 assert "economyTickerIncludesOnlyEconomyItems" in TICKER_TEST
+assert "sourceDirectoryListsDistinctPublishersForItsOwnSectionOnly" in TICKER_TEST
 assert "RoyalNewsTicker(" in SPORTS and "channel = NewsTickerChannel.SPORTS" in SPORTS
+assert "NewsSourcesDirectory(" in SPORTS and "sourceNamesFor(NewsTickerChannel.SPORTS)" in SPORTS
 assert "NewsRepository.loadCategoryFeed(" in SPORTS
 assert "NewsCategory.SPORTS" in SPORTS
 assert "fun loadCategoryFeed(" in REPO and "category=eq." in REPO
