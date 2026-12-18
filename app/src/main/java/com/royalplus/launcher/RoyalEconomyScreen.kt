@@ -84,7 +84,7 @@ internal fun RoyalEconomyScreen(language: String) {
     LaunchedEffect(Unit) {
         while (true) {
             newsFeed = withContext(Dispatchers.IO) {
-                runCatching { NewsRepository.loadFeed(System.currentTimeMillis()) }
+                runCatching { NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.ECONOMY) }
                     .getOrElse { NewsFeed(emptyList(), isSample = false) }
             }
             delay(2 * 60 * 1000L)
