@@ -1,7 +1,7 @@
 package com.royalplus.launcher
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Modifier
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
