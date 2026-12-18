@@ -55,7 +55,7 @@ class NewsTickerRoutingTest {
     }
 
     @Test
-    fun sportsTickerFeedContainsOnlySportsUntilSportsUiIsReady() {
+    fun sportsTickerIncludesOnlySportsItems() {
         val items = listOf(
             item("political", NewsCategory.NEWS),
             item("economy", NewsCategory.ECONOMY),
