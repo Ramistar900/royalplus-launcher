@@ -622,6 +622,7 @@ internal fun RoyalSportsScreen(language: String) {
     var loaded by remember { mutableStateOf<RoyalSportsLoadResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     var errorCode by remember { mutableStateOf<String?>(null) }
+    var sportsNewsFeed by remember { mutableStateOf(NewsFeed(emptyList(), isSample = false)) }
     var refreshSequence by remember { mutableStateOf(0) }
     var favoriteTeams by remember { mutableStateOf(RoyalSportsFavorites.load(context)) }
     var alertSettings by remember { mutableStateOf(RoyalSportsFavorites.loadAlertSettings(context)) }
@@ -673,6 +674,22 @@ internal fun RoyalSportsScreen(language: String) {
 
     LaunchedEffect(language) {
         RoyalSportsFavorites.setLanguage(context, language)
+    }
+
+    // Sports headlines have their own category-filtered feed and never share the
+    // general-news or economy ticker payloads.
+    LaunchedEffect(Unit) {
+        while (true) {
+            sportsNewsFeed = withContext(Dispatchers.IO) {
+                runCatching {
+                    NewsRepository.loadCategoryFeed(
+                        System.currentTimeMillis(),
+                        NewsCategory.SPORTS
+                    )
+                }.getOrElse { NewsFeed(emptyList(), isSample = false) }
+            }
+            delay(2 * 60 * 1000L)
+        }
     }
 
     LaunchedEffect(selectedTab, refreshSequence) {
@@ -855,12 +872,14 @@ internal fun RoyalSportsScreen(language: String) {
                 Spacer(Modifier.height(10.dp))
 
                 if (selectedTab == RoyalSportsTab.RANKINGS) {
-                    RoyalSportsRankingsScreen(
-                        language = language,
-                        refreshSequence = refreshSequence,
-                        favoriteTeamIds = favoriteTeamIds,
-                        onToggleFavoriteTeam = onToggleFavorite
-                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        RoyalSportsRankingsScreen(
+                            language = language,
+                            refreshSequence = refreshSequence,
+                            favoriteTeamIds = favoriteTeamIds,
+                            onToggleFavoriteTeam = onToggleFavorite
+                        )
+                    }
                 } else {
                     val result = loaded
                     if (result?.stale == true) {
@@ -892,7 +911,7 @@ internal fun RoyalSportsScreen(language: String) {
                     }
 
                     if (selectedFixtures.isEmpty()) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Text(
                                 if (loading) loadingLabel else (errorLabel ?: emptyLabel),
                                 color = RoyalColors.Pearl,
@@ -902,7 +921,7 @@ internal fun RoyalSportsScreen(language: String) {
                         }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentPadding = PaddingValues(bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
@@ -977,6 +996,21 @@ internal fun RoyalSportsScreen(language: String) {
                         }
                     }
                 }
+
+                RoyalNewsTicker(
+                    items = sportsNewsFeed.items,
+                    channel = NewsTickerChannel.SPORTS,
+                    label = when {
+                        arabic -> "رياضة"
+                        turkish -> "Spor"
+                        else -> "Sports"
+                    },
+                    emptyText = when {
+                        arabic -> "لا توجد أخبار رياضية حالياً"
+                        turkish -> "Şu anda spor haberi yok"
+                        else -> "No sports headlines right now"
+                    }
+                )
             }
             }
             if (showFavoritesDialog && selectedFixture == null) {
