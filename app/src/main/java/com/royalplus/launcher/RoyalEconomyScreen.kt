@@ -161,6 +161,11 @@ internal fun RoyalEconomyScreen(language: String) {
                 source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
             )
+            NewsSourcesDirectory(
+                title = t("مصادر الاقتصاد", "Economy sources", "Ekonomi kaynakları"),
+                sources = newsFeed.items.sourceNamesFor(NewsTickerChannel.ECONOMY),
+                emptyText = t("لا توجد مصادر نشطة حالياً", "No active sources yet", "Henüz etkin kaynak yok")
+            )
             RoyalNewsTicker(
                 items = newsFeed.items,
                 channel = NewsTickerChannel.ECONOMY,
