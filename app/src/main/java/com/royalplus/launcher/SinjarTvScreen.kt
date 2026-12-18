@@ -43,6 +43,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -464,11 +468,9 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                 modifier = Modifier.fillMaxWidth().height(58.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = rememberRoyalBitmapPainter(R.drawable.sinjar_show_logo, maxEdgePx = 512, maxPixels = 262_144L),
-                    contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV logo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.width(186.dp).height(58.dp)
+                SinjarRotatingLogo(
+                    modifier = Modifier.width(132.dp).height(72.dp),
+                    contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV logo"
                 )
                 Spacer(Modifier.weight(1f))
                 IconButton(
@@ -784,15 +786,13 @@ private fun SinjarPlayerPane(
             }
         )
 
-        Image(
-            painter = rememberRoyalBitmapPainter(R.drawable.sinjar_show_logo, maxEdgePx = 512, maxPixels = 262_144L),
-            contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV",
-            contentScale = ContentScale.Fit,
+        SinjarRotatingLogo(
             modifier = Modifier.align(Alignment.TopEnd)
                 .padding(12.dp)
-                .width(72.dp)
-                .height(30.dp)
-                .background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(5.dp))
+                .width(96.dp)
+                .height(52.dp)
+                .background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(5.dp)),
+            contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV"
         )
 
         if (selectedChannel == null) {
@@ -1038,4 +1038,28 @@ private fun SinjarTabButton(label: String, selected: Boolean, gold: Color, onCli
     ) {
         Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 10.sp)
     }
+}
+
+/**
+ * Sinjar logo: one 3D turn around its vertical axis, then it stands still for 15 seconds, then turns again.
+ */
+@Composable
+private fun SinjarRotatingLogo(modifier: Modifier, contentDescription: String) {
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            turn.snapTo(0f)
+            turn.animateTo(360f, animationSpec = tween(durationMillis = 1600, easing = FastOutSlowInEasing))
+            delay(15_000L)
+        }
+    }
+    Image(
+        painter = rememberRoyalBitmapPainter(R.drawable.royal_sinjar_rami_logo, maxEdgePx = 512, maxPixels = 262_144L),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.graphicsLayer {
+            rotationY = turn.value
+            cameraDistance = 16f * density
+        }
+    )
 }
