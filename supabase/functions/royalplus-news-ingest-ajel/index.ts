@@ -253,12 +253,17 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
     endpoint.searchParams.set("timespan", "2d");
     endpoint.searchParams.set("sort", "DateDesc");
     try {
-      const response = await fetch(endpoint.toString(), {
-        redirect: "error",
-        headers: { "User-Agent": "ROYALplus-News/1.2 (+https://royalplus.app/)", Accept: "application/json" },
-      });
-      if (!response.ok) {
-        failures.push(config.category + ": HTTP " + response.status);
+      let response: Response | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        response = await fetch(endpoint.toString(), {
+          redirect: "error",
+          headers: { "User-Agent": "ROYALplus-News/1.2 (+https://royalplus.app/)", Accept: "application/json" },
+        });
+        if (response.status !== 429) break;
+        await new Promise((resolve) => setTimeout(resolve, 6_000 * (attempt + 1)));
+      }
+      if (!response || !response.ok) {
+        failures.push(config.category + ": HTTP " + (response?.status ?? "no_response"));
         continue;
       }
       const payload = await response.json();
@@ -271,6 +276,8 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
         try { parsedUrl = new URL(link); } catch { continue; }
         if (!title || parsedUrl.protocol !== "https:" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) continue;
         const domain = String(article.domain || parsedUrl.hostname).toLowerCase().replace(/^www\./, "");
+        const language = String(article.language || "").toLowerCase();
+        if (language && language !== "ar" && !language.startsWith("arab")) continue;
         const published = gdeltTimestamp(String(article.seendate || "")) || new Date().toISOString();
         const detected = category(title);
         const assignedCategory = detected === "news" ? config.category : detected;
@@ -285,7 +292,7 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
           title,
           summary: "",
           image_url: null,
-          language_code: String(article.language || "ar").toLowerCase().startsWith("arab") ? "ar" : "und",
+          language_code: "ar",
           category: assignedCategory,
           country_code: countryCode,
           published_at: published,
