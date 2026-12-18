@@ -56,10 +56,15 @@ assert "IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0)" in TIC
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
 assert "progress.snapTo(0f)" in TICKER
 
-# Sports routing exists for the future sports ticker, without adding its UI before design is ready.
-assert "sportsTickerFeedContainsOnlySportsUntilSportsUiIsReady" in TICKER_TEST
+# All three destination tickers are visible and category-isolated.
+SPORTS = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsScreen.kt").read_text(encoding="utf-8")
+assert "sportsTickerFeedContainsOnlySportsUntilSportsUiIsReady" not in TICKER_TEST
 assert "newsTickerIncludesPoliticalAndLifestyleButExcludesEconomyAndSports" in TICKER_TEST
 assert "economyTickerIncludesOnlyEconomyItems" in TICKER_TEST
+assert "RoyalNewsTicker(" in SPORTS and "channel = NewsTickerChannel.SPORTS" in SPORTS
+assert "NewsRepository.loadCategoryFeed(" in SPORTS
+assert "NewsCategory.SPORTS" in SPORTS
+assert "fun loadCategoryFeed(" in REPO and "category=eq." in REPO
 
 # Repository must match the actual normalized Supabase table, not the obsolete UI schema.
 for field in ("provider_name", "attribution_text", "canonical_url", "image_attribution", "image_rights_status",
