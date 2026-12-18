@@ -46,11 +46,15 @@ assert "royal_sports_luxe" in home
 assert "ROYAL SPORTS" in home
 assert (ROOT / "app/src/main/res/drawable/royal_sports_luxe.xml").is_file()
 
-# Competition headings separate and sort fixtures into clear football-league groups.
-assert "groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }" in screen
-assert 'round = league.optString("round", "")' in screen
-assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in screen
-assert "private fun localizedFixtureLeg" in screen
+# The sports board is a three-column layout without the old bottom section, keeping the logo and ticker.
+assert "private fun SportsGlassCard" in screen
+assert "SportsFeaturedMatch(" in screen
+assert "SportsMatchListRow(" in screen
+assert "RoyalWriteLogo(R.drawable.royal_sports_brand_base" in screen
+assert "RoyalStripTicker(segments = sportsSegments" in screen
+assert "loadSportsTablePreview(" in screen
+
+# Standings and match details remain available from the board.
 assert "SportsMatchDetailsPage(" in screen
 assert "localizedFootballRound" in screen
 for tab in ("LIVE", "UPCOMING", "FINISHED", "RANKINGS"):
@@ -83,7 +87,6 @@ assert "SportsPitchGlassBackground" in graphics
 assert "drawCircle(line" in graphics and "drawRect(line" in graphics
 assert "Brush.verticalGradient" in screen
 assert "RoyalSportsIconId" not in screen
-assert "sortedBy { entry -> entry.value.firstOrNull()?.date.orEmpty() }" in screen
 assert "SportsLeagueHeader(" in screen
 for glyph in ("FOOTBALL", "TODAY_MATCHES", "FIXTURES", "LIVE", "RESULTS", "TEAMS", "GOAL", "REFRESH"):
     assert "RoyalSportsGlyph." + glyph in screen or "RoyalSportsGlyph." + glyph in graphics

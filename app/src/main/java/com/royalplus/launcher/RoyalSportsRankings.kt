@@ -320,13 +320,25 @@ internal fun RoyalSportsRankingsScreen(
     language: String,
     refreshSequence: Int,
     favoriteTeamIds: Set<Int>,
-    onToggleFavoriteTeam: (RoyalSportsFavoriteTeam) -> Unit
+    onToggleFavoriteTeam: (RoyalSportsFavoriteTeam) -> Unit,
+    // When set by the sports board, the category is chosen by its own tab and the inner row is hidden.
+    externalKind: Int? = null
 ) {
     val context = LocalContext.current.applicationContext
     val arabic = language == "ar"
     val turkish = language == "tr"
-    var selectedKind by remember { mutableStateOf(RoyalSportsRankingKind.NATIONAL_TEAMS) }
-    var selectedCompetitionId by remember { mutableStateOf(RoyalSportsRankingCatalog.domesticLeagues.first().id) }
+    var selectedKind by remember(externalKind) {
+        mutableStateOf(
+            externalKind?.let { listOf(RoyalSportsRankingKind.NATIONAL_TEAMS, RoyalSportsRankingKind.DOMESTIC_LEAGUES, RoyalSportsRankingKind.INTERNATIONAL_GROUPS).getOrNull(it) }
+                ?: RoyalSportsRankingKind.NATIONAL_TEAMS
+        )
+    }
+    var selectedCompetitionId by remember(externalKind) {
+        mutableStateOf(
+            if (externalKind == 2) RoyalSportsRankingCatalog.internationalCompetitions.first().id
+            else RoyalSportsRankingCatalog.domesticLeagues.first().id
+        )
+    }
     var fifaTeams by remember { mutableStateOf<List<RoyalSportsFifaTeam>>(emptyList()) }
     var fifaDate by remember { mutableStateOf("") }
     var standings by remember { mutableStateOf<RoyalSportsStandings?>(null) }
@@ -384,7 +396,7 @@ internal fun RoyalSportsRankingsScreen(
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
+        if (externalKind == null) Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -855,4 +867,48 @@ private fun localizedRankingCompetitionName(value: String, country: String, arab
         else -> value
     }
     return value
+}
+
+// Compact standings rows for the sports board's standings card (first group of the table).
+internal data class RoyalSportsTablePreviewRow(
+    val rank: Int,
+    val teamId: Int,
+    val team: String,
+    val logo: String,
+    val played: Int,
+    val wins: Int,
+    val draws: Int,
+    val losses: Int,
+    val goalsFor: Int,
+    val goalsAgainst: Int,
+    val goalsDiff: Int,
+    val points: Int
+)
+
+internal suspend fun loadSportsTablePreview(
+    context: Context,
+    leagueId: Int,
+    season: Int
+): List<RoyalSportsTablePreviewRow> {
+    if (leagueId <= 0 || season <= 0) return emptyList()
+    val standings = RoyalSportsRankingRepository.loadStandings(
+        context,
+        RoyalSportsRankingCompetition(leagueId, "", season, "")
+    )
+    return standings.groups.firstOrNull()?.entries.orEmpty().map { entry ->
+        RoyalSportsTablePreviewRow(
+            rank = entry.rank,
+            teamId = entry.teamId,
+            team = entry.team,
+            logo = entry.logo,
+            played = entry.played,
+            wins = entry.wins,
+            draws = entry.draws,
+            losses = entry.losses,
+            goalsFor = entry.goalsFor,
+            goalsAgainst = entry.goalsAgainst,
+            goalsDiff = entry.goalsDiff,
+            points = entry.points
+        )
+    }
 }
