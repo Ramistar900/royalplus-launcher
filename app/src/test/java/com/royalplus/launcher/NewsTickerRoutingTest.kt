@@ -8,11 +8,12 @@ class NewsTickerRoutingTest {
         title: String,
         category: NewsCategory,
         countryCode: String? = null,
-        publishedAtMillis: Long = 1_000L
+        publishedAtMillis: Long = 1_000L,
+        sourceName: String = "Source"
     ) = NewsItem(
         title = title,
         summary = "",
-        sourceName = "Source",
+        sourceName = sourceName,
         sourceUrl = "https://example.org/$title",
         category = category,
         priority = NewsPriority.NORMAL,
@@ -82,4 +83,21 @@ class NewsTickerRoutingTest {
             items.forTicker(NewsTickerChannel.NEWS).map { it.title }
         )
     }
+    @Test
+    fun tickerLimitsEachPublisherSoOneFeedCannotDominate() {
+        val items = listOf(
+            item("a1", NewsCategory.NEWS, sourceName = "Ajel"),
+            item("a2", NewsCategory.NEWS, sourceName = "Ajel"),
+            item("a3", NewsCategory.NEWS, sourceName = "Ajel"),
+            item("a4", NewsCategory.NEWS, sourceName = "Ajel"),
+            item("a5", NewsCategory.NEWS, sourceName = "Ajel"),
+            item("b1", NewsCategory.NEWS, sourceName = "Syrian outlet")
+        )
+
+        val result = items.forTicker(NewsTickerChannel.NEWS)
+        assertEquals(5, result.size)
+        assertEquals(4, result.count { it.sourceName == "Ajel" })
+        assertEquals(1, result.count { it.sourceName == "Syrian outlet" })
+    }
+
 }
