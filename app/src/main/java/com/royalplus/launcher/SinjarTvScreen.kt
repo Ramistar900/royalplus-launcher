@@ -194,7 +194,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             if (refreshed > 0) reloadLibrary()
         }
         if (selectedChannel == null) {
-            status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV: ${ramiNetworkChannels.size + cloudRamiChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
+            status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV Worker: ${cloudRamiChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
         }
     }
 
@@ -439,7 +439,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
 
     val visibleChannels = when (section) {
         SinjarSection.LIVE -> (channels + remoteCatalogChannels + cloudRamiChannels).distinctBy { it.streamUrl }
-        SinjarSection.RAMI -> (ramiNetworkChannels + cloudRamiChannels).distinctBy { it.streamUrl }
+        SinjarSection.RAMI -> cloudRamiChannels.distinctBy { it.streamUrl }
         SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + cloudRamiChannels + ramiNetworkChannels)
             .distinctBy { it.streamUrl }
             .filter { it.streamUrl in favoriteUrls }
