@@ -965,14 +965,22 @@ internal fun RoyalSportsScreen(language: String) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             if (rankingSection == 0) {
                             SportsGlassCard(modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    tableLeagueLabel.ifBlank { tableHeading },
-                                    color = RoyalColors.Gold,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    RoyalSportsProviderImage(
+                                        url = tableFixture?.leagueLogo.orEmpty(),
+                                        modifier = Modifier.size(32.dp),
+                                        fallback = RoyalSportsGlyph.FOOTBALL,
+                                        description = tableLeagueLabel
+                                    )
+                                    Text(
+                                        tableLeagueLabel.ifBlank { tableHeading },
+                                        color = RoyalColors.Gold,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Spacer(Modifier.height(8.dp))
                                 SportsFullTableHeader(arabic, turkish)
                                 if (tableRows.isEmpty()) {
@@ -2197,13 +2205,21 @@ private fun ColumnScope.SportsFeaturedMatch(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                localizedFootballLeagueName(fixture.league, fixture.country, arabic, turkish),
-                color = RoyalColors.Muted,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RoyalSportsProviderImage(
+                    url = fixture.leagueLogo,
+                    modifier = Modifier.size(20.dp),
+                    fallback = RoyalSportsGlyph.FOOTBALL,
+                    description = fixture.league
+                )
+                Text(
+                    localizedFootballLeagueName(fixture.league, fixture.country, arabic, turkish),
+                    color = RoyalColors.Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(
                 statusText,
                 color = if (isLive) Color(0xFFFF8A80) else RoyalColors.Gold,
