@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -172,9 +174,7 @@ internal fun RoyalNewsScreen(language: String) {
 
     val empty = t("لا توجد أخبار حالياً", "No news right now", "Şu anda haber yok")
     val live = t("مباشر", "Live", "Canlı")
-    val sourcesLine = active.map { it.sourceName }.distinct().joinToString(" • ")
-        .let { if (feed.isSample && it.isNotEmpty()) "$it • ${t("بيانات تجريبية", "Sample data", "Örnek veri")}" else it }
-        .ifEmpty { empty }
+    val sourceNames = remember(active) { active.map { it.sourceName }.filter { it.isNotBlank() }.distinct().sorted() }
     val clock = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(nowMillis))
 
     Box(
@@ -187,10 +187,14 @@ internal fun RoyalNewsScreen(language: String) {
             NewsTopBar(
                 clock = clock,
                 title = t("الأخبار", "News", "Haberler"),
-                sourceStrip = sourcesLine,
                 liveLabel = live,
                 urgentLabel = t("عاجل الآن", "Breaking now", "Son dakika"),
                 showUrgent = lead?.priority == NewsPriority.URGENT
+            )
+            NewsSourcesDirectory(
+                title = t("مصادر الأخبار", "News sources", "Haber kaynakları"),
+                sources = sourceNames,
+                emptyText = t("بانتظار وصول الأخبار", "Waiting for incoming news", "Haberler bekleniyor")
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -279,10 +283,34 @@ private fun openUrl(context: android.content.Context, url: String) {
 }
 
 @Composable
+private fun NewsSourcesDirectory(title: String, sources: List<String>, emptyText: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(NewsCardFill).border(1.dp, NewsGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(text = title, color = NewsGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        val visibleSources = sources.ifEmpty { listOf(emptyText) }
+        visibleSources.forEach { source ->
+            Text(
+                text = source,
+                color = NewsText,
+                fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, NewsCardBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun NewsTopBar(
     clock: String,
     title: String,
-    sourceStrip: String,
     liveLabel: String,
     urgentLabel: String,
     showUrgent: Boolean
@@ -302,16 +330,6 @@ private fun NewsTopBar(
                     border = NewsRed
                 )
             }
-            Text(
-                text = sourceStrip,
-                color = NewsGold,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(NewsCardFill)
-                    .border(1.dp, NewsGold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Pill(text = "● $liveLabel", color = Color.White, background = NewsRed, border = NewsRed)
