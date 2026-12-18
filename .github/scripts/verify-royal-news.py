@@ -58,7 +58,7 @@ assert "progress.snapTo(0f)" in TICKER
 
 # All three destination tickers are visible and category-isolated.
 SPORTS = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsScreen.kt").read_text(encoding="utf-8")
-assert "sportsTickerFeedContainsOnlySportsUntilSportsUiIsReady" not in TICKER_TEST
+assert "sportsTickerIncludesOnlySportsItems" in TICKER_TEST
 assert "newsTickerIncludesPoliticalAndLifestyleButExcludesEconomyAndSports" in TICKER_TEST
 assert "economyTickerIncludesOnlyEconomyItems" in TICKER_TEST
 assert "RoyalNewsTicker(" in SPORTS and "channel = NewsTickerChannel.SPORTS" in SPORTS
