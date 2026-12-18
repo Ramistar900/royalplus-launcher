@@ -174,7 +174,7 @@ internal fun RoyalNewsScreen(language: String) {
 
     val empty = t("لا توجد أخبار حالياً", "No news right now", "Şu anda haber yok")
     val live = t("مباشر", "Live", "Canlı")
-    val sourceNames = remember(active) { active.map { it.sourceName }.filter { it.isNotBlank() }.distinct().sorted() }
+    val sourceNames = remember(active) { active.sourceNamesFor(NewsTickerChannel.NEWS) }
     val clock = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(nowMillis))
 
     Box(
@@ -283,7 +283,7 @@ private fun openUrl(context: android.content.Context, url: String) {
 }
 
 @Composable
-private fun NewsSourcesDirectory(title: String, sources: List<String>, emptyText: String) {
+internal fun NewsSourcesDirectory(title: String, sources: List<String>, emptyText: String) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .background(NewsCardFill).border(1.dp, NewsGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
