@@ -55,7 +55,8 @@ assert "TICKER_SPEED_DP_PER_SECOND = 72f" in TICKER
 assert "IntOffset((boxPx - progress.value * (boxPx + textPx)).roundToInt(), 0)" in TICKER
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
 assert "sourceName" not in TICKER, "ticker must not show publisher names"
-assert "🌐" in TICKER and "📊" in TICKER and "⚽" in TICKER
+assert "Icons.Rounded.Public" in TICKER and "Icons.Rounded.BarChart" in TICKER and "Icons.Rounded.SportsSoccer" in TICKER
+assert "appendInlineContent(TICKER_ICON_ID" in TICKER
 assert "distancePx / speedPxPerSecond" in TICKER
 assert "perPublisherCount" in REPO and "count >= 4" in REPO
 assert "progress.snapTo(0f)" in TICKER
