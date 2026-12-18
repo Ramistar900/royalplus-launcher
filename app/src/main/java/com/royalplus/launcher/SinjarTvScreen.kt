@@ -191,8 +191,8 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                     syncPreferences.edit().putLong("last_refresh_${source.id}", System.currentTimeMillis()).apply()
                 }.onSuccess { refreshed++ }
             }
-            }
-        if (refreshed > 0) reloadLibrary()
+            if (refreshed > 0) reloadLibrary()
+        }
         if (selectedChannel == null) {
             status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV: ${ramiNetworkChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
         }
