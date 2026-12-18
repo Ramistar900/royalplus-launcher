@@ -162,7 +162,7 @@ internal object NewsRepository {
             val row = array.optJSONObject(i) ?: continue
             val sourceUrl = row.optString("canonical_url")
             val title = row.optString("title").trim()
-            val sourceName = row.optString("attribution_text").trim().ifEmpty { row.optString("provider_name").trim() }
+            val sourceName = row.optString("provider_name").trim().ifEmpty { row.optString("attribution_text").trim() }
             val category = NewsCategory.fromKey(row.optString("category")) ?: continue
             val publishedAt = parseTimestamp(row.optString("published_at"))
             val expiresAt = parseTimestamp(row.optString("expires_at"))
@@ -255,6 +255,16 @@ internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem
         }
     }
 }
+
+/** Publisher names for the directory above each section; never used inside the ticker. */
+internal fun List<NewsItem>.sourceNamesFor(channel: NewsTickerChannel): List<String> =
+    filter { item ->
+        when (channel) {
+            NewsTickerChannel.NEWS -> item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE
+            NewsTickerChannel.ECONOMY -> item.category == NewsCategory.ECONOMY
+            NewsTickerChannel.SPORTS -> item.category == NewsCategory.SPORTS
+        }
+    }.map { it.sourceName.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
 
 private fun tickerCountryPriority(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
     "SY" -> 0
