@@ -167,29 +167,31 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             candidates[definition.source.id] = definition.source to definition.refreshIntervalMinutes
         }
 
-        val syncPreferences = context.getSharedPreferences("sinjar_remote_iptv_sync", android.content.Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        var refreshed = 0
-        candidates.values.forEach { (source, intervalMinutes) ->
-            val lastRefresh = syncPreferences.getLong("last_refresh_${source.id}", 0L)
-            if (now - lastRefresh < intervalMinutes * 60_000L) return@forEach
-            runCatching {
-                val content = withContext(Dispatchers.IO) { RemotePlaylistDownloader.download(source) }
-                val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content) }
-                require(parsed.isValidPlaylist && parsed.channels.isNotEmpty()) {
-                    "لم يُرجع المصدر قائمة قنوات صالحة"
-                }
-                val snapshot = RemoteSourceSnapshot(
-                    id = source.id,
-                    name = source.name,
-                    provider = source.provider,
-                    attribution = source.attribution,
-                    content = content
-                )
-                withContext(Dispatchers.IO) { LocalLibraryStore.saveRemoteSource(context, snapshot) }
-                syncPreferences.edit().putLong("last_refresh_${source.id}", now).apply()
-            }.onSuccess { refreshed++ }
-        }
+        SinjarIptvSyncCoordinator.mutex.withLock {
+            val syncPreferences = context.getSharedPreferences("sinjar_remote_iptv_sync", android.content.Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            var refreshed = 0
+            candidates.values.forEach { (source, intervalMinutes) ->
+                val lastRefresh = syncPreferences.getLong("last_refresh_${source.id}", 0L)
+                if (now - lastRefresh < intervalMinutes * 60_000L) return@forEach
+                runCatching {
+                    val content = withContext(Dispatchers.IO) { RemotePlaylistDownloader.download(source) }
+                    val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content) }
+                    require(parsed.isValidPlaylist && parsed.channels.isNotEmpty()) {
+                        "لم يُرجع المصدر قائمة قنوات صالحة"
+                    }
+                    val snapshot = RemoteSourceSnapshot(
+                        id = source.id,
+                        name = source.name,
+                        provider = source.provider,
+                        attribution = source.attribution,
+                        content = content
+                    )
+                    withContext(Dispatchers.IO) { LocalLibraryStore.saveRemoteSource(context, snapshot) }
+                    syncPreferences.edit().putLong("last_refresh_${source.id}", System.currentTimeMillis()).apply()
+                }.onSuccess { refreshed++ }
+            }
+            }
         if (refreshed > 0) reloadLibrary()
         if (selectedChannel == null) {
             status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV: ${ramiNetworkChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
