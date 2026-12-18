@@ -227,8 +227,8 @@ internal enum class NewsTickerChannel {
     SPORTS
 }
 
-internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem> =
-    filter { item ->
+internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem> {
+    val geographicallySorted = filter { item ->
         when (channel) {
             NewsTickerChannel.NEWS ->
                 item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE
@@ -241,6 +241,20 @@ internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem
         compareBy<NewsItem> { tickerCountryPriority(it.countryCode) }
             .thenByDescending { it.publishedAtMillis }
     )
+
+    // Prevent a high-volume publisher from filling the entire ticker.
+    val perPublisherCount = mutableMapOf<String, Int>()
+    return geographicallySorted.filter { item ->
+        val publisher = item.sourceName.lowercase(Locale.ROOT).ifBlank { "unknown" }
+        val count = perPublisherCount[publisher] ?: 0
+        if (count >= 4) {
+            false
+        } else {
+            perPublisherCount[publisher] = count + 1
+            true
+        }
+    }
+}
 
 private fun tickerCountryPriority(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
     "SY" -> 0
