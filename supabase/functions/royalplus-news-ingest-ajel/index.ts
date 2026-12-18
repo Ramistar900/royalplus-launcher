@@ -209,9 +209,12 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
 
 const GDELT_FEED_URL = "https://api.gdeltproject.org/api/v2/doc/doc";
 const GDELT_QUERIES = [
-  { category: "news", query: '(سوريا OR دمشق OR حلب OR حمص OR درعا OR اللاذقية OR الحسكة OR فلسطين OR لبنان OR العراق OR الأردن OR اليمن OR مصر OR "الشرق الأوسط" OR "العالم العربي" OR دولي OR العالم) sourcelang:arabic' },
-  { category: "economy", query: '(سوريا OR دمشق OR "الليرة السورية" OR اقتصاد OR اقتصادية OR أسواق OR سوق OR نفط OR ذهب OR بورصة OR تضخم OR استثمار OR بنوك OR عملات) sourcelang:arabic' },
-  { category: "sports", query: '(سوريا OR دمشق OR رياضة OR رياضي OR كرة OR "كرة القدم" OR دوري OR منتخب OR بطولة OR كأس OR "دوري أبطال") sourcelang:arabic' },
+  // General/political/social coverage: Syria first, then the Arab region, then international Arabic reporting.
+  { category: "news", query: '(سوريا OR دمشق OR حلب OR حمص OR درعا OR اللاذقية OR الحسكة OR القامشلي OR السويداء OR إدلب OR فلسطين OR غزة OR لبنان OR بيروت OR العراق OR بغداد OR الأردن OR اليمن OR مصر OR السودان OR ليبيا OR تونس OR الجزائر OR المغرب OR "الشرق الأوسط" OR "العالم العربي" OR دولي OR العالم OR سياسة OR انتخابات OR حكومة OR برلمان OR دبلوماسية OR مجتمع OR ثقافة OR تكنولوجيا OR علوم) sourcelang:arabic' },
+  // Dedicated economy coverage, including Syrian currency and prices plus Arab/global markets.
+  { category: "economy", query: '(سوريا OR دمشق OR "الليرة السورية" OR "سعر الصرف" OR "أسعار الصرف" OR معيشة OR أسعار OR اقتصاد OR اقتصادية OR أسواق OR سوق OR نفط OR برنت OR ذهب OR بورصة OR تضخم OR استثمار OR بنوك OR عملات OR تجارة OR شركات OR طاقة OR "اقتصاد عالمي" OR "اقتصاد عربي") sourcelang:arabic' },
+  // Dedicated sports coverage across Syrian, Arab and international competitions and sports.
+  { category: "sports", query: '(سوريا OR دمشق OR "الدوري السوري" OR "المنتخب السوري" OR رياضة OR رياضي OR كرة OR "كرة القدم" OR دوري OR منتخب OR بطولة OR كأس OR "دوري أبطال" OR سلة OR "كرة السلة" OR تنس OR سباحة OR أولمبياد OR فورمولا OR ملاكمة OR ألعاب) sourcelang:arabic' },
 ] as const;
 const VALID_COUNTRY_CODES = new Set([
   "US","CA","JO","AE","BH","DZ","SA","SD","IQ","KW","MA","YE","TN","SY","OM","PS","QA","LB","LY","EG","MR",
@@ -249,7 +252,7 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
     endpoint.searchParams.set("query", config.query);
     endpoint.searchParams.set("mode", "ArtList");
     endpoint.searchParams.set("format", "json");
-    endpoint.searchParams.set("maxrecords", "60");
+    endpoint.searchParams.set("maxrecords", "100");
     endpoint.searchParams.set("timespan", "2d");
     endpoint.searchParams.set("sort", "DateDesc");
     try {
