@@ -84,6 +84,21 @@ class NewsTickerRoutingTest {
         )
     }
     @Test
+    fun sourceDirectoryListsDistinctPublishersForItsOwnSectionOnly() {
+        val items = listOf(
+            item("news-a", NewsCategory.NEWS, sourceName = "Syrian News"),
+            item("news-b", NewsCategory.NEWS, sourceName = "Syrian News"),
+            item("economy", NewsCategory.ECONOMY, sourceName = "Markets Desk"),
+            item("sports", NewsCategory.SPORTS, sourceName = "Sports Wire"),
+            item("lifestyle", NewsCategory.LIFESTYLE, sourceName = "Culture Desk")
+        )
+
+        assertEquals(listOf("Culture Desk", "Syrian News"), items.sourceNamesFor(NewsTickerChannel.NEWS))
+        assertEquals(listOf("Markets Desk"), items.sourceNamesFor(NewsTickerChannel.ECONOMY))
+        assertEquals(listOf("Sports Wire"), items.sourceNamesFor(NewsTickerChannel.SPORTS))
+    }
+
+    @Test
     fun tickerLimitsEachPublisherSoOneFeedCannotDominate() {
         val items = listOf(
             item("a1", NewsCategory.NEWS, sourceName = "Ajel"),
