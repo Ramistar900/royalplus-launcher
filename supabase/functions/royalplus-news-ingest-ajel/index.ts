@@ -206,6 +206,175 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
     upserted: Array.isArray(returned) ? returned.length : null, excludedThirdParty, excludedReasons, withdrawnHidden, imagesImported: 0 };
 }
 
+
+const GDELT_FEED_URL = "https://api.gdeltproject.org/api/v2/doc/doc";
+const GDELT_QUERIES = [
+  { category: "news", query: '(سوريا OR دمشق OR حلب OR حمص OR درعا OR اللاذقية OR الحسكة OR فلسطين OR لبنان OR العراق OR الأردن OR اليمن OR مصر OR "الشرق الأوسط" OR "العالم العربي" OR دولي OR العالم) sourcelang:arabic' },
+  { category: "economy", query: '(سوريا OR دمشق OR "الليرة السورية" OR اقتصاد OR اقتصادية OR أسواق OR سوق OR نفط OR ذهب OR بورصة OR تضخم OR استثمار OR بنوك OR عملات) sourcelang:arabic' },
+  { category: "sports", query: '(سوريا OR دمشق OR رياضة OR رياضي OR كرة OR "كرة القدم" OR دوري OR منتخب OR بطولة OR كأس OR "دوري أبطال") sourcelang:arabic' },
+] as const;
+const VALID_COUNTRY_CODES = new Set([
+  "US","CA","JO","AE","BH","DZ","SA","SD","IQ","KW","MA","YE","TN","SY","OM","PS","QA","LB","LY","EG","MR",
+  "CN","JP","KR","PT","SE","NO","AT","GR","PL","CH","FI","NL","AU","TR","RU","DE","ES","IT","GB","FR","IR","UA",
+]);
+function gdeltTimestamp(value: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(value || "");
+  if (!m) return null;
+  const iso = m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + m[6] + "Z";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+function validCountryCode(value: string): string | null {
+  const code = (value || "").trim().toUpperCase();
+  return VALID_COUNTRY_CODES.has(code) ? code : null;
+}
+async function ingestGdelt(base: string, headers: Record<string, string>): Promise<Record<string, unknown>> {
+  const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_feed_url: GDELT_FEED_URL, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+  });
+  if (!claimResp.ok) return { source: "GDELT", ok: false, error: "claim_failed", httpStatus: claimResp.status };
+  const claimed = await claimResp.json();
+  const feed = Array.isArray(claimed) ? claimed[0] : null;
+  if (!feed) return { source: "GDELT", ok: true, skipped: true, reason: "cooldown" };
+
+  const startedAt = Date.now();
+  const rowsByUrl = new Map<string, Record<string, unknown>>();
+  const failures: string[] = [];
+  let totalSeen = 0;
+  for (let index = 0; index < GDELT_QUERIES.length; index++) {
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 5_200));
+    const config = GDELT_QUERIES[index];
+    const endpoint = new URL(GDELT_FEED_URL);
+    endpoint.searchParams.set("query", config.query);
+    endpoint.searchParams.set("mode", "ArtList");
+    endpoint.searchParams.set("format", "json");
+    endpoint.searchParams.set("maxrecords", "60");
+    endpoint.searchParams.set("timespan", "2d");
+    endpoint.searchParams.set("sort", "DateDesc");
+    try {
+      const response = await fetch(endpoint.toString(), {
+        redirect: "error",
+        headers: { "User-Agent": "ROYALplus-News/1.2 (+https://royalplus.app/)", Accept: "application/json" },
+      });
+      if (!response.ok) {
+        failures.push(config.category + ": HTTP " + response.status);
+        continue;
+      }
+      const payload = await response.json();
+      const articles = Array.isArray(payload.articles) ? payload.articles : [];
+      totalSeen += articles.length;
+      for (const article of articles) {
+        const title = String(article.title || "").trim().slice(0, 500);
+        const link = String(article.url || "");
+        let parsedUrl: URL;
+        try { parsedUrl = new URL(link); } catch { continue; }
+        if (!title || parsedUrl.protocol !== "https:" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) continue;
+        const domain = String(article.domain || parsedUrl.hostname).toLowerCase().replace(/^www\./, "");
+        const published = gdeltTimestamp(String(article.seendate || "")) || new Date().toISOString();
+        const detected = category(title);
+        const assignedCategory = detected === "news" ? config.category : detected;
+        const countryCode = detectCountryCode(title) || validCountryCode(String(article.sourcecountry || ""));
+        const expiresAt = new Date(new Date(published).getTime() + 48 * 3600000).toISOString();
+        rowsByUrl.set(parsedUrl.toString(), {
+          agency_id: null,
+          feed_id: feed.id,
+          provider_name: domain,
+          external_id: parsedUrl.toString().slice(0, 500),
+          canonical_url: parsedUrl.toString(),
+          title,
+          summary: "",
+          image_url: null,
+          language_code: String(article.language || "ar").toLowerCase().startsWith("arab") ? "ar" : "und",
+          category: assignedCategory,
+          country_code: countryCode,
+          published_at: published,
+          fetched_at: new Date().toISOString(),
+          status: "published",
+          priority: "normal",
+          is_featured: false,
+          ticker_eligible_at: new Date().toISOString(),
+          expires_at: expiresAt,
+          attribution_text: domain + " — بيانات الروابط والعناوين: GDELT Project",
+          rights_status: "approved",
+          image_rights_status: "unverified",
+          image_reuse_allowed: false,
+          image_attribution: null,
+          metadata: {
+            ingestion: "gdelt_open_article_metadata",
+            attribution: "GDELT Project",
+            original_publisher_domain: domain,
+            original_url: parsedUrl.toString(),
+            source_country: article.sourcecountry || null,
+            source_language: article.language || null,
+            images_disabled: true,
+            content_stored: "headline_and_link_only",
+          },
+        });
+      }
+    } catch (error) {
+      failures.push(config.category + ": " + String(error).slice(0, 160));
+    }
+  }
+
+  const rows = [...rowsByUrl.values()];
+  if (rows.length) {
+    const save = await fetch(base + "/rest/v1/royalplus_news_items?on_conflict=canonical_url", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify(rows),
+    });
+    const body = await save.text();
+    if (!save.ok) {
+      await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({
+          feed_id: feed.id, checked_at: new Date().toISOString(), http_status: save.status,
+          response_ms: Date.now() - startedAt, items_seen: totalSeen, items_inserted: 0,
+          outcome: "http_error", details: "GDELT upsert failed: " + body.slice(0, 800),
+        }),
+      });
+      return { source: "GDELT", ok: false, error: "database_upsert_failed", httpStatus: save.status };
+    }
+    const returned = body ? JSON.parse(body) : [];
+    const checkedAt = new Date().toISOString();
+    await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
+      method: "PATCH", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ last_success_at: checkedAt, last_error: failures.length ? failures.join("; ") : null }),
+    });
+    await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        feed_id: feed.id, checked_at: checkedAt, http_status: 200,
+        response_ms: Date.now() - startedAt, items_seen: totalSeen,
+        items_inserted: Array.isArray(returned) ? returned.length : rows.length,
+        outcome: "success",
+        details: "GDELT open metadata only: headlines and original publisher links; no article body or images stored. " + failures.join("; "),
+      }),
+    });
+    return {
+      source: "GDELT", ok: true, received: totalSeen, accepted: rows.length,
+      upserted: Array.isArray(returned) ? returned.length : null,
+      failedQueries: failures,
+      imagesImported: 0,
+    };
+  }
+  await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      feed_id: feed.id, checked_at: new Date().toISOString(), http_status: failures.length ? null : 200,
+      response_ms: Date.now() - startedAt, items_seen: totalSeen, items_inserted: 0,
+      outcome: failures.length ? "http_error" : "rights_blocked",
+      details: "GDELT returned no eligible Arabic headlines. " + failures.join("; "),
+    }),
+  });
+  return { source: "GDELT", ok: false, received: totalSeen, accepted: 0, failedQueries: failures };
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
   if (req.headers.get("apikey") !== PUBLISHABLE_KEY) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -215,6 +384,7 @@ Deno.serve(async (req: Request) => {
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
   const results = [];
   for (const policy of SOURCE_POLICIES) results.push(await ingestSource(base, headers, policy));
+  results.push(await ingestGdelt(base, headers));
   const successCount = results.filter((r) => r.ok === true).length;
   return Response.json({
     ok: successCount > 0, sources: results,
