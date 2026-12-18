@@ -115,6 +115,11 @@ internal fun RoyalEconomyScreen(language: String) {
                 title = t("لوحة الاقتصاد والأسواق", "Economy & Markets", "Ekonomi ve Piyasalar"),
                 pill = t("اقتصاد الدول", "Country economy", "Ülke ekonomisi")
             )
+            NewsSourcesDirectory(
+                title = t("مصادر الاقتصاد", "Economy sources", "Ekonomi kaynakları"),
+                sources = newsFeed.items.sourceNamesFor(NewsTickerChannel.ECONOMY),
+                emptyText = t("لا توجد مصادر نشطة حالياً", "No active sources yet", "Henüz etkin kaynak yok")
+            )
             Text(
                 text = t("اقتصاد الدول", "Country economy", "Ülke ekonomisi"),
                 color = EconText,
@@ -160,11 +165,6 @@ internal fun RoyalEconomyScreen(language: String) {
                 live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("تم فحص المصادر", "Sources checked", "Kaynaklar kontrol edildi"),
                 source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
-            )
-            NewsSourcesDirectory(
-                title = t("مصادر الاقتصاد", "Economy sources", "Ekonomi kaynakları"),
-                sources = newsFeed.items.sourceNamesFor(NewsTickerChannel.ECONOMY),
-                emptyText = t("لا توجد مصادر نشطة حالياً", "No active sources yet", "Henüz etkin kaynak yok")
             )
             RoyalNewsTicker(
                 items = newsFeed.items,
