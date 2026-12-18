@@ -13,6 +13,7 @@ class RoyalPlusApplication : Application() {
         super.onCreate()
         RoyalInterfaceQualitySettings.load(this)
         RoyalWeatherForecastScheduler.schedule(this)
+        SinjarAutomaticIptvSyncScheduler.schedule(this)
         RoyalSportsAlertsScheduler.refresh(this)
         GregorianCalendarReminderScheduler.rescheduleAll(this)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()

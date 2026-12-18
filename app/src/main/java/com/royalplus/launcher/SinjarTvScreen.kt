@@ -109,7 +109,6 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     val favoriteWriteMutex = remember { Mutex() }
     var section by remember { mutableStateOf(SinjarSection.LIVE) }
     var channels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
-    var ramiNetworkChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
     var remoteCatalogSources by remember { mutableStateOf<List<RemotePlaylistSource>>(emptyList()) }
     var remoteCatalogChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
     var cloudRamiChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
@@ -167,32 +166,34 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             candidates[definition.source.id] = definition.source to definition.refreshIntervalMinutes
         }
 
-        val syncPreferences = context.getSharedPreferences("sinjar_remote_iptv_sync", android.content.Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        var refreshed = 0
-        candidates.values.forEach { (source, intervalMinutes) ->
-            val lastRefresh = syncPreferences.getLong("last_refresh_${source.id}", 0L)
-            if (now - lastRefresh < intervalMinutes * 60_000L) return@forEach
-            runCatching {
-                val content = withContext(Dispatchers.IO) { RemotePlaylistDownloader.download(source) }
-                val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content) }
-                require(parsed.isValidPlaylist && parsed.channels.isNotEmpty()) {
-                    "لم يُرجع المصدر قائمة قنوات صالحة"
-                }
-                val snapshot = RemoteSourceSnapshot(
-                    id = source.id,
-                    name = source.name,
-                    provider = source.provider,
-                    attribution = source.attribution,
-                    content = content
-                )
-                withContext(Dispatchers.IO) { LocalLibraryStore.saveRemoteSource(context, snapshot) }
-                syncPreferences.edit().putLong("last_refresh_${source.id}", now).apply()
-            }.onSuccess { refreshed++ }
+        SinjarIptvSyncCoordinator.mutex.withLock {
+            val syncPreferences = context.getSharedPreferences("sinjar_remote_iptv_sync", android.content.Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            var refreshed = 0
+            candidates.values.forEach { (source, intervalMinutes) ->
+                val lastRefresh = syncPreferences.getLong("last_refresh_${source.id}", 0L)
+                if (now - lastRefresh < intervalMinutes * 60_000L) return@forEach
+                runCatching {
+                    val content = withContext(Dispatchers.IO) { RemotePlaylistDownloader.download(source) }
+                    val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content) }
+                    require(parsed.isValidPlaylist && parsed.channels.isNotEmpty()) {
+                        "لم يُرجع المصدر قائمة قنوات صالحة"
+                    }
+                    val snapshot = RemoteSourceSnapshot(
+                        id = source.id,
+                        name = source.name,
+                        provider = source.provider,
+                        attribution = source.attribution,
+                        content = content
+                    )
+                    withContext(Dispatchers.IO) { LocalLibraryStore.saveRemoteSource(context, snapshot) }
+                    syncPreferences.edit().putLong("last_refresh_${source.id}", System.currentTimeMillis()).apply()
+                }.onSuccess { refreshed++ }
+            }
+            if (refreshed > 0) reloadLibrary()
         }
-        if (refreshed > 0) reloadLibrary()
         if (selectedChannel == null) {
-            status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV: ${ramiNetworkChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
+            status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV Worker: ${cloudRamiChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
         }
     }
 
@@ -234,7 +235,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             .onFailure { if (cloudRamiChannels.isEmpty()) status = "تعذر تحميل قنوات RAMİ TV المشتركة" }
         // Keep polling low to stay within the free Worker request allowance.
         while (true) {
-            delay(4 * 60 * 60 * 1000L)
+            delay(15 * 60 * 1000L)
             runCatching { refreshCloudRamiChannels() }
                 .onFailure { /* Preserve the last successful catalog snapshot. */ }
         }
@@ -250,77 +251,10 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            runCatching {
-                withContext(Dispatchers.IO) { RamiNetworkViewer.loadChannels() }
-            }.onSuccess { remote ->
-                ramiNetworkChannels = remote.map { item ->
-                    RSTVChannel(
-                        name = item.name,
-                        tvgId = item.id,
-                        group = "RAMI NETWORK",
-                        logoUrl = item.logoUrl,
-                        streamUrl = "https://rami-network.invalid/channel/" + item.id
-                    )
-                }
-            }.onFailure {
-                if (ramiNetworkChannels.isEmpty()) {
-                    status = "تعذر تحميل قنوات RAMİ TV: " + (it.message ?: "خطأ اتصال")
-                }
-            }
-            delay(60_000)
-        }
-    }
-
     LaunchedEffect(isFullscreen) { onFullscreenChange(isFullscreen) }
 
     BackHandler(enabled = isFullscreen) {
         isFullscreen = false
-    }
-
-    suspend fun syncRamiNetworkChannel(channel: RSTVChannel) {
-        val channelId = channel.tvgId ?: throw IllegalStateException("معرّف قناة RAMİ غير متوفر.")
-        val state = withContext(Dispatchers.IO) { RamiNetworkViewer.loadState(channelId) }
-        val playbackStatus = state.optString("status")
-        if (playbackStatus != "playing") {
-            player.stop()
-            player.clearMediaItems()
-            status = when (playbackStatus) {
-                "waiting_for_stream" -> "القناة بانتظار مصدر HLS."
-                "waiting_for_playlist" -> "القناة بانتظار قائمة تشغيل معتمدة."
-                "stopped" -> "البث متوقف حالياً."
-                else -> "حالة القناة: $playbackStatus"
-            }
-            return
-        }
-        val streamUrl = state.optJSONObject("stream")?.optString("url")
-            ?.takeIf { it.startsWith("https://") }
-            ?: state.optJSONObject("currentItem")?.optString("mediaUrl")
-                ?.takeIf { it.startsWith("https://") }
-            ?: throw IllegalStateException("لم يحدد الخادم رابط تشغيل صالحاً.")
-        val liveMode = state.optString("playbackMode") == "live"
-        val positionMs = state.optLong("positionMs", 0L).coerceAtLeast(0L)
-        val currentUrl = player.currentMediaItem?.localConfiguration?.uri?.toString()
-        val needsVODSeek = !liveMode && kotlin.math.abs(player.currentPosition - positionMs) > 4_000L
-        if (currentUrl != streamUrl || needsVODSeek) {
-            if (liveMode) player.setMediaItem(MediaItem.fromUri(streamUrl))
-            else player.setMediaItem(MediaItem.fromUri(streamUrl), positionMs)
-            player.prepare()
-            player.playWhenReady = true
-        }
-        status = "متصل ببث RAMİ TV • تزامن الخادم: " + state.optLong("sequence")
-    }
-
-    LaunchedEffect(selectedChannel?.group, selectedChannel?.tvgId) {
-        val current = selectedChannel
-        if (current?.group == "RAMI NETWORK") {
-            while (true) {
-                delay(20_000)
-                runCatching { syncRamiNetworkChannel(current) }
-                    .onFailure { status = it.message ?: "تعذرت مزامنة بث RAMİ TV." }
-            }
-        }
     }
 
     fun playChannel(channel: RSTVChannel) {
@@ -352,15 +286,6 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                 }.onFailure {
                     status = "تعذر تشغيل ${channel.name}: ${it.message ?: "خطأ اتصال"}"
                 }
-            }
-            return
-        }
-        if (channel.group == "RAMI NETWORK") {
-            selectedChannel = channel
-            status = "جارٍ الاتصال بقناة RAMİ TV..."
-            scope.launch {
-                runCatching { syncRamiNetworkChannel(channel) }
-                    .onFailure { status = it.message ?: "تعذر تشغيل قناة RAMİ TV." }
             }
             return
         }
@@ -437,8 +362,8 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
 
     val visibleChannels = when (section) {
         SinjarSection.LIVE -> (channels + remoteCatalogChannels + cloudRamiChannels).distinctBy { it.streamUrl }
-        SinjarSection.RAMI -> ramiNetworkChannels
-        SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + cloudRamiChannels + ramiNetworkChannels)
+        SinjarSection.RAMI -> cloudRamiChannels.distinctBy { it.streamUrl }
+        SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + cloudRamiChannels)
             .distinctBy { it.streamUrl }
             .filter { it.streamUrl in favoriteUrls }
         SinjarSection.SOURCES -> emptyList()
