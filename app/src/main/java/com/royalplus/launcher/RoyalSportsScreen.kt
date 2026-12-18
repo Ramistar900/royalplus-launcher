@@ -17,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -811,6 +815,7 @@ internal fun RoyalSportsScreen(language: String) {
         ?: sportsItems.firstOrNull { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.NOT_STARTED }
         ?: sportsItems.firstOrNull()
     val tableLeagueLabel = tableFixture?.let { localizedFootballLeagueName(it.league, it.country, arabic, turkish) }.orEmpty()
+    var rankingSection by remember { mutableStateOf(0) }
     var tableRows by remember { mutableStateOf<List<RoyalSportsTablePreviewRow>>(emptyList()) }
     LaunchedEffect(tableFixture?.leagueId, tableFixture?.season, refreshSequence) {
         val leagueId = tableFixture?.leagueId ?: 0
@@ -941,28 +946,56 @@ internal fun RoyalSportsScreen(language: String) {
                 }
 
                 if (selectedTab == RoyalSportsTab.RANKINGS) {
-                    // Full standings table for the current competition, titled with its name.
-                    SportsGlassCard(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        Text(
-                            tableLeagueLabel.ifBlank { tableHeading },
-                            color = RoyalColors.Gold,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        SportsFullTableHeader(arabic, turkish)
-                        if (tableRows.isEmpty()) {
-                            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Text(tableEmptyLabel, color = RoyalColors.Pearl, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    // Sub-tabs: the current competition's full table, then the restored national, league and group rankings.
+                    val rankingLabels = when {
+                        arabic -> listOf("البطولة الحالية", "المنتخبات", "الدوريات", "المجموعات")
+                        turkish -> listOf("Güncel lig", "Milli takımlar", "Ligler", "Gruplar")
+                        else -> listOf("Current league", "National teams", "Leagues", "Groups")
+                    }
+                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            rankingLabels.forEachIndexed { index, label ->
+                                SportsZoomTab(
+                                    label = label,
+                                    selected = rankingSection == index,
+                                    modifier = Modifier.weight(1f)
+                                ) { rankingSection = index }
                             }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                items(tableRows, key = { it.rank }) { row -> SportsFullTableRow(row) }
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (rankingSection == 0) {
+                            SportsGlassCard(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    tableLeagueLabel.ifBlank { tableHeading },
+                                    color = RoyalColors.Gold,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                SportsFullTableHeader(arabic, turkish)
+                                if (tableRows.isEmpty()) {
+                                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text(tableEmptyLabel, color = RoyalColors.Pearl, fontSize = 14.sp, textAlign = TextAlign.Center)
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        items(tableRows, key = { it.rank }) { row -> SportsFullTableRow(row) }
+                                    }
+                                }
+                            }
+                            } else {
+                                RoyalSportsRankingsScreen(
+                                    language = language,
+                                    refreshSequence = refreshSequence,
+                                    favoriteTeamIds = favoriteTeamIds,
+                                    onToggleFavoriteTeam = onToggleFavorite,
+                                    externalKind = rankingSection - 1
+                                )
                             }
                         }
                     }
@@ -2235,5 +2268,36 @@ private fun SportsFullTableRow(row: RoyalSportsTablePreviewRow) {
             Text(value, color = RoyalColors.Pearl, fontSize = 14.sp, modifier = Modifier.width(52.dp), textAlign = TextAlign.Center)
         }
         Text(row.points.toString(), color = RoyalColors.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(60.dp), textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun SportsZoomTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (selected || focused) 1.08f else 1f,
+        animationSpec = tween(durationMillis = 180),
+        label = "sportsZoomTab"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color(0xCC1B6848) else Color(0x77204435))
+            .border(1.dp, if (selected) Color(0xFF9BF1B8) else Color(0x448EE6B4), RoundedCornerShape(12.dp))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
