@@ -43,6 +43,7 @@ internal data class NewsItem(
     val title: String,
     val summary: String,
     val sourceName: String,
+    val publisherName: String,
     val sourceUrl: String,
     val category: NewsCategory,
     val priority: NewsPriority,
@@ -162,7 +163,8 @@ internal object NewsRepository {
             val row = array.optJSONObject(i) ?: continue
             val sourceUrl = row.optString("canonical_url")
             val title = row.optString("title").trim()
-            val sourceName = row.optString("provider_name").trim().ifEmpty { row.optString("attribution_text").trim() }
+            val sourceName = row.optString("attribution_text").trim().ifEmpty { row.optString("provider_name").trim() }
+            val publisherName = row.optString("provider_name").trim().ifEmpty { sourceName }
             val category = NewsCategory.fromKey(row.optString("category")) ?: continue
             val publishedAt = parseTimestamp(row.optString("published_at"))
             val expiresAt = parseTimestamp(row.optString("expires_at"))
@@ -179,6 +181,7 @@ internal object NewsRepository {
                 title = title,
                 summary = row.optString("summary").trim(),
                 sourceName = sourceName,
+                publisherName = publisherName,
                 sourceUrl = sourceUrl,
                 category = category,
                 priority = NewsPriority.fromKey(row.optString("priority")),
@@ -245,7 +248,7 @@ internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem
     // Prevent a high-volume publisher from filling the entire ticker.
     val perPublisherCount = mutableMapOf<String, Int>()
     return geographicallySorted.filter { item ->
-        val publisher = item.sourceName.lowercase(Locale.ROOT).ifBlank { "unknown" }
+        val publisher = item.publisherName.lowercase(Locale.ROOT).ifBlank { "unknown" }
         val count = perPublisherCount[publisher] ?: 0
         if (count >= 4) {
             false
@@ -264,7 +267,7 @@ internal fun List<NewsItem>.sourceNamesFor(channel: NewsTickerChannel): List<Str
             NewsTickerChannel.ECONOMY -> item.category == NewsCategory.ECONOMY
             NewsTickerChannel.SPORTS -> item.category == NewsCategory.SPORTS
         }
-    }.map { it.sourceName.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    }.map { it.publisherName.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
 
 private fun tickerCountryPriority(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
     "SY" -> 0
