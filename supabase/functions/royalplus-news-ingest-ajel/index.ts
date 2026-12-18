@@ -209,19 +209,20 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
 
 const GDELT_FEED_URL = "https://api.gdeltproject.org/api/v2/doc/doc";
 const GDELT_QUERIES = [
-  // General/political/social coverage: Syria first, then the Arab region, then international Arabic reporting.
-  { category: "news", query: '(سوريا OR دمشق OR حلب OR حمص OR درعا OR اللاذقية OR الحسكة OR القامشلي OR السويداء OR إدلب OR فلسطين OR غزة OR لبنان OR بيروت OR العراق OR بغداد OR الأردن OR اليمن OR مصر OR السودان OR ليبيا OR تونس OR الجزائر OR المغرب OR "الشرق الأوسط" OR "العالم العربي" OR دولي OR العالم OR سياسة OR انتخابات OR حكومة OR برلمان OR دبلوماسية OR مجتمع OR ثقافة OR تكنولوجيا OR علوم) sourcelang:arabic' },
-  // Dedicated economy coverage, including Syrian currency and prices plus Arab/global markets.
-  { category: "economy", query: '(سوريا OR دمشق OR "الليرة السورية" OR "سعر الصرف" OR "أسعار الصرف" OR معيشة OR أسعار OR اقتصاد OR اقتصادية OR أسواق OR سوق OR نفط OR برنت OR ذهب OR بورصة OR تضخم OR استثمار OR بنوك OR عملات OR تجارة OR شركات OR طاقة OR "اقتصاد عالمي" OR "اقتصاد عربي") sourcelang:arabic' },
-  // Dedicated sports coverage across Syrian, Arab and international competitions and sports.
-  { category: "sports", query: '(سوريا OR دمشق OR "الدوري السوري" OR "المنتخب السوري" OR رياضة OR رياضي OR كرة OR "كرة القدم" OR دوري OR منتخب OR بطولة OR كأس OR "دوري أبطال" OR سلة OR "كرة السلة" OR تنس OR سباحة OR أولمبياد OR فورمولا OR ملاكمة OR ألعاب) sourcelang:arabic' },
+  // GDELT searches its English-translated index; sourcelang keeps the original publishers Arabic.
+  // Broad geography/topics allow Syrian, Arab and international publishers to appear.
+  { category: "news", query: '(Syria OR Damascus OR Aleppo OR Homs OR Daraa OR Latakia OR Hasakah OR Sweida OR Idlib OR Palestine OR Gaza OR Lebanon OR Beirut OR Iraq OR Baghdad OR Jordan OR Yemen OR Egypt OR Sudan OR Libya OR Tunisia OR Algeria OR Morocco OR "Middle East" OR "Arab world" OR politics OR election OR government OR parliament OR diplomacy OR society OR culture OR technology OR science) sourcelang:arabic' },
+  // Economy: Syrian pound, living costs, energy, gold and Arab/global markets.
+  { category: "economy", query: '(Syria OR Damascus OR "Syrian pound" OR currency OR exchange rate OR inflation OR prices OR economy OR markets OR oil OR Brent OR gold OR stocks OR investment OR banks OR trade OR companies OR energy OR "global economy" OR "Arab economy") sourcelang:arabic' },
+  // Sports: Syrian and Arab competitions plus international football and other sports.
+  { category: "sports", query: '(Syria OR "Syrian league" OR "Syrian national team" OR sports OR football OR soccer OR league OR tournament OR championship OR basketball OR tennis OR swimming OR Olympics OR Formula OR boxing OR athletics) sourcelang:arabic' },
 ] as const;
 const VALID_COUNTRY_CODES = new Set([
   "US","CA","JO","AE","BH","DZ","SA","SD","IQ","KW","MA","YE","TN","SY","OM","PS","QA","LB","LY","EG","MR",
   "CN","JP","KR","PT","SE","NO","AT","GR","PL","CH","FI","NL","AU","TR","RU","DE","ES","IT","GB","FR","IR","UA",
 ]);
 function gdeltTimestamp(value: string): string | null {
-  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(value || "");
+  const m = /^(\d{4})(\d{2})(\d{2})T?(\d{2})(\d{2})(\d{2})Z?$/.exec(value || "");
   if (!m) return null;
   const iso = m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + m[6] + "Z";
   const date = new Date(iso);
