@@ -48,7 +48,6 @@ internal class SinjarAutomaticIptvSyncWorker(
                 Context.MODE_PRIVATE
             )
             var failures = 0
-            var refreshed = 0
 
             for (definition in sources) {
                 val source = definition.source
@@ -83,7 +82,7 @@ internal class SinjarAutomaticIptvSyncWorker(
                         .apply()
                 }.isSuccess
 
-                if (succeeded) refreshed++ else failures++
+                if (!succeeded) failures++
             }
 
             if (failures > 0) Result.retry() else Result.success()
