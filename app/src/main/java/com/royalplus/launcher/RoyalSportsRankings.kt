@@ -864,6 +864,11 @@ internal data class RoyalSportsTablePreviewRow(
     val team: String,
     val logo: String,
     val played: Int,
+    val wins: Int,
+    val draws: Int,
+    val losses: Int,
+    val goalsFor: Int,
+    val goalsAgainst: Int,
     val goalsDiff: Int,
     val points: Int
 )
@@ -885,6 +890,11 @@ internal suspend fun loadSportsTablePreview(
             team = entry.team,
             logo = entry.logo,
             played = entry.played,
+            wins = entry.wins,
+            draws = entry.draws,
+            losses = entry.losses,
+            goalsFor = entry.goalsFor,
+            goalsAgainst = entry.goalsAgainst,
             goalsDiff = entry.goalsDiff,
             points = entry.points
         )
