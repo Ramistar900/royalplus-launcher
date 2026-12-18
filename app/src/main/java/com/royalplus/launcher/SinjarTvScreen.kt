@@ -786,13 +786,15 @@ private fun SinjarPlayerPane(
             }
         )
 
-        SinjarRotatingLogo(
+        Image(
+            painter = rememberRoyalBitmapPainter(R.drawable.sinjar_show_logo, maxEdgePx = 512, maxPixels = 262_144L),
+            contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV",
+            contentScale = ContentScale.Fit,
             modifier = Modifier.align(Alignment.TopEnd)
                 .padding(12.dp)
-                .width(96.dp)
-                .height(52.dp)
-                .background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(5.dp)),
-            contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV"
+                .width(72.dp)
+                .height(30.dp)
+                .background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(5.dp))
         )
 
         if (selectedChannel == null) {
