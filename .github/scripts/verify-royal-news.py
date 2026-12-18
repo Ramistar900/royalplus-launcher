@@ -104,6 +104,10 @@ assert "policy.removalSyncHours !== null" in INGEST
 assert "detectCountryCode(title + \" \" + summary)" in INGEST or "detectCountryCode(title)" in INGEST
 assert "async function ingestGdelt" in INGEST
 assert "GDELT_QUERIES" in INGEST and "sourcelang:arabic" in INGEST
+assert "Syria OR Damascus OR Aleppo" in INGEST, "GDELT must query its English-translated index"
+assert "Syrian pound" in INGEST and '"Syrian league"' in INGEST
+assert "AbortSignal.timeout(25_000)" in INGEST
+assert r"(\\d{4})(\\d{2})(\\d{2})T?" in INGEST, "GDELT native timestamp format must parse"
 assert "headline_and_link_only" in INGEST and "GDELT Project" in INGEST
 assert "attempt < 3" in INGEST and "status !== 429" in INGEST
 assert 'language && language !== "ar"' in INGEST
