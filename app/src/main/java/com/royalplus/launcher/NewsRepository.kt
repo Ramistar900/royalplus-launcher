@@ -78,6 +78,20 @@ internal object NewsRepository {
         return NewsFeed(rows.filter { it.expiresAtMillis > nowMillis }, isSample = false)
     }
 
+    /** Loads one category at the database boundary so busy general feeds cannot crowd out sports. */
+    fun loadCategoryFeed(
+        nowMillis: Long,
+        category: NewsCategory,
+        limit: Int = 60
+    ): NewsFeed {
+        refreshSources()
+        val rows = loadRemote(nowMillis, limit, category)
+        return NewsFeed(
+            rows.filter { it.category == category && it.expiresAtMillis > nowMillis },
+            isSample = false
+        )
+    }
+
     private fun refreshSources() {
         runCatching {
             val endpoint = "$SUPABASE_URL/functions/v1/royalplus-news-ingest-ajel"
@@ -100,7 +114,7 @@ internal object NewsRepository {
         }
     }
 
-    private fun loadRemote(nowMillis: Long, limit: Int): List<NewsItem> {
+    private fun loadRemote(nowMillis: Long, limit: Int, category: NewsCategory? = null): List<NewsItem> {
         val order = URLEncoder.encode("published_at.desc", "UTF-8")
         val isoNow = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(nowMillis))
         val expiry = URLEncoder.encode(isoNow, "UTF-8")
@@ -108,6 +122,7 @@ internal object NewsRepository {
             "&status=eq.published" +
             "&rights_status=in.(approved,public_domain)" +
             "&expires_at=gt.$expiry" +
+            (category?.let { "&category=eq.${URLEncoder.encode(it.key, \"UTF-8\")}" } ?: "") +
             "&order=$order&limit=$limit"
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
