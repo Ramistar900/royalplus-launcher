@@ -261,6 +261,7 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
       for (let attempt = 0; attempt < 3; attempt++) {
         response = await fetch(endpoint.toString(), {
           redirect: "error",
+          signal: AbortSignal.timeout(25_000),
           headers: { "User-Agent": "ROYALplus-News/1.2 (+https://royalplus.app/)", Accept: "application/json" },
         });
         if (response.status !== 429) break;
