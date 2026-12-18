@@ -848,6 +848,19 @@ internal fun RoyalSportsScreen(language: String) {
                     }
                 }
 
+                NewsSourcesDirectory(
+                    title = when {
+                        arabic -> "مصادر الرياضة"
+                        turkish -> "Spor kaynakları"
+                        else -> "Sports sources"
+                    },
+                    sources = sportsNewsFeed.items.sourceNamesFor(NewsTickerChannel.SPORTS),
+                    emptyText = when {
+                        arabic -> "لا توجد مصادر نشطة حالياً"
+                        turkish -> "Henüz etkin kaynak yok"
+                        else -> "No active sources yet"
+                    }
+                )
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -997,19 +1010,6 @@ internal fun RoyalSportsScreen(language: String) {
                     }
                 }
 
-                NewsSourcesDirectory(
-                    title = when {
-                        arabic -> "مصادر الرياضة"
-                        turkish -> "Spor kaynakları"
-                        else -> "Sports sources"
-                    },
-                    sources = sportsNewsFeed.items.sourceNamesFor(NewsTickerChannel.SPORTS),
-                    emptyText = when {
-                        arabic -> "لا توجد مصادر نشطة حالياً"
-                        turkish -> "Henüz etkin kaynak yok"
-                        else -> "No active sources yet"
-                    }
-                )
                 RoyalNewsTicker(
                     items = sportsNewsFeed.items,
                     channel = NewsTickerChannel.SPORTS,
