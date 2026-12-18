@@ -99,6 +99,8 @@ assert "detectCountryCode(title + \" \" + summary)" in INGEST or "detectCountryC
 assert "async function ingestGdelt" in INGEST
 assert "GDELT_QUERIES" in INGEST and "sourcelang:arabic" in INGEST
 assert "headline_and_link_only" in INGEST and "GDELT Project" in INGEST
+assert "attempt < 3" in INGEST and "status !== 429" in INGEST
+assert 'language && language !== "ar"' in INGEST
 assert "royalplus_news_source_checks" in INGEST
 assert "rights_status: \"approved\"" in INGEST
 assert "newsGeographyRank" in NEWS and '\"SY\" -> 0' in NEWS
