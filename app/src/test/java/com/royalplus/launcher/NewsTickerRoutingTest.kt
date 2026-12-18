@@ -9,11 +9,13 @@ class NewsTickerRoutingTest {
         category: NewsCategory,
         countryCode: String? = null,
         publishedAtMillis: Long = 1_000L,
-        sourceName: String = "Source"
+        sourceName: String = "Source",
+        publisherName: String = sourceName
     ) = NewsItem(
         title = title,
         summary = "",
         sourceName = sourceName,
+        publisherName = publisherName,
         sourceUrl = "https://example.org/$title",
         category = category,
         priority = NewsPriority.NORMAL,
