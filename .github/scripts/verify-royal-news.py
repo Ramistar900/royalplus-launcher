@@ -51,9 +51,13 @@ assert "NewsTickerChannel.ECONOMY ->" in REPO
 assert "item.category == NewsCategory.ECONOMY" in REPO
 assert "NewsTickerChannel.SPORTS ->" in REPO
 assert "item.category == NewsCategory.SPORTS" in REPO
-assert "TICKER_PASS_MS = 60_000" in TICKER
-assert "IntOffset((boxPx - progress * (boxPx + textPx)).roundToInt(), 0)" in TICKER
+assert "TICKER_SPEED_DP_PER_SECOND = 72f" in TICKER
+assert "IntOffset((boxPx - progress.value * (boxPx + textPx)).roundToInt(), 0)" in TICKER
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
+assert "sourceName" not in TICKER, "ticker must not show publisher names"
+assert "🌐" in TICKER and "📊" in TICKER and "⚽" in TICKER
+assert "distancePx / speedPxPerSecond" in TICKER
+assert "perPublisherCount" in REPO and "count >= 4" in REPO
 assert "progress.snapTo(0f)" in TICKER
 
 # All three destination tickers are visible and category-isolated.
@@ -91,6 +95,9 @@ assert "images_disabled: true" in INGEST
 assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
 assert "policy.removalSyncHours !== null" in INGEST
 assert "detectCountryCode(title + \" \" + summary)" in INGEST or "detectCountryCode(title)" in INGEST
+assert "async function ingestGdelt" in INGEST
+assert "GDELT_QUERIES" in INGEST and "sourcelang:arabic" in INGEST
+assert "headline_and_link_only" in INGEST and "GDELT Project" in INGEST
 assert "royalplus_news_source_checks" in INGEST
 assert "rights_status: \"approved\"" in INGEST
 assert "newsGeographyRank" in NEWS and '\"SY\" -> 0' in NEWS
@@ -122,5 +129,5 @@ for field in ("image_rights_status", "image_reuse_allowed", "image_attribution",
 assert "security_invoker = true" in hero_sql
 assert "revoke all privileges" in permissions.read_text(encoding="utf-8").lower()
 
-print("Verified isolated news/economy/sports ticker routing, right-to-left 60-second ticker motion, Royal News wiring, normalized Supabase reads, source rights, and 10-second image rotation.")
+print("Verified isolated news/economy/sports ticker routing, unified 72dp/s ticker motion, logo-matched separators, publisher diversity, GDELT Arabic metadata ingestion, normalized Supabase reads, source rights, and 10-second image rotation.")
 # Guardrail: economic and sports stories must never leak into the general-news ticker.
