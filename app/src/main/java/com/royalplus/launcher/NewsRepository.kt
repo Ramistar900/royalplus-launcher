@@ -122,7 +122,7 @@ internal object NewsRepository {
             "&status=eq.published" +
             "&rights_status=in.(approved,public_domain)" +
             "&expires_at=gt.$expiry" +
-            (category?.let { "&category=eq.${URLEncoder.encode(it.key, \"UTF-8\")}" } ?: "") +
+            (category?.let { "&category=eq." + URLEncoder.encode(it.key, "UTF-8") } ?: "") +
             "&order=$order&limit=$limit"
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
