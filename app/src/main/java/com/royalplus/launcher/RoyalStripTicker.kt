@@ -1,7 +1,8 @@
 package com.royalplus.launcher
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -147,19 +148,26 @@ private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, m
  */
 @Composable
 internal fun RoyalWriteLogo(baseRes: Int, wordRes: Int, wordLeft: Float, wordRight: Float) {
-    val reveal = remember { Animatable(0f) }
+    // Same motion as the Sinjar logo: one 3D turn around its vertical axis, 15 s still, then turn again.
+    // wordLeft and wordRight are kept for existing call sites; the whole logo turns as one piece now.
+    val turn = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         while (true) {
-            reveal.snapTo(0f)
-            reveal.animateTo(1f, tween(durationMillis = 2_500, easing = LinearEasing))
-            delay(10_000)
+            turn.snapTo(0f)
+            turn.animateTo(360f, tween(durationMillis = 1_600, easing = FastOutSlowInEasing))
+            delay(15_000)
         }
     }
     val logoHeight = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp)
     val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
-        // Same aspect ratio as the artwork, so the word fractions line up exactly.
-        Box(modifier = Modifier.height(logoHeight).aspectRatio(1280f / 624f)) {
+        // Same aspect ratio as the artwork, so both layers stay aligned while turning.
+        Box(
+            modifier = Modifier.height(logoHeight).aspectRatio(1280f / 624f).graphicsLayer {
+                rotationY = turn.value
+                cameraDistance = 16f * density
+            }
+        ) {
             Image(
                 painter = painterResource(baseRes),
                 contentDescription = null,
@@ -170,14 +178,7 @@ internal fun RoyalWriteLogo(baseRes: Int, wordRes: Int, wordLeft: Float, wordRig
                 painter = painterResource(wordRes),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().drawWithContent {
-                    val start = size.width * wordLeft
-                    val end = size.width * wordRight
-                    val edge = end - (end - start) * reveal.value
-                    clipRect(left = edge, top = 0f, right = size.width, bottom = size.height) {
-                        this@drawWithContent.drawContent()
-                    }
-                }
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
