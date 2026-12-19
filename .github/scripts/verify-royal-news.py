@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
 NEWS = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalNewsScreen.kt").read_text(encoding="utf-8")
@@ -58,7 +59,7 @@ assert "TICKER_SPEED_DP_PER_SECOND = 72f" in TICKER
 assert "IntOffset((boxPx - progress.value * (boxPx + textPx)).roundToInt(), 0)" in TICKER
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
 assert "sourceName" not in TICKER, "ticker must not show publisher names"
-assert "fun sourceNamesFor(channel: NewsTickerChannel)" in REPO
+assert re.search(r"\bfun\s+List<NewsItem>\.sourceNamesFor\s*\(\s*channel\s*:\s*NewsTickerChannel\s*\)", REPO), "sourceNamesFor must remain a NewsTickerChannel extension on List<NewsItem>"
 assert "Icons.Rounded.Public" in TICKER and "Icons.Rounded.BarChart" in TICKER and "Icons.Rounded.SportsSoccer" in TICKER
 assert "appendInlineContent(TICKER_ICON_ID" in TICKER
 assert "distancePx / speedPxPerSecond" in TICKER
