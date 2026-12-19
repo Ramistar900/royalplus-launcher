@@ -43,7 +43,8 @@ def parse_time(value, label, allow_future=False):
         assert parsed.tzinfo is not None, f"{label}: timestamp has no timezone"
     age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
     if not allow_future:
-        assert age >= -3600, f"{label}: timestamp is over one hour in the future ({value})"
+        # Providers may stamp the next day (time zones, publication dates); allow up to one full day.
+        assert age >= -86400, f"{label}: timestamp is over one day in the future ({value})"
     return parsed
 
 
