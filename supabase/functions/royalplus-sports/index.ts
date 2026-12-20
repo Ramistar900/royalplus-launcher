@@ -527,16 +527,20 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
   for (let index = 0; index < parsed.dataRows.length; index++) {
     const cells = parsed.dataRows[index];
     const value = (column: number) => column >= 0 ? cells[column] ?? "" : "";
+    const number = (column: number) => {
+      const raw = value(column).trim();
+      return raw ? Number(raw.replace(/,/g, "")) : Number.NaN;
+    };
     const teamName = value(parsed.columns.team).trim();
-    const rank = Number(value(parsed.columns.rank)) || index + 1;
-    const played = Number(value(parsed.columns.played));
-    const win = Number(value(parsed.columns.win));
-    const draw = Number(value(parsed.columns.draw));
-    const lose = Number(value(parsed.columns.lose));
-    const goalsFor = Number(value(parsed.columns.gf));
-    const goalsAgainst = Number(value(parsed.columns.ga));
-    const goalsDiff = Number(value(parsed.columns.gd));
-    const points = Number(value(parsed.columns.points));
+    const rank = number(parsed.columns.rank) || index + 1;
+    const played = number(parsed.columns.played);
+    const win = number(parsed.columns.win);
+    const draw = number(parsed.columns.draw);
+    const lose = number(parsed.columns.lose);
+    const goalsFor = number(parsed.columns.gf);
+    const goalsAgainst = number(parsed.columns.ga);
+    const goalsDiff = number(parsed.columns.gd);
+    const points = number(parsed.columns.points);
     if (!teamName || ![rank, played, win, draw, lose, goalsFor, goalsAgainst, goalsDiff, points].every(Number.isFinite)) continue;
     const key = aliases[normalize(teamName)] ?? normalize(teamName);
     const team = teamCatalog.find((candidate) => {
@@ -613,15 +617,19 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
   const rows: Record<string, unknown>[] = [];
   parsed.rows.forEach((cells, index) => {
     const value = (col: number) => col >= 0 ? cells[col] ?? "" : "";
-    const team = value(parsed.c.team).trim(), rank = Number(value(parsed.c.rank)) || index + 1;
-    const played = Number(value(parsed.c.played));
-    const win = Number(value(parsed.c.win));
-    const draw = Number(value(parsed.c.draw));
-    const lose = Number(value(parsed.c.lose));
-    const goalsFor = Number(value(parsed.c.gf));
-    const goalsAgainst = Number(value(parsed.c.ga));
-    const gd = Number(value(parsed.c.gd));
-    const points = Number(value(parsed.c.points));
+    const number = (col: number) => {
+      const raw = value(col).trim();
+      return raw ? Number(raw.replace(/,/g, "")) : Number.NaN;
+    };
+    const team = value(parsed.c.team).trim(), rank = number(parsed.c.rank) || index + 1;
+    const played = number(parsed.c.played);
+    const win = number(parsed.c.win);
+    const draw = number(parsed.c.draw);
+    const lose = number(parsed.c.lose);
+    const goalsFor = number(parsed.c.gf);
+    const goalsAgainst = number(parsed.c.ga);
+    const gd = number(parsed.c.gd);
+    const points = number(parsed.c.points);
     if (!team || ![rank, played, win, draw, lose, goalsFor, goalsAgainst, gd, points].every(Number.isFinite)) return;
     rows.push({
       rank,
