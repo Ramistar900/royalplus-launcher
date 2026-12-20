@@ -163,8 +163,8 @@ async function fetchSofaScoreStandings(
         : {};
       const teamId = team.id ?? row.teamId;
       const teamName = String(team.name ?? team.shortName ?? "—").trim();
-      const goalsFor = asNumber(row.scoresFor) ?? 0;
-      const goalsAgainst = asNumber(row.scoresAgainst) ?? 0;
+      const goalsFor = asNumber(row.scoresFor);
+      const goalsAgainst = asNumber(row.scoresAgainst);
       const promotion = row.promotion && typeof row.promotion === "object"
         ? row.promotion as Record<string, unknown>
         : {};
@@ -186,12 +186,12 @@ async function fetchSofaScoreStandings(
         group: groupName,
         all: {
           played: asNumber(row.matches),
-          win: asNumber(row.wins) ?? 0,
-          draw: asNumber(row.draws) ?? 0,
-          lose: asNumber(row.losses) ?? 0,
+          win: asNumber(row.wins),
+          draw: asNumber(row.draws),
+          lose: asNumber(row.losses),
           goals: { for: goalsFor, against: goalsAgainst },
         },
-        goalsDiff: asNumber(row.scoresDiff) ?? goalsFor - goalsAgainst,
+        goalsDiff: asNumber(row.scoresDiff),
         points: asNumber(row.points),
         description: [String(promotion.text ?? ""), descriptions].filter(Boolean).join(" • "),
       };
@@ -498,7 +498,7 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
       gd: indexOf(["gd", "goaldifference", "gdgoaldifference"]),
       points: indexOf(["pts", "points", "ptspoints", "ptspts"]),
     };
-    if (Object.values(columns).some((column) => column < 0)) return null;
+    if (Object.entries(columns).some(([key, column]) => key !== "rank" && column < 0)) return null;
     const dataRows = rows.slice(1).map((row) =>
       [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))
     );
@@ -606,7 +606,7 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
       gd: col(["gd", "goaldifference", "gdgoaldifference"]),
       points: col(["pts", "points", "ptspoints", "ptspts"]),
     };
-    if (Object.values(c).some((column) => column < 0)) return null;
+    if (Object.entries(c).some(([key, column]) => key !== "rank" && column < 0)) return null;
     return { c, rows: trs.slice(1).map((tr) => [...tr[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))) };
   }).find((table) => table !== null && table.rows.length >= 14);
   if (!parsed) throw new Error("rotascore_table_not_found");
