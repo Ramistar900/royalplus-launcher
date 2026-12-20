@@ -6,19 +6,40 @@ function asNumber(value: unknown): number | null {
 
 export function seasonStartYear(value: unknown): number | null {
   const label = String(value ?? "").trim();
-  const fullYear = label.match(/(?:^|\D)(20\d{2})(?:\s*[-/]|$)/);
+  const fullYear = label.match(/(?:^|\\D)(20\\d{2})(?:\\s*[-/]|$)/);
   if (fullYear) return Number(fullYear[1]);
-  const shortSeason = label.match(/^([0-9]{2})\s*[-/]\s*(?:[0-9]{2}|20[0-9]{2})$/);
+  const shortSeason = label.match(/^([0-9]{2})\\s*[-/]\\s*(?:[0-9]{2}|20[0-9]{2})$/);
   if (shortSeason) return 2000 + Number(shortSeason[1]);
-  return /^20\d{2}$/.test(label) ? Number(label) : null;
+  return /^20\\d{2}$/.test(label) ? Number(label) : null;
 }
 
+/**
+ * Validate the season attached to the page's identity metadata/headings only.
+ * Searching the complete HTML is unsafe: season selectors commonly contain
+ * archived seasons even while the displayed standings belong to another year.
+ */
 export function assertSeasonMatchesHtml(html: string, season: string, provider: string): void {
   const requested = Number(season);
-  const labels = [...html.matchAll(/(?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2}/g)]
-    .map((match) => seasonStartYear(match[0]))
-    .filter((year): year is number => year !== null);
-  if (!labels.includes(requested)) {
+  if (!Number.isInteger(requested) || requested < 2000 || requested > 2100) {
+    throw new Error(provider + "_season_invalid_" + season);
+  }
+  const withoutNoise = html
+    .replace(/<!--[\\s\\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ");
+  const headings = [
+    ...withoutNoise.matchAll(/<(title|h1|h2|h3)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi),
+  ].map((match) => match[2]
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&(?:nbsp|#160);/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\\s+/g, " ")
+    .trim());
+  const competitionHeadings = headings.filter((heading) => /syrian|syria/i.test(heading));
+  const hasRequestedSeason = competitionHeadings.some((heading) =>
+    [...heading.matchAll(/(?:20\\d{2}|\\d{2})\\s*[-/–]\\s*(?:20)?\\d{2}/g)]
+      .some((match) => seasonStartYear(match[0]) === requested)
+  );
+  if (!hasRequestedSeason) {
     throw new Error(provider + "_season_unverified_" + season);
   }
 }
@@ -42,6 +63,7 @@ export function validateSyrianStandings(
     : [];
   const rows = groups.flat();
   if (rows.length !== 14) throw new Error(provider + "_rows_invalid_" + rows.length);
+
   const ranks = new Set<number>();
   const teams = new Set<string>();
   let playedTotal = 0;
@@ -56,12 +78,27 @@ export function validateSyrianStandings(
       ? row.all as Record<string, unknown>
       : {};
     const played = asNumber(all.played);
+    const wins = asNumber(all.win);
+    const draws = asNumber(all.draw);
+    const losses = asNumber(all.lose);
+    const goals = all.goals && typeof all.goals === "object"
+      ? all.goals as Record<string, unknown>
+      : {};
+    const goalsFor = asNumber(goals.for);
+    const goalsAgainst = asNumber(goals.against);
+    const goalsDiff = asNumber(row.goalsDiff);
     const points = asNumber(row.points);
+
+    const stats = [played, wins, draws, losses, goalsFor, goalsAgainst, goalsDiff, points];
     if (
-      rank === null || rank < 1 || rank > 14 || !name ||
-      played === null || played < 0 || points === null || points < 0
+      rank === null || !Number.isInteger(rank) || rank < 1 || rank > 14 || !name ||
+      stats.some((value) => value === null || !Number.isInteger(value) || value < 0 && value !== goalsDiff) ||
+      played! < 0 || wins! < 0 || draws! < 0 || losses! < 0 ||
+      goalsFor! < 0 || goalsAgainst! < 0 || points! < 0 ||
+      played !== wins! + draws! + losses! ||
+      goalsDiff !== goalsFor! - goalsAgainst!
     ) {
-      throw new Error(provider + "_row_invalid");
+      throw new Error(provider + "_row_stats_incomplete_or_inconsistent");
     }
     if (ranks.has(rank) || teams.has(name)) {
       throw new Error(provider + "_duplicate_row");
@@ -71,7 +108,8 @@ export function validateSyrianStandings(
     playedTotal += played;
     pointsTotal += points;
   }
-  if (playedTotal === 0 || pointsTotal === 0) {
+  if (ranks.size !== 14 || [...ranks].some((rank) => rank < 1 || rank > 14) ||
+      playedTotal === 0 || pointsTotal === 0) {
     throw new Error(provider + "_stale_or_empty_table");
   }
   return payload;
