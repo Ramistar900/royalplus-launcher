@@ -1118,7 +1118,7 @@ internal fun RoyalSportsScreen(language: String) {
             }
             if (selectedFixture == null) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 ) {

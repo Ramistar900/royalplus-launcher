@@ -8,6 +8,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -35,11 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -75,12 +87,18 @@ internal fun RoyalBrandLogo(drawableRes: Int) {
 }
 
 /**
- * Bottom strip, same as the RAMI TV broadcast bar. Each segment travels once across the bar,
- * then the next segment starts: news, economy, sports and lifestyle, then news again.
+ * Bottom strip: local clock on one side, a gold LIVE tab on the other, and the scrolling text between them.
+ * [passMs] sets how long one segment takes to cross the bar; a smaller value is faster.
  */
 @Composable
-internal fun RoyalStripTicker(segments: List<TickerSegment>, emptyText: String) {
+internal fun RoyalStripTicker(
+    segments: List<TickerSegment>,
+    emptyText: String,
+    liveLabel: String = "مباشر",
+    passMs: Int = TICKER_PASS_MS
+) {
     val latest by rememberUpdatedState(segments)
+    val currentPassMs by rememberUpdatedState(passMs)
     var segment by remember { mutableStateOf(0) }
     val progress = remember { Animatable(0f) }
 
@@ -94,7 +112,7 @@ internal fun RoyalStripTicker(segments: List<TickerSegment>, emptyText: String) 
             index %= latest.size
             progress.snapTo(0f)
             segment = index
-            progress.animateTo(1f, tween(durationMillis = TICKER_PASS_MS, easing = LinearEasing))
+            progress.animateTo(1f, tween(durationMillis = currentPassMs, easing = LinearEasing))
             index = (index + 1) % latest.size.coerceAtLeast(1)
         }
     }
@@ -105,19 +123,85 @@ internal fun RoyalStripTicker(segments: List<TickerSegment>, emptyText: String) 
         segments[segment % segments.size].let { "${it.label}     ${it.text}" }
     }
 
-    Box(modifier = Modifier.fillMaxWidth().height(64.dp).clipToBounds()) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Physically left is "End" in RTL and "Start" in LTR; physically right is the opposite.
+    val leftEdge = if (rtl) Alignment.BottomEnd else Alignment.BottomStart
+    val rightEdge = if (rtl) Alignment.BottomStart else Alignment.BottomEnd
+
+    Box(modifier = Modifier.fillMaxWidth().height(64.dp)) {
         Image(
             painter = painterResource(R.drawable.royal_news_strip_bar),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize()
         )
+        // Text area sits between the clock (left) and the LIVE tab (right); padding is per physical side.
         ScrollingTicker(
             text = current,
             progress = progress.value,
             fontSize = 22.sp,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
+            modifier = Modifier.fillMaxSize()
+                .padding(start = if (rtl) LIVE_TAB_WIDTH else CLOCK_WIDTH, end = if (rtl) CLOCK_WIDTH else LIVE_TAB_WIDTH)
+                .padding(horizontal = 12.dp)
         )
+        RoyalClockPanel(modifier = Modifier.align(leftEdge))
+        Box(
+            modifier = Modifier.align(rightEdge)
+                .width(LIVE_TAB_WIDTH)
+                .height(40.dp)
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFF0CD7A), Color(0xFFC89B3C)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(liveLabel, color = Color(0xFF1B2433), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+private val CLOCK_WIDTH = 170.dp
+private val LIVE_TAB_WIDTH = 124.dp
+
+/**
+ * Clock block. The time shows the device's own zone for 10 seconds, then GMT for 10 seconds.
+ * The colon pulses once per second.
+ */
+@Composable
+private fun RoyalClockPanel(modifier: Modifier) {
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    val seconds = nowMs / 1_000
+    val showGmt = (seconds / 10) % 2 == 1L
+    val zone = if (showGmt) TimeZone.getTimeZone("GMT") else TimeZone.getDefault()
+    val calendar = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
+    val hour = calendar.get(Calendar.HOUR_OF_DAY)
+    val minute = calendar.get(Calendar.MINUTE)
+    val zoneLabel = if (showGmt) "GMT" else TimeZone.getDefault().id.substringAfterLast('/').replace('_', ' ')
+    val colorAlpha by animateFloatAsState(
+        targetValue = if (seconds % 2 == 0L) 1f else 0.25f,
+        animationSpec = tween(durationMillis = 400),
+        label = "clockColon"
+    )
+    Column(
+        modifier = modifier
+            .width(CLOCK_WIDTH)
+            .height(76.dp)
+            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF243352), Color(0xFF0D1626))))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(String.format(Locale.US, "%02d", hour), color = Color(0xFFF4E3B2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(":", color = Color(0xFFF4E3B2).copy(alpha = colorAlpha), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(String.format(Locale.US, "%02d", minute), color = Color(0xFFF4E3B2), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(zoneLabel, color = Color(0xFFD9C48F), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
