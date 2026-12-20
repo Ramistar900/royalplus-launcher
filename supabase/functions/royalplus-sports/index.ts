@@ -135,8 +135,6 @@ async function fetchSofaScoreStandings(
   const requestedStartYear = Number(season);
   const selectedSeason = seasons.find((item) =>
     seasonStartYear(item.year) === requestedStartYear || seasonStartYear(item.name) === requestedStartYear
-  ) ?? seasons.find((item) =>
-    String(item.year ?? "").startsWith(String(season)) || String(item.name ?? "").startsWith(String(season))
   );
   const seasonId = String(selectedSeason?.id ?? "");
   if (!/^\d{1,12}$/.test(seasonId)) {
@@ -500,7 +498,7 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
       gd: indexOf(["gd", "goaldifference", "gdgoaldifference"]),
       points: indexOf(["pts", "points", "ptspoints", "ptspts"]),
     };
-    if (columns.team < 0 || columns.played < 0 || columns.gd < 0 || columns.points < 0) return null;
+    if (Object.values(columns).some((column) => column < 0)) return null;
     const dataRows = rows.slice(1).map((row) =>
       [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))
     );
@@ -535,11 +533,11 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
     const win = Number(value(parsed.columns.win));
     const draw = Number(value(parsed.columns.draw));
     const lose = Number(value(parsed.columns.lose));
+    const goalsFor = Number(value(parsed.columns.gf));
+    const goalsAgainst = Number(value(parsed.columns.ga));
     const goalsDiff = Number(value(parsed.columns.gd));
     const points = Number(value(parsed.columns.points));
-    if (!teamName || ![rank, played, goalsDiff, points].every(Number.isFinite)) continue;
-    const goalsFor = parsed.columns.gf >= 0 ? Number(value(parsed.columns.gf)) : -1;
-    const goalsAgainst = parsed.columns.ga >= 0 ? Number(value(parsed.columns.ga)) : -1;
+    if (!teamName || ![rank, played, win, draw, lose, goalsFor, goalsAgainst, goalsDiff, points].every(Number.isFinite)) continue;
     const key = aliases[normalize(teamName)] ?? normalize(teamName);
     const team = teamCatalog.find((candidate) => {
       const names = [candidate.strTeam, candidate.strTeamAlternate]
@@ -556,10 +554,10 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
       group: "Overall standings",
       all: {
         played,
-        win: Number.isFinite(win) ? win : -1,
-        draw: Number.isFinite(draw) ? draw : -1,
-        lose: Number.isFinite(lose) ? lose : -1,
-        goals: { for: Number.isFinite(goalsFor) ? goalsFor : -1, against: Number.isFinite(goalsAgainst) ? goalsAgainst : -1 },
+        win,
+        draw,
+        lose,
+        goals: { for: goalsFor, against: goalsAgainst },
       },
       goalsDiff,
       points,
@@ -574,7 +572,7 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
         name: "Syrian Premier League",
         country: "Syria",
         logo: "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png",
-        season: Number(season) || 2026,
+        season: Number(season),
         standings: [rows.sort((a, b) => Number(a.rank) - Number(b.rank))],
       },
     }],
@@ -596,8 +594,19 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
     if (trs.length < 15) return null;
     const heads = [...trs[0][1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => normalizedHtmlText(c[1]).toLowerCase().replace(/[^a-z0-9]+/g, ""));
     const col = (values: string[]) => heads.findIndex((h) => values.includes(h));
-    const c = { rank: col(["#", "rank", "position"]), team: col(["team", "club"]), played: col(["p", "played", "mp", "pplayed"]), gd: col(["gd", "goaldifference", "gdgoaldifference"]), points: col(["pts", "points", "ptspoints", "ptspts"]) };
-    if (c.team < 0 || c.played < 0 || c.gd < 0 || c.points < 0) return null;
+    const c = {
+      rank: col(["#", "rank", "position"]),
+      team: col(["team", "club"]),
+      played: col(["p", "played", "mp", "pplayed"]),
+      win: col(["w", "won", "win"]),
+      draw: col(["d", "drawn", "draw"]),
+      lose: col(["l", "lost", "loss"]),
+      gf: col(["gf", "goalsfor"]),
+      ga: col(["ga", "goalsagainst"]),
+      gd: col(["gd", "goaldifference", "gdgoaldifference"]),
+      points: col(["pts", "points", "ptspoints", "ptspts"]),
+    };
+    if (Object.values(c).some((column) => column < 0)) return null;
     return { c, rows: trs.slice(1).map((tr) => [...tr[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))) };
   }).find((table) => table !== null && table.rows.length >= 14);
   if (!parsed) throw new Error("rotascore_table_not_found");
@@ -605,9 +614,24 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
   parsed.rows.forEach((cells, index) => {
     const value = (col: number) => col >= 0 ? cells[col] ?? "" : "";
     const team = value(parsed.c.team).trim(), rank = Number(value(parsed.c.rank)) || index + 1;
-    const played = Number(value(parsed.c.played)), gd = Number(value(parsed.c.gd)), points = Number(value(parsed.c.points));
-    if (!team || ![rank, played, gd, points].every(Number.isFinite)) return;
-    rows.push({ rank, team: { id: espnStableTeamId(team, team), name: team, logo: "" }, group: "Overall standings", all: { played, win: -1, draw: -1, lose: -1, goals: { for: -1, against: -1 } }, goalsDiff: gd, points, description: "" });
+    const played = Number(value(parsed.c.played));
+    const win = Number(value(parsed.c.win));
+    const draw = Number(value(parsed.c.draw));
+    const lose = Number(value(parsed.c.lose));
+    const goalsFor = Number(value(parsed.c.gf));
+    const goalsAgainst = Number(value(parsed.c.ga));
+    const gd = Number(value(parsed.c.gd));
+    const points = Number(value(parsed.c.points));
+    if (!team || ![rank, played, win, draw, lose, goalsFor, goalsAgainst, gd, points].every(Number.isFinite)) return;
+    rows.push({
+      rank,
+      team: { id: espnStableTeamId(team, team), name: team, logo: "" },
+      group: "Overall standings",
+      all: { played, win, draw, lose, goals: { for: goalsFor, against: goalsAgainst } },
+      goalsDiff: gd,
+      points,
+      description: "",
+    });
   });
   if (rows.length !== 14) throw new Error("rotascore_expected_14_teams_got_" + rows.length);
   return { response: [{ league: { id: 425, name: "Syrian Premier League", country: "Syria", logo: "", season: Number(season), standings: [rows.sort((a, b) => Number(a.rank) - Number(b.rank))] } }], source: "Rotascore" };
@@ -677,7 +701,7 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
       rank,
       team: { id: teamId, name: teamName, logo: String(team?.strBadge ?? "") },
       group: "Overall standings",
-      all: { played, win: -1, draw: -1, lose: -1, goals: { for: -1, against: -1 } },
+      all: { played, win: null, draw: null, lose: null, goals: { for: null, against: null } },
       goalsDiff,
       points,
       description: "",
