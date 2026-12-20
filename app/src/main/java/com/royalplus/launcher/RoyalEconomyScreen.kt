@@ -164,7 +164,7 @@ internal fun RoyalEconomyScreen(language: String) {
         }
         // Same bottom strip as the news center: logo at the bottom-right, then the scrolling ticker.
         Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
