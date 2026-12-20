@@ -44,7 +44,7 @@ Deno.test("season must belong to the competition page heading, not an archive se
   assertSeasonMatchesHtml("<title>Syrian Premier League 2026/27 Standings</title><h1>Syrian Premier League</h1>", "2026", "test");
   mustReject(
     () => assertSeasonMatchesHtml("<title>Syrian Premier League 2025/26 Standings</title><h1>Syrian Premier League</h1><select><option>2026/27</option></select>", "2026", "test"),
-    "archived season selector must not validate an old table",
+    "old season HTML was accepted",
   );
   mustReject(
     () => assertSeasonMatchesHtml("<title>Syrian Premier League Standings</title><h1>Syrian Premier League</h1><select><option>2026/27</option></select>", "2026", "test"),
@@ -64,11 +64,22 @@ Deno.test("empty and unplayed standings are rejected", () => {
   const empty = validTable();
   ((empty.response as Record<string, unknown>[])[0].league as Record<string, unknown>).standings = [];
   mustReject(() => validateSyrianStandings(empty, "2026", "test"), "empty table was accepted");
-  mustReject(() => validateSyrianStandings(validTable({ played: 0, points: 0 }), "2026", "test"), "unplayed table was accepted");
+  mustReject(() => validateSyrianStandings(validTable({ played: 0, points: 0 }), "2026", "test"), "unplayed stale table was accepted");
 });
 
-Deno.test("wrong season and duplicate rows are rejected", () => {
+Deno.test("wrong season is rejected", () => {
   mustReject(() => validateSyrianStandings(validTable({ season: 2025 }), "2026", "test"), "wrong season was accepted");
+  for (const duplicate of ["rank", "team"]) {
+    const payload = validTable();
+    const league = (payload.response as Record<string, unknown>[])[0].league as Record<string, unknown>;
+    const rows = (league.standings as Record<string, unknown>[][])[0];
+    if (duplicate === "rank") rows[1].rank = rows[0].rank;
+    else (rows[1].team as Record<string, unknown>).name = (rows[0].team as Record<string, unknown>).name;
+    mustReject(() => validateSyrianStandings(payload, "2026", "test"), "duplicate " + duplicate + " was accepted");
+  }
+});
+
+Deno.test("duplicate team names and ranks are rejected", () => {
   for (const duplicate of ["rank", "team"]) {
     const payload = validTable();
     const league = (payload.response as Record<string, unknown>[])[0].league as Record<string, unknown>;
