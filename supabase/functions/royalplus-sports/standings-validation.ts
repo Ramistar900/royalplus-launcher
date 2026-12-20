@@ -92,7 +92,7 @@ export function validateSyrianStandings(
     const stats = [played, wins, draws, losses, goalsFor, goalsAgainst, goalsDiff, points];
     if (
       rank === null || !Number.isInteger(rank) || rank < 1 || rank > 14 || !name ||
-      stats.some((value) => value === null || !Number.isInteger(value) || value < 0 && value !== goalsDiff) ||
+      stats.some((value) => value === null || !Number.isInteger(value)) ||
       played! < 0 || wins! < 0 || draws! < 0 || losses! < 0 ||
       goalsFor! < 0 || goalsAgainst! < 0 || points! < 0 ||
       played !== wins! + draws! + losses! ||
