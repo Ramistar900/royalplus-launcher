@@ -4,6 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -149,37 +153,49 @@ private fun ScrollingTicker(text: String, progress: Float, fontSize: TextUnit, m
  */
 @Composable
 internal fun RoyalWriteLogo(baseRes: Int, wordRes: Int, wordLeft: Float, wordRight: Float) {
-    // Same motion as the Sinjar logo: one 3D turn around its vertical axis, 15 s still, then turn again.
-    // wordLeft and wordRight are kept for existing call sites; the whole logo turns as one piece now.
-    val turn = remember { Animatable(0f) }
+    // Base artwork stays still while a soft gold sheen passes over it; the word turns in 3D.
+    // Both run once per cycle, then rest for 15 seconds. wordLeft and wordRight are kept for call sites.
+    val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         while (true) {
-            turn.snapTo(0f)
-            turn.animateTo(360f, tween(durationMillis = 1_600, easing = FastOutSlowInEasing))
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(durationMillis = 1_600, easing = FastOutSlowInEasing))
             delay(15_000)
         }
     }
     val logoHeight = royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp)
     val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
-        // Same aspect ratio as the artwork, so both layers stay aligned while turning.
-        Box(
-            modifier = Modifier.height(logoHeight).aspectRatio(1280f / 624f).graphicsLayer {
-                rotationY = turn.value
-                cameraDistance = 16f * density
-            }
-        ) {
+        // Same aspect ratio as the artwork, so both layers stay aligned.
+        Box(modifier = Modifier.height(logoHeight).aspectRatio(1280f / 624f)) {
             Image(
                 painter = painterResource(baseRes),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        // Soft gold sheen; SrcAtop keeps it on the logo's own pixels only.
+                        val x = size.width * (-0.6f + 2.2f * progress.value)
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, Color(0xCCFFE08A), Color.Transparent),
+                                start = Offset(x - size.width * 0.25f, 0f),
+                                end = Offset(x + size.width * 0.25f, size.height)
+                            ),
+                            blendMode = BlendMode.SrcAtop
+                        )
+                    }
             )
             Image(
                 painter = painterResource(wordRes),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    rotationY = progress.value * 360f
+                    cameraDistance = 16f * density
+                }
             )
         }
     }
