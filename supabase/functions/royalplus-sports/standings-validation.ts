@@ -6,11 +6,11 @@ function asNumber(value: unknown): number | null {
 
 export function seasonStartYear(value: unknown): number | null {
   const label = String(value ?? "").trim();
-  const fullYear = label.match(/(?:^|\\D)(20\\d{2})(?:\\s*[-/]|$)/);
+  const fullYear = label.match(/(?:^|\D)(20\d{2})(?:\s*[-/]|$)/);
   if (fullYear) return Number(fullYear[1]);
-  const shortSeason = label.match(/^([0-9]{2})\\s*[-/]\\s*(?:[0-9]{2}|20[0-9]{2})$/);
+  const shortSeason = label.match(/^([0-9]{2})\s*[-/]\s*(?:[0-9]{2}|20[0-9]{2})$/);
   if (shortSeason) return 2000 + Number(shortSeason[1]);
-  return /^20\\d{2}$/.test(label) ? Number(label) : null;
+  return /^20\d{2}$/.test(label) ? Number(label) : null;
 }
 
 /**
@@ -24,19 +24,19 @@ export function assertSeasonMatchesHtml(html: string, season: string, provider: 
     throw new Error(provider + "_season_invalid_" + season);
   }
   const withoutNoise = html
-    .replace(/<!--[\\s\\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, " ");
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
   const headings = [
-    ...withoutNoise.matchAll(/<(title|h1|h2|h3)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi),
+    ...withoutNoise.matchAll(/<(title|h1|h2|h3)\b[^>]*>([\s\S]*?)<\/\1>/gi),
   ].map((match) => match[2]
     .replace(/<[^>]+>/g, " ")
     .replace(/&(?:nbsp|#160);/gi, " ")
     .replace(/&amp;/gi, "&")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim());
   const competitionHeadings = headings.filter((heading) => /syrian|syria/i.test(heading));
   const hasRequestedSeason = competitionHeadings.some((heading) =>
-    [...heading.matchAll(/(?:20\\d{2}|\\d{2})\\s*[-/–]\\s*(?:20)?\\d{2}/g)]
+    [...heading.matchAll(/(?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2}/g)]
       .some((match) => seasonStartYear(match[0]) === requested)
   );
   if (!hasRequestedSeason) {
