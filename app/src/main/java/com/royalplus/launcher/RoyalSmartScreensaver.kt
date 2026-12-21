@@ -57,7 +57,11 @@ internal fun RoyalSmartScreensaver(
     clockStyle: String = "digital",
     digitStyle: String = "western",
     clockPosition: String = "center",
-    customText: String = ""
+    customText: String = "",
+    nextAlarmText: String = "",
+    deviceMediaUri: String = "",
+    deviceMediaIsVideo: Boolean = false,
+    notifications: List<RoyalScreensaverNotification> = emptyList()
 ) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
     val screensaverArtworkSize = (minOf(adaptiveProfile.windowWidthDp, adaptiveProfile.windowHeightDp) * 0.56f).coerceIn(220.dp, 420.dp)
@@ -95,7 +99,9 @@ internal fun RoyalSmartScreensaver(
             else -> Alignment.Center
         }
     ) {
-        if (selectedWallpaper == "fire" && fireAnimationEnabled) {
+        if (selectedWallpaper == "device" && deviceMediaUri.isNotBlank()) {
+            RoyalDeviceBackground(uriString = deviceMediaUri, isVideo = deviceMediaIsVideo, modifier = Modifier.fillMaxSize())
+        } else if (selectedWallpaper == "fire" && fireAnimationEnabled) {
             RoyalFireplaceBackground(modifier = Modifier.fillMaxSize())
         } else {
             RoyalMotionImage(
@@ -198,6 +204,29 @@ internal fun RoyalSmartScreensaver(
                 Spacer(Modifier.height(12.dp))
                 Text(customText, color = Color(0xFFFFE8B0), fontSize = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
             }
+            if (nextAlarmText.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFFD5B878), modifier = Modifier.size(royalAdaptiveIconSize(15.dp)))
+                    Text(nextAlarmText, color = Color(0xFFD5B878), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+            if (notifications.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF111720).copy(alpha = 0.85f))
+                        .border(1.dp, RoyalColors.Gold.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    notifications.forEach { item ->
+                        Text(item.appLabel, color = RoyalColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(item.title, color = Color(0xFFFFF5DE), fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    }
+                }
+            }
             Spacer(Modifier.height(28.dp))
             Box(
                 modifier = Modifier
@@ -296,4 +325,20 @@ internal fun RoyalScreensaverChip(label: String, selected: Boolean, onClick: () 
     ) {
         Text(label, color = if (selected) RoyalColors.Gold else RoyalColors.Pearl, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
+}
+
+internal fun royalNextAlarmText(context: android.content.Context, language: String, digitStyle: String): String {
+    val alarm = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock ?: return ""
+    val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(alarm.triggerTime))
+    val shown = if (digitStyle == "arabic") toArabicIndicDigits(time) else time
+    return when (language) {
+        "en" -> "Next alarm $shown"
+        "tr" -> "Sonraki alarm $shown"
+        else -> "المنبه القادم $shown"
+    }
+}
+
+internal fun royalNotificationListenerEnabled(context: android.content.Context): Boolean {
+    val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
+    return enabled.split(":").any { it.substringBefore("/") == context.packageName }
 }

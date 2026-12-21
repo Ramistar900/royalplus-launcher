@@ -121,7 +121,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -343,6 +346,25 @@ internal fun RoyalHomeScreen(
     var screensaverDigitStyle by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_digit_style", "western") ?: "western") }
     var screensaverClockPosition by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_clock_position", "center") ?: "center") }
     var screensaverCustomText by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_custom_text", "") ?: "") }
+    var screensaverDeviceUri by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_device_uri", "") ?: "") }
+    var screensaverDeviceIsVideo by remember { mutableStateOf(wallpaperPreferences.getBoolean("screensaver_device_is_video", false)) }
+    var screensaverAllowedNotifPackages by remember { mutableStateOf(wallpaperPreferences.getStringSet("screensaver_notif_packages", emptySet()) ?: emptySet()) }
+    val notificationFeed by RoyalNotificationFeed.items.collectAsState()
+    val deviceMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
+        if (pickedUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(pickedUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            screensaverDeviceUri = pickedUri.toString()
+            screensaverDeviceIsVideo = context.contentResolver.getType(pickedUri).orEmpty().startsWith("video/")
+            selectedScreensaverWallpaper = "device"
+            wallpaperPreferences.edit()
+                .putString("screensaver_device_uri", screensaverDeviceUri)
+                .putBoolean("screensaver_device_is_video", screensaverDeviceIsVideo)
+                .putString("screensaver_wallpaper", "device")
+                .apply()
+        }
+    }
     var selectedIconStyle by remember { mutableStateOf(wallpaperPreferences.getString("launcher_icon_style", "rounded") ?: "rounded") }
     var use24HourClock by remember { mutableStateOf(wallpaperPreferences.getBoolean("launcher_24_hour_clock", true)) }
     var showDateOnHome by remember { mutableStateOf(wallpaperPreferences.getBoolean("launcher_show_date", true)) }
@@ -978,6 +1000,10 @@ internal fun RoyalHomeScreen(
                     digitStyle = screensaverDigitStyle,
                     clockPosition = screensaverClockPosition,
                     customText = screensaverCustomText,
+                    nextAlarmText = royalNextAlarmText(context, selectedLanguage, screensaverDigitStyle),
+                    deviceMediaUri = screensaverDeviceUri,
+                    deviceMediaIsVideo = screensaverDeviceIsVideo,
+                    notifications = notificationFeed.filter { it.packageName in screensaverAllowedNotifPackages }.take(3),
                     onDismiss = {
                         showSmartScreensaver = false
                         lastUserInteraction = System.currentTimeMillis()
@@ -1499,6 +1525,52 @@ internal fun RoyalHomeScreen(
                                 repeat(4 - wallpaperRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                             Spacer(Modifier.height(8.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(when (selectedLanguage) { "en" -> "Photo or video from device"; "tr" -> "Cihazdan fotoğraf veya video"; else -> "صورة أو فيديو من الجهاز" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoyalScreensaverChip(
+                                when (selectedLanguage) { "en" -> "Choose from device"; "tr" -> "Cihazdan seç"; else -> "اختيار من الجهاز" },
+                                selectedScreensaverWallpaper == "device",
+                                { deviceMediaPicker.launch(arrayOf("image/*", "video/*")) },
+                                Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(when (selectedLanguage) { "en" -> "Notifications on screensaver"; "tr" -> "Ekran koruyucuda bildirimler"; else -> "إشعارات التطبيقات في الشاشة الذكية" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Spacer(Modifier.height(4.dp))
+                        val notificationAccessGranted = royalNotificationListenerEnabled(context)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoyalScreensaverChip(
+                                if (notificationAccessGranted) (when (selectedLanguage) { "en" -> "Access granted"; "tr" -> "İzin verildi"; else -> "الصلاحية مفعّلة" })
+                                else (when (selectedLanguage) { "en" -> "Grant notification access"; "tr" -> "Bildirim izni ver"; else -> "منح صلاحية الإشعارات" }),
+                                notificationAccessGranted,
+                                {
+                                    if (!notificationAccessGranted) {
+                                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                                    }
+                                },
+                                Modifier.weight(1f)
+                            )
+                        }
+                        val seenApps = notificationFeed.map { it.packageName to it.appLabel }.distinctBy { it.first }.take(9)
+                        if (seenApps.isEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(when (selectedLanguage) { "en" -> "Apps that send notifications will appear here. Only app names and titles are shown."; "tr" -> "Bildirim gönderen uygulamalar burada görünür. Yalnızca uygulama adı ve başlık gösterilir."; else -> "ستظهر هنا التطبيقات التي ترسل إشعارات. يُعرض اسم التطبيق والعنوان فقط." }, color = RoyalColors.Muted, fontSize = 11.sp)
+                        }
+                        seenApps.chunked(3).forEach { appRow ->
+                            Spacer(Modifier.height(6.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                appRow.forEach { (pkg, label) ->
+                                    RoyalScreensaverChip(label, pkg in screensaverAllowedNotifPackages, {
+                                        val updated = if (pkg in screensaverAllowedNotifPackages) screensaverAllowedNotifPackages - pkg else screensaverAllowedNotifPackages + pkg
+                                        screensaverAllowedNotifPackages = updated
+                                        wallpaperPreferences.edit().putStringSet("screensaver_notif_packages", updated).apply()
+                                    }, Modifier.weight(1f))
+                                }
+                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         }
