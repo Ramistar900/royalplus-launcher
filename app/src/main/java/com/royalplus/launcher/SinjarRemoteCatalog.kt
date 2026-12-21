@@ -151,3 +151,4 @@ internal object SinjarRemoteCatalog {
         )
     }
 }
+// CI trigger: verify the Sinjar Android workflow on this PR head.
