@@ -163,7 +163,8 @@ def check_calendar():
     for event in events:
         assert event.get("name") and event.get("currency"), "Calendar event name/currency missing"
         parse_time(event.get("date"), f"Calendar event {event.get('name')}", allow_future=True)
-        assert event.get("impact") in {"Low", "Medium", "High"}, f"Unknown event impact: {event.get('impact')}"
+        # The app maps any impact other than High/Medium to the lowest level, so "Holiday" is safe to display.
+        assert event.get("impact") in {"Low", "Medium", "High", "Holiday"}, f"Unknown event impact: {event.get('impact')}"
         valid += 1
     print(f"PASS PipAtlas calendar: {valid} dated events; source updated {age_minutes:.0f} minutes ago.")
 
