@@ -16,9 +16,9 @@ TIMEOUT = 18
 HEADERS = {"Accept": "application/json", "User-Agent": "ROYALPlus-Economy-CI/1.0"}
 
 
-def fetch(url):
+def fetch(url, optional_network=False):
     last_error = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             request = Request(url, headers=HEADERS)
             with urlopen(request, timeout=TIMEOUT) as response:
@@ -27,8 +27,14 @@ def fetch(url):
                 return json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
             last_error = exc
-            if attempt == 0:
+            if attempt < 2:
                 time.sleep(2)
+
+    # A temporary DNS/connection/timeout failure must not block the whole APK
+    # build for this optional public calendar. HTTP errors and invalid JSON are
+    # still hard failures, and a reachable response is always fully validated.
+    if optional_network and isinstance(last_error, (URLError, TimeoutError)) and not isinstance(last_error, HTTPError):
+        return None
     raise AssertionError(f"Live provider request failed: {url}: {last_error}")
 
 
@@ -43,8 +49,7 @@ def parse_time(value, label, allow_future=False):
         assert parsed.tzinfo is not None, f"{label}: timestamp has no timezone"
     age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
     if not allow_future:
-        # Providers may stamp the next day (time zones, publication dates); allow up to one full day.
-        assert age >= -86400, f"{label}: timestamp is over one day in the future ({value})"
+        assert age >= -3600, f"{label}: timestamp is over one hour in the future ({value})"
     return parsed
 
 
@@ -140,19 +145,34 @@ def check_brent():
     positive_number(data.get("priceUsd"), "Brent priceUsd")
     assert data.get("quoteStatus") in {"current", "last-available-close"}, "Brent quoteStatus missing/unrecognized"
     assert data.get("quoteType") in {"live", "intraday", "settled", "delayed"}, "Brent quoteType missing/unrecognized"
-    # The provider may omit observedAt for a previous close; the app then shows the session date instead.
-    if isinstance(data.get("observedAt"), str) and data["observedAt"].strip():
-        parse_time(data.get("observedAt"), "Brent observedAt")
+    previous_close = data.get("quoteStatus") == "last-available-close" or data.get("quoteType") == "settled"
+    observed_at = data.get("observedAt")
+    if isinstance(observed_at, str) and observed_at.strip():
+        parse_time(observed_at, "Brent observedAt")
     else:
-        assert data.get("quoteStatus") == "last-available-close", "Brent observedAt missing on a live quote"
-        parse_time(data.get("sessionDate"), "Brent sessionDate")
+        # A settled/previous-close response may omit the exact observation timestamp.
+        # In that case require its explicit sessionDate and keep it labelled as a close;
+        # never accept an untimestamped live/intraday quote.
+        assert previous_close, "Brent live/intraday quote requires observedAt"
+        session = parse_time(data.get("sessionDate"), "Brent sessionDate", allow_future=True)
+        session_age_days = (datetime.now(timezone.utc) - session.astimezone(timezone.utc)).total_seconds() / 86400
+        assert -1 <= session_age_days <= 10, f"Brent sessionDate is stale or invalid: {session_age_days:.1f} days"
+        session_age_days = (datetime.now(timezone.utc) - session.astimezone(timezone.utc)).total_seconds() / 86400
+        assert -1 <= session_age_days <= 10, f"Brent sessionDate is stale or invalid: {session_age_days:.1f} days"
     if data["quoteStatus"] == "last-available-close":
         assert data.get("staleReason") or data.get("quoteType") == "settled", "Brent previous close must carry an explicit stale reason"
     print(f"PASS UKOilWatch Brent: {data['quoteStatus']} / {data['quoteType']} / session {data.get('sessionDate')}.")
 
 
+SKIPPED_CHECKS = []
+
+
 def check_calendar():
-    data = fetch("https://pipatlas.com/api/calendar")
+    data = fetch("https://pipatlas.com/api/calendar", optional_network=True)
+    if data is None:
+        SKIPPED_CHECKS.append("PipAtlas calendar (network unavailable)")
+        print("::warning::PipAtlas calendar live check skipped after three network attempts; response freshness and schema checks remain strict whenever the endpoint is reachable.")
+        return
     assert data.get("stale") is not True, "PipAtlas calendar explicitly marked stale"
     updated = parse_time(data.get("updated"), "PipAtlas calendar updated")
     age_minutes = (datetime.now(timezone.utc) - updated.astimezone(timezone.utc)).total_seconds() / 60
@@ -229,4 +249,11 @@ try:
 except Exception as exc:
     print(f"FAIL {exc}", file=sys.stderr)
     raise
-print(f"All {len(checks)} live economy provider checks passed.")
+if SKIPPED_CHECKS:
+    passed = len(checks) - len(SKIPPED_CHECKS)
+    print(
+        f"Completed {len(checks)} live economy provider checks: "
+        f"{passed} passed, {len(SKIPPED_CHECKS)} skipped ({'; '.join(SKIPPED_CHECKS)})."
+    )
+else:
+    print(f"All {len(checks)} live economy provider checks passed.")

@@ -74,10 +74,20 @@ private val EconAmber = Color(0xFFF2C94C)
 internal fun RoyalEconomyScreen(language: String) {
     val context = LocalContext.current
     var liveData by remember { mutableStateOf<EconomyLiveSnapshot?>(null) }
+    var newsFeed by remember { mutableStateOf(NewsFeed(emptyList(), isSample = false)) }
     LaunchedEffect(Unit) {
         while (true) {
             liveData = withContext(Dispatchers.IO) { EconomyLiveRepository.load(context) }
             delay(5 * 60 * 1000L)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            newsFeed = withContext(Dispatchers.IO) {
+                runCatching { NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.ECONOMY) }
+                    .getOrElse { NewsFeed(emptyList(), isSample = false) }
+            }
+            delay(2 * 60 * 1000L)
         }
     }
     val live = liveData
@@ -114,6 +124,11 @@ internal fun RoyalEconomyScreen(language: String) {
                 clock = clock,
                 title = t("لوحة الاقتصاد والأسواق", "Economy & Markets", "Ekonomi ve Piyasalar"),
                 pill = t("اقتصاد الدول", "Country economy", "Ülke ekonomisi")
+            )
+            NewsSourcesDirectory(
+                title = t("مصادر الاقتصاد", "Economy sources", "Ekonomi kaynakları"),
+                sources = newsFeed.items.sourceNamesFor(NewsTickerChannel.ECONOMY),
+                emptyText = t("لا توجد مصادر نشطة حالياً", "No active sources yet", "Henüz etkin kaynak yok")
             )
             Text(
                 text = t("اقتصاد الدول", "Country economy", "Ülke ekonomisi"),
@@ -169,6 +184,12 @@ internal fun RoyalEconomyScreen(language: String) {
             modifier = Modifier.fillMaxWidth()
         ) {
             RoyalWriteLogo(R.drawable.royal_economy_brand_base, R.drawable.royal_economy_brand_word, 0.0000f, 0.6914f)
+            RoyalNewsTicker(
+                items = newsFeed.items,
+                channel = NewsTickerChannel.ECONOMY,
+                label = t("اقتصاد", "Economy", "Ekonomi"),
+                emptyText = t("لا توجد أخبار اقتصادية حالياً", "No economy headlines right now", "Şu anda ekonomi haberi yok")
+            )
             RoyalStripTicker(segments = tickerSegments, emptyText = tickerEmpty)
         }
         }

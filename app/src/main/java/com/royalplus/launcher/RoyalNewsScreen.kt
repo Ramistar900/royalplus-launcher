@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -156,7 +158,7 @@ internal fun RoyalNewsScreen(language: String) {
     val visible = remember(active, selected) {
         val category = sectionCategories[selected]
         active.filter { category == null || it.category == category }
-            .sortedByDescending { it.publishedAtMillis }
+            .sortedWith(newsGeographyComparator())
     }
     val selectedLead = lead ?: visible.firstOrNull()
     val freshestAge = visible.firstOrNull()?.let { nowMillis - it.publishedAtMillis }
@@ -164,7 +166,7 @@ internal fun RoyalNewsScreen(language: String) {
     val freshnessText = freshestAge?.let { relativeTime(nowMillis - it, nowMillis, language) }.orEmpty()
 
     val slides = remember(active) {
-        active.filter { it.imageAllowed && it.imageUrl != null }.sortedByDescending { it.publishedAtMillis }
+        active.filter { it.imageAllowed && it.imageUrl != null }.sortedWith(newsGeographyComparator())
     }
     var slideIndex by remember { mutableStateOf(0) }
     LaunchedEffect(slides.size) {
@@ -178,30 +180,13 @@ internal fun RoyalNewsScreen(language: String) {
     }
     val currentSlide = slides.getOrNull(slideIndex)
 
-    val tickerItems = remember(active, lead) { active.filter { it != lead }.sortedByDescending { it.publishedAtMillis } }
-    val segments = remember(tickerItems) {
-        listOf(
-            TickerSegment(
-                label = t("أخبار", "News", "Haberler"),
-                text = tickerItems.filter { it.category == NewsCategory.NEWS }.joinToString(TICKER_SEPARATOR) { "${it.sourceName}: ${it.title}" }
-            ),
-            TickerSegment(
-                label = t("اقتصاد", "Economy", "Ekonomi"),
-                text = tickerItems.filter { it.category == NewsCategory.ECONOMY }.joinToString(TICKER_SEPARATOR) { "${it.sourceName}: ${it.title}" }
-            ),
-            TickerSegment(
-                label = t("الرياضة والمنوعات", "Sports & lifestyle", "Spor ve magazin"),
-                text = tickerItems.filter { it.category == NewsCategory.SPORTS || it.category == NewsCategory.LIFESTYLE }
-                    .joinToString(TICKER_SEPARATOR) { "${it.sourceName}: ${it.title}" }
-            )
-        ).filter { it.text.isNotEmpty() }
+    val tickerItems = remember(active, lead) {
+        active.filter { it != lead }.sortedWith(newsGeographyComparator())
     }
 
     val empty = t("لا توجد أخبار حالياً", "No news right now", "Şu anda haber yok")
     val live = t("مباشر", "Live", "Canlı")
-    val sourcesLine = active.map { it.sourceName }.distinct().joinToString(" • ")
-        .let { if (feed.isSample && it.isNotEmpty()) "$it • ${t("بيانات تجريبية", "Sample data", "Örnek veri")}" else it }
-        .ifEmpty { empty }
+    val sourceNames = remember(active) { active.sourceNamesFor(NewsTickerChannel.NEWS) }
     val clock = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(nowMillis))
 
     Box(
@@ -214,10 +199,14 @@ internal fun RoyalNewsScreen(language: String) {
             NewsTopBar(
                 clock = clock,
                 title = t("الأخبار", "News", "Haberler"),
-                sourceStrip = sourcesLine,
                 liveLabel = live,
                 urgentLabel = t("عاجل الآن", "Breaking now", "Son dakika"),
                 showUrgent = lead?.priority == NewsPriority.URGENT
+            )
+            NewsSourcesDirectory(
+                title = t("مصادر الأخبار", "News sources", "Haber kaynakları"),
+                sources = sourceNames,
+                emptyText = t("بانتظار وصول الأخبار", "Waiting for incoming news", "Haberler bekleniyor")
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -252,21 +241,34 @@ internal fun RoyalNewsScreen(language: String) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 RoyalWriteLogo(R.drawable.royal_news_brand_base, R.drawable.royal_news_brand_word, 0.0008f, 0.5898f)
-                RoyalStripTicker(segments = segments, emptyText = empty)
+                RoyalNewsTicker(
+                    items = tickerItems,
+                    channel = NewsTickerChannel.NEWS,
+                    label = t("أخبار", "News", "Haberler"),
+                    emptyText = empty
+                )
             }
         }
     }
 }
 
 /** Priority items lead first: the newest "عاجل" within 15 minutes, then the newest "الآن" within 30 minutes. */
+/** Syria first, then other Arab countries, then international stories. */
+private fun newsGeographyRank(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
+    "SY" -> 0
+    "SA", "AE", "QA", "KW", "BH", "OM", "JO", "LB", "IQ", "PS", "EG", "MA", "DZ", "TN", "LY", "SD", "YE", "MR", "SO", "KM", "DJ" -> 1
+    else -> 2
+}
+
+private fun newsGeographyComparator(): Comparator<NewsItem> =
+    compareBy<NewsItem> { newsGeographyRank(it.countryCode) }
+        .thenByDescending { it.publishedAtMillis }
+
 private fun priorityLead(active: List<NewsItem>, now: Long): NewsItem? {
-    val urgent = active
-        .filter { it.priority == NewsPriority.URGENT && now - it.publishedAtMillis <= URGENT_WINDOW_MS }
-        .maxByOrNull { it.publishedAtMillis }
+    val ordered = active.sortedWith(newsGeographyComparator())
+    val urgent = ordered.firstOrNull { it.priority == NewsPriority.URGENT && now - it.publishedAtMillis <= URGENT_WINDOW_MS }
     if (urgent != null) return urgent
-    return active
-        .filter { it.priority == NewsPriority.NOW && now - it.publishedAtMillis <= NOW_WINDOW_MS }
-        .maxByOrNull { it.publishedAtMillis }
+    return ordered.firstOrNull { it.priority == NewsPriority.NOW && now - it.publishedAtMillis <= NOW_WINDOW_MS }
 }
 
 private fun openUrl(context: android.content.Context, url: String) {
@@ -275,10 +277,34 @@ private fun openUrl(context: android.content.Context, url: String) {
 
 
 @Composable
+internal fun NewsSourcesDirectory(title: String, sources: List<String>, emptyText: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(NewsCardFill).border(1.dp, NewsGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(text = title, color = NewsGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        val visibleSources = sources.ifEmpty { listOf(emptyText) }
+        visibleSources.forEach { source ->
+            Text(
+                text = source,
+                color = NewsText,
+                fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, NewsCardBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun NewsTopBar(
     clock: String,
     title: String,
-    sourceStrip: String,
     liveLabel: String,
     urgentLabel: String,
     showUrgent: Boolean
@@ -298,16 +324,6 @@ private fun NewsTopBar(
                     border = NewsRed
                 )
             }
-            Text(
-                text = sourceStrip,
-                color = NewsGold,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(NewsCardFill)
-                    .border(1.dp, NewsGold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Pill(text = "● $liveLabel", color = Color.White, background = NewsRed, border = NewsRed)

@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-pr:
     name: Verify pull request build
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync", "refs/heads/feature/economy-dashboard"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref))
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync", "refs/heads/feature/economy-dashboard"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync", "refs/heads/feature/royal-news-live-integration"]'), github.ref))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -298,13 +298,20 @@ jobs:
 
       - name: Smoke test on Android 8 (API 26)
         timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_TEST_LABEL: Android 8 (API 26)
           EXPECTED_API_LEVEL: "26"
-        run: bash .github/scripts/android26-emulator-smoke.sh
+        with:
+          api-level: 26
+          arch: x86_64
+          profile: Nexus 6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash .github/scripts/android8-smoke-test.sh
 
       - name: Preserve translation test artifact identity
-        if: github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/feature/royal-news-live-integration"]'), github.ref)
         shell: bash
         run: |
           set -euo pipefail
@@ -313,7 +320,7 @@ jobs:
           echo "Translation test label: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare compact ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/feature/royal-news-live-integration"]'), github.ref)))
         shell: bash
         run: |
           set -euo pipefail
@@ -345,10 +352,10 @@ jobs:
           sha256sum "$ARM64_APK" "$ARM32_APK" > "$RUNNER_TEMP/royalplus-test-apks/SHA256SUMS.txt"
 
       - name: Upload installable ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/feature/royal-news-live-integration"]'), github.ref)))
         uses: actions/upload-artifact@v4
         with:
-          name: royalplus-economy-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks
+          name: royalplus-news-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks
           path: |
             ${{ runner.temp }}/royalplus-test-apks/royalplus-arm64-v8a-test.apk
             ${{ runner.temp }}/royalplus-test-apks/royalplus-armeabi-v7a-test.apk
