@@ -784,7 +784,6 @@ internal fun RoyalSportsScreen(language: String) {
         } else {
             "${formatFixtureTime(fixture.date, arabic, turkish)}  ${fixture.homeTeam} - ${fixture.awayTeam}"
         }
-    val sportsItems = loaded?.fixtures.orEmpty()
     val headerTitle = when { arabic -> "الرياضة"; turkish -> "SPOR"; else -> "SPORTS" }
     val listHeading = when (selectedTab) {
         RoyalSportsTab.LIVE -> when { arabic -> "المباريات المباشرة"; turkish -> "Canlı maçlar"; else -> "Live matches" }
