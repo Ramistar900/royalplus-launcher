@@ -1,3 +1,5 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.royalplus.launcher
 
 import android.graphics.BitmapFactory
@@ -7,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -53,8 +56,9 @@ internal fun RoyalDeviceBackground(uriString: String, isVideo: Boolean, modifier
             }
         )
     } else {
-        val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uriString) {
-            value = withContext(Dispatchers.IO) {
+        var bitmap by remember(uriString) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        LaunchedEffect(uriString) {
+            bitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(Uri.parse(uriString))?.use { stream ->
                         BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = 2 })
