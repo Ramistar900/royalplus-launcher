@@ -96,7 +96,8 @@ internal fun RoyalFloatingMusicPlayer(language: String) {
     }
 
     if (hasTrack && !dismissed) {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.BottomEnd) {
+        // Top-right, below the Ramadan greeting row, so it does not cover the bottom logo or the LIVE tab.
+        Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 16.dp), contentAlignment = Alignment.TopEnd) {
             if (minimized) {
                 Surface(
                     modifier = Modifier.size(58.dp).clickable { minimized = false },
@@ -150,7 +151,7 @@ internal fun RoyalFloatingMusicPlayer(language: String) {
                             IconButton(onClick = {
                                 controller?.let { if (it.isPlaying) it.pause() else it.play() }
                             }, modifier = Modifier.size(44.dp)) {
-                                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) "Pause" else "Play", tint = RoyalColors.Pearl, modifier = Modifier.size(31.dp))
+                                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (isPlaying) (if (language == "en") "Pause" else if (language == "tr") "Duraklat" else "إيقاف مؤقت") else (if (language == "en") "Play" else if (language == "tr") "Oynat" else "تشغيل"), tint = RoyalColors.Pearl, modifier = Modifier.size(31.dp))
                             }
                             IconButton(onClick = { controller?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Rounded.SkipNext, contentDescription = if (language == "en") "Next" else if (language == "tr") "Sonraki" else "التالي", tint = RoyalColors.Gold)
