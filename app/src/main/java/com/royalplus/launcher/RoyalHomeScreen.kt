@@ -339,6 +339,10 @@ internal fun RoyalHomeScreen(
     var screensaverDelaySeconds by remember {
         mutableStateOf(wallpaperPreferences.getInt("screensaver_delay_seconds", 30).coerceIn(0, 300))
     }
+    var screensaverClockStyle by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_clock_style", "digital") ?: "digital") }
+    var screensaverDigitStyle by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_digit_style", "western") ?: "western") }
+    var screensaverClockPosition by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_clock_position", "center") ?: "center") }
+    var screensaverCustomText by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_custom_text", "") ?: "") }
     var selectedIconStyle by remember { mutableStateOf(wallpaperPreferences.getString("launcher_icon_style", "rounded") ?: "rounded") }
     var use24HourClock by remember { mutableStateOf(wallpaperPreferences.getBoolean("launcher_24_hour_clock", true)) }
     var showDateOnHome by remember { mutableStateOf(wallpaperPreferences.getBoolean("launcher_show_date", true)) }
@@ -970,6 +974,10 @@ internal fun RoyalHomeScreen(
                     oceanAnimationEnabled = oceanAnimationEnabled,
                     syriaFlagAnimationEnabled = syriaFlagAnimationEnabled,
                     fireAnimationEnabled = fireAnimationEnabled,
+                    clockStyle = screensaverClockStyle,
+                    digitStyle = screensaverDigitStyle,
+                    clockPosition = screensaverClockPosition,
+                    customText = screensaverCustomText,
                     onDismiss = {
                         showSmartScreensaver = false
                         lastUserInteraction = System.currentTimeMillis()
@@ -1416,6 +1424,60 @@ internal fun RoyalHomeScreen(
                                 }
                             }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        Text(when (selectedLanguage) { "en" -> "Clock style"; "tr" -> "Saat stili"; else -> "شكل الساعة" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                "digital" to (when (selectedLanguage) { "en" -> "Digital"; "tr" -> "Dijital"; else -> "رقمية" }),
+                                "analog" to (when (selectedLanguage) { "en" -> "Analog"; "tr" -> "Analog"; else -> "عقربية" }),
+                                "date" to (when (selectedLanguage) { "en" -> "Date"; "tr" -> "Tarih"; else -> "مع التاريخ" })
+                            ).forEach { (key, label) ->
+                                RoyalScreensaverChip(label, screensaverClockStyle == key, {
+                                    screensaverClockStyle = key
+                                    wallpaperPreferences.edit().putString("screensaver_clock_style", key).apply()
+                                }, Modifier.weight(1f))
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(when (selectedLanguage) { "en" -> "Digits"; "tr" -> "Rakamlar"; else -> "الأرقام" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("western" to "1 2 3", "arabic" to "١ ٢ ٣").forEach { (key, label) ->
+                                RoyalScreensaverChip(label, screensaverDigitStyle == key, {
+                                    screensaverDigitStyle = key
+                                    wallpaperPreferences.edit().putString("screensaver_digit_style", key).apply()
+                                }, Modifier.weight(1f))
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(when (selectedLanguage) { "en" -> "Clock position"; "tr" -> "Saat konumu"; else -> "مكان الساعة" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                "top" to (when (selectedLanguage) { "en" -> "Top"; "tr" -> "Üst"; else -> "أعلى" }),
+                                "center" to (when (selectedLanguage) { "en" -> "Center"; "tr" -> "Orta"; else -> "وسط" }),
+                                "bottom" to (when (selectedLanguage) { "en" -> "Bottom"; "tr" -> "Alt"; else -> "أسفل" })
+                            ).forEach { (key, label) ->
+                                RoyalScreensaverChip(label, screensaverClockPosition == key, {
+                                    screensaverClockPosition = key
+                                    wallpaperPreferences.edit().putString("screensaver_clock_position", key).apply()
+                                }, Modifier.weight(1f))
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(when (selectedLanguage) { "en" -> "Custom text"; "tr" -> "Özel metin"; else -> "نص مخصص" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Spacer(Modifier.height(4.dp))
+                        BasicTextField(
+                            value = screensaverCustomText,
+                            onValueChange = { value ->
+                                screensaverCustomText = value.take(80)
+                                wallpaperPreferences.edit().putString("screensaver_custom_text", screensaverCustomText).apply()
+                            },
+                            singleLine = true,
+                            textStyle = TextStyle(color = RoyalColors.Pearl, fontSize = 14.sp),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                .background(RoyalColors.Surface)
+                                .border(1.dp, RoyalColors.Gold.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
                         Spacer(Modifier.height(8.dp))
                         val screensaverWallpapers = listOf(
                             Triple("default", if (selectedLanguage == "en") "Royal" else if (selectedLanguage == "tr") "Kraliyet" else "الملكي", R.drawable.royal_smart_screensaver)

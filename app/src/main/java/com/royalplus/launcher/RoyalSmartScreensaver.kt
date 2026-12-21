@@ -2,8 +2,15 @@ package com.royalplus.launcher
 
 import com.royal.adaptive.LocalRoyalAdaptiveProfile
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +53,11 @@ internal fun RoyalSmartScreensaver(
     oceanAnimationEnabled: Boolean = true,
     syriaFlagAnimationEnabled: Boolean = true,
     fireAnimationEnabled: Boolean = true,
-    fireCrackleSoundEnabled: Boolean = true
+    fireCrackleSoundEnabled: Boolean = true,
+    clockStyle: String = "digital",
+    digitStyle: String = "western",
+    clockPosition: String = "center",
+    customText: String = ""
 ) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
     val screensaverArtworkSize = (minOf(adaptiveProfile.windowWidthDp, adaptiveProfile.windowHeightDp) * 0.56f).coerceIn(220.dp, 420.dp)
@@ -78,7 +89,11 @@ internal fun RoyalSmartScreensaver(
             .onPreviewKeyEvent { onDismiss(); true }
             .focusable()
             .focusTarget(),
-        contentAlignment = Alignment.Center
+        contentAlignment = when (clockPosition) {
+            "top" -> Alignment.TopCenter
+            "bottom" -> Alignment.BottomCenter
+            else -> Alignment.Center
+        }
     ) {
         if (selectedWallpaper == "fire" && fireAnimationEnabled) {
             RoyalFireplaceBackground(modifier = Modifier.fillMaxSize())
@@ -127,7 +142,10 @@ internal fun RoyalSmartScreensaver(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = adaptiveProfile.pageHorizontalPadding)
+            modifier = Modifier.padding(
+                horizontal = adaptiveProfile.pageHorizontalPadding,
+                vertical = if (clockPosition == "center") 0.dp else 56.dp
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -143,24 +161,43 @@ internal fun RoyalSmartScreensaver(
                 letterSpacing = 7.sp
             )
             Spacer(Modifier.height(18.dp))
-            Text(
-                timeText,
-                color = Color(0xFFFFF5DE),
-                fontSize = if (adaptiveProfile.isPhone) 58.sp else if (adaptiveProfile.isTelevision) 96.sp else 76.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 2.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                dateText,
-                color = Color(0xFFD5B878),
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
+            val shownTime = if (digitStyle == "arabic") toArabicIndicDigits(timeText) else timeText
+            when (clockStyle) {
+                "analog" -> {
+                    RoyalAnalogClock(timeText = timeText, size = screensaverArtworkSize * 0.45f)
+                    Spacer(Modifier.height(14.dp))
+                    Text(dateText, color = Color(0xFFD5B878), fontSize = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1)
+                }
+                "date" -> {
+                    Text(dateText, color = Color(0xFFFFF5DE), fontSize = if (adaptiveProfile.isPhone) 34.sp else 44.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+                    Spacer(Modifier.height(6.dp))
+                    Text(shownTime, color = Color(0xFFD5B878), fontSize = 26.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp, textAlign = TextAlign.Center, maxLines = 1)
+                }
+                else -> {
+                    Text(
+                        shownTime,
+                        color = Color(0xFFFFF5DE),
+                        fontSize = if (adaptiveProfile.isPhone) 58.sp else if (adaptiveProfile.isTelevision) 96.sp else 76.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = 2.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        dateText,
+                        color = Color(0xFFD5B878),
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                }
+            }
+            if (customText.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(customText, color = Color(0xFFFFE8B0), fontSize = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+            }
             Spacer(Modifier.height(28.dp))
             Box(
                 modifier = Modifier
@@ -217,5 +254,46 @@ internal fun RoyalSmartScreensaver(
                 Text(hint, color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
             }
         }
+    }
+}
+
+internal fun toArabicIndicDigits(value: String): String = buildString(value.length) {
+    value.forEach { ch -> append(if (ch in '0'..'9') ('\u0660' + (ch - '0')) else ch) }
+}
+
+@Composable
+private fun RoyalAnalogClock(timeText: String, size: Dp) {
+    val numbers = Regex("\\d+").findAll(timeText).map { it.value.toInt() }.toList()
+    val hour = (numbers.getOrNull(0) ?: 0) % 12
+    val minute = numbers.getOrNull(1) ?: 0
+    Canvas(modifier = Modifier.size(size)) {
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        val radius = this.size.minDimension / 2f
+        drawCircle(color = Color(0xFFD5B878).copy(alpha = 0.55f), radius = radius, center = center, style = Stroke(width = 2.dp.toPx()))
+        val hourAngle = Math.toRadians((hour + minute / 60.0) * 30.0 - 90.0)
+        val minuteAngle = Math.toRadians(minute * 6.0 - 90.0)
+        drawLine(
+            color = Color(0xFFFFF5DE), start = center, strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round,
+            end = Offset(center.x + (cos(hourAngle) * radius * 0.5).toFloat(), center.y + (sin(hourAngle) * radius * 0.5).toFloat())
+        )
+        drawLine(
+            color = Color(0xFFD5B878), start = center, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round,
+            end = Offset(center.x + (cos(minuteAngle) * radius * 0.8).toFloat(), center.y + (sin(minuteAngle) * radius * 0.8).toFloat())
+        )
+    }
+}
+
+@Composable
+internal fun RoyalScreensaverChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) RoyalColors.Gold.copy(alpha = 0.2f) else RoyalColors.Surface)
+            .border(1.dp, if (selected) RoyalColors.Gold else RoyalColors.Gold.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp, horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (selected) RoyalColors.Gold else RoyalColors.Pearl, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
