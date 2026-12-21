@@ -50,7 +50,7 @@ internal object EconomyLiveRepository {
         var calendar = emptyList<EconEvent>()
 
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar") }
-            .onSuccess { root ->
+            .mapCatching { root ->
                 val marketRows = root.optJSONArray("marketRates")
                 appendSyrianRates(root.optJSONArray("cbsRates"), "المركزي", quotesSyria, timestamps)
                 appendSyrianRates(marketRows, "السوق", quotesSyria, timestamps)
@@ -65,7 +65,7 @@ internal object EconomyLiveRepository {
 
         runCatching {
             getJsonArray("https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,SAR,TRY,EGP,AED,JPY,CHF")
-        }.onSuccess { rows ->
+        }.mapCatching { rows ->
             for (i in 0 until rows.length()) {
                 val row = rows.optJSONObject(i) ?: continue
                 val quote = row.optString("quote").takeIf { it.isNotBlank() } ?: continue
@@ -81,7 +81,7 @@ internal object EconomyLiveRepository {
 
         // LiraScope supplies actual Syrian gold prices by karat and global ounce.
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/gold/latest?lang=ar") }
-            .onSuccess { root ->
+            .mapCatching { root ->
                 check(root.optBoolean("ok")) { "LiraScope gold response not ok" }
                 val rows = root.optJSONArray("data") ?: JSONArray()
                 var accepted = 0
@@ -118,7 +118,7 @@ internal object EconomyLiveRepository {
 
         // Five-day 21K per-gram history powers the graph.
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/gold/history?type=21K&days=5&maxPoints=30") }
-            .onSuccess { root ->
+            .mapCatching { root ->
                 check(root.optBoolean("ok") && root.optString("type") == "21K") { "Unexpected gold history response" }
                 val rows = root.optJSONArray("rates") ?: JSONArray()
                 val dated = mutableListOf<Pair<String, Float>>()
@@ -142,7 +142,7 @@ internal object EconomyLiveRepository {
 
         // Free weekly economic calendar. Stale or undated events are rejected.
         runCatching { getJson("https://pipatlas.com/api/calendar") }
-            .onSuccess { root ->
+            .mapCatching { root ->
                 val updatedAt = root.optString("updated")
                 check(!root.optBoolean("stale") && isFreshTimestamp(updatedAt, 3)) { "Calendar feed is stale or timestamp invalid" }
                 val rows = root.optJSONArray("events") ?: JSONArray()
@@ -172,7 +172,7 @@ internal object EconomyLiveRepository {
             }.onFailure { failures += "Economic calendar: ${it.message.orEmpty()}" }
 
         runCatching { getJson("https://ukoilwatch.com/api/v1/brent") }
-            .onSuccess { row ->
+            .mapCatching { row ->
                 val price = row.optDouble("priceUsd", Double.NaN)
                 if (price.isFinite() && price > 0.0) {
                     val staleReason = row.optString("staleReason")
@@ -193,7 +193,7 @@ internal object EconomyLiveRepository {
 
         // Exact provider schema; signed change24h includes valid negative losses.
         runCatching { getJson("https://lirascope.syria-cloud.sy/api/v1/crypto/latest?lang=ar") }
-            .onSuccess { root ->
+            .mapCatching { root ->
                 check(root.optBoolean("ok")) { "LiraScope crypto response not ok" }
                 val rows = root.optJSONArray("data") ?: JSONArray()
                 var accepted = 0

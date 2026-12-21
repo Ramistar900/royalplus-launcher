@@ -147,7 +147,7 @@ def check_brent():
     assert data.get("quoteType") in {"live", "intraday", "settled", "delayed"}, "Brent quoteType missing/unrecognized"
     previous_close = data.get("quoteStatus") == "last-available-close" or data.get("quoteType") == "settled"
     observed_at = data.get("observedAt")
-    if observed_at:
+    if isinstance(observed_at, str) and observed_at.strip():
         parse_time(observed_at, "Brent observedAt")
     else:
         # A settled/previous-close response may omit the exact observation timestamp.
@@ -155,6 +155,8 @@ def check_brent():
         # never accept an untimestamped live/intraday quote.
         assert previous_close, "Brent live/intraday quote requires observedAt"
         session = parse_time(data.get("sessionDate"), "Brent sessionDate", allow_future=True)
+        session_age_days = (datetime.now(timezone.utc) - session.astimezone(timezone.utc)).total_seconds() / 86400
+        assert -1 <= session_age_days <= 10, f"Brent sessionDate is stale or invalid: {session_age_days:.1f} days"
         session_age_days = (datetime.now(timezone.utc) - session.astimezone(timezone.utc)).total_seconds() / 86400
         assert -1 <= session_age_days <= 10, f"Brent sessionDate is stale or invalid: {session_age_days:.1f} days"
     if data["quoteStatus"] == "last-available-close":

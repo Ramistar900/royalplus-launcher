@@ -40,7 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -259,6 +262,8 @@ internal fun MuslimScreen(
         return
     }
 
+    val logoRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier.fillMaxSize()
             .background(RoyalColors.Black)
@@ -486,6 +491,19 @@ internal fun MuslimScreen(
                 repeat((3 - row.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // Keep the scrolled content clear of the bottom-corner brand logo.
+        Spacer(Modifier.height(royalBrandLogoHeight(LocalConfiguration.current.screenHeightDp) + 16.dp))
+    }
+
+    // Brand logo in the bottom corner (no ticker on this screen).
+    Column(
+        modifier = Modifier
+            .align(if (logoRtl) Alignment.BottomStart else Alignment.BottomEnd)
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        RoyalWriteLogo(R.drawable.royal_muslim_brand_base, R.drawable.royal_muslim_brand_word, 0.0000f, 0.6391f)
+    }
     }
 
     if (showCityPicker) {

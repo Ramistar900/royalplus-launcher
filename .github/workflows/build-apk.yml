@@ -224,6 +224,9 @@ jobs:
       - name: Verify native sports illustrations and rotating football navigation
         run: python3 .github/scripts/verify-royal-sports-graphics.py
 
+      - name: Verify Muslim brand logo
+        run: python3 .github/scripts/verify-royal-muslim-logo.py
+
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py
 
@@ -308,7 +311,7 @@ jobs:
           script: bash .github/scripts/android8-smoke-test.sh
 
       - name: Preserve translation test artifact identity
-        if: github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'
+        if: github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/feature/royal-news-live-integration"]'), github.ref)
         shell: bash
         run: |
           set -euo pipefail
@@ -414,6 +417,9 @@ jobs:
 
       - name: Verify native sports illustrations and rotating football navigation
         run: python3 .github/scripts/verify-royal-sports-graphics.py
+
+      - name: Verify Muslim brand logo
+        run: python3 .github/scripts/verify-royal-muslim-logo.py
 
       - name: Verify sports integration security and navigation
         run: python3 .github/scripts/verify-sports-integration.py

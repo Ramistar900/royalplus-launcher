@@ -3,6 +3,9 @@ package com.royalplus.launcher
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,8 +20,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,27 +40,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -86,12 +97,13 @@ private val PlaceholderGradients = listOf(
     listOf(Color(0xFF26423F), Color(0xFF1E2A44))
 )
 
+
 /**
  * News center layout.
  *
  * Images rotate every 10 seconds, only for items with authorized, unexpired images.
- * The lead story stays in the story card; the ticker shows only general/political and lifestyle headlines.
- * The news ticker contains only general/political news and lifestyle; economy and sports have separate destinations.
+ * The lead story follows priority (urgent, then "now") and then joins the ticker.
+ * The ticker cycles: news, economy, sports and lifestyle, then back to news.
  */
 @Composable
 internal fun RoyalNewsScreen(language: String) {
@@ -224,11 +236,11 @@ internal fun RoyalNewsScreen(language: String) {
                 )
             }
             Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                NewsBrandLogo()
+                RoyalWriteLogo(R.drawable.royal_news_brand_base, R.drawable.royal_news_brand_word, 0.0008f, 0.5898f)
                 RoyalNewsTicker(
                     items = tickerItems,
                     channel = NewsTickerChannel.NEWS,
@@ -240,6 +252,7 @@ internal fun RoyalNewsScreen(language: String) {
     }
 }
 
+/** Priority items lead first: the newest "عاجل" within 15 minutes, then the newest "الآن" within 30 minutes. */
 /** Syria first, then other Arab countries, then international stories. */
 private fun newsGeographyRank(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
     "SY" -> 0
@@ -251,26 +264,6 @@ private fun newsGeographyComparator(): Comparator<NewsItem> =
     compareBy<NewsItem> { newsGeographyRank(it.countryCode) }
         .thenByDescending { it.publishedAtMillis }
 
-/**
- * RAMI TV logo in the bottom-right corner, directly above the ticker.
- * Its height follows the screen height; alignment adapts to RTL and LTR layouts.
- */
-@Composable
-private fun NewsBrandLogo() {
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val logoHeight = (screenHeightDp * 0.11f).coerceIn(36f, 96f).dp
-    val rightEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = rightEdge) {
-        Image(
-            painter = painterResource(R.drawable.royal_news_brand_logo),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.height(logoHeight)
-        )
-    }
-}
-
-/** Priority items lead first: the newest "عاجل" within 15 minutes, then the newest "الآن" within 30 minutes. */
 private fun priorityLead(active: List<NewsItem>, now: Long): NewsItem? {
     val ordered = active.sortedWith(newsGeographyComparator())
     val urgent = ordered.firstOrNull { it.priority == NewsPriority.URGENT && now - it.publishedAtMillis <= URGENT_WINDOW_MS }
@@ -281,6 +274,7 @@ private fun priorityLead(active: List<NewsItem>, now: Long): NewsItem? {
 private fun openUrl(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
+
 
 @Composable
 internal fun NewsSourcesDirectory(title: String, sources: List<String>, emptyText: String) {
