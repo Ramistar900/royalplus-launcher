@@ -153,11 +153,16 @@ internal fun RoyalEconomyScreen(language: String) {
                 language = language
             )
             live?.status?.takeIf { it.isNotBlank() }?.let {
-                EconomyStatusPanel(it, warning = live.stale || it.contains("آخر إغلاق"))
+                EconomyStatusPanel(it, warning = live.stale || it != "تم تحديث المصادر المتاحة")
             }
             EconomyFooter(
                 updated = live?.updated ?: "—",
-                live = if (live?.stale == true) t("بيانات محفوظة", "Cached", "Önbellek") else if (live == null) t("جارٍ التحديث", "Updating", "Güncelleniyor") else t("تم فحص المصادر", "Sources checked", "Kaynaklar kontrol edildi"),
+                live = when {
+                    live?.stale == true -> t("بيانات محفوظة", "Cached", "Önbellek")
+                    live == null -> t("جارٍ التحديث", "Updating", "Güncelleniyor")
+                    live.status != "تم تحديث المصادر المتاحة" -> t("تحديث جزئي", "Partial update", "Kısmi güncelleme")
+                    else -> t("مصادر مباشرة", "Live sources", "Canlı kaynaklar")
+                },
                 source = live?.sourceLabel ?: t("لم تصل بيانات بعد", "No data received yet", "Henüz veri alınmadı"),
                 updatedLabel = t("آخر تحديث", "Last update", "Son güncelleme")
             )

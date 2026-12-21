@@ -52,6 +52,12 @@ def positive_number(value, label):
     assert isinstance(value, (int, float)) and isfinite(value) and value > 0, f"{label}: invalid positive number {value!r}"
 
 
+def assert_max_age(parsed, max_hours, label):
+    age_hours = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds() / 3600
+    assert -1 <= age_hours <= max_hours, f"{label}: stale/future quote ({age_hours:.1f} hours; max {max_hours})"
+    return age_hours
+
+
 def check_lirascope_rates():
     data = fetch("https://lirascope.syria-cloud.sy/api/v1/rates/latest?lang=ar")
     rows = (data.get("cbsRates") or []) + (data.get("marketRates") or [])
@@ -66,7 +72,7 @@ def check_lirascope_rates():
         positive_number(row.get("sell"), f"LiraScope {currency} sell")
         stamp = row.get("timestampUtc") or data["timestampUtc"]
         parsed = parse_time(stamp, f"LiraScope {currency}")
-        assert (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).days <= 10, f"LiraScope {currency}: stale quote"
+        assert_max_age(parsed, 72, f"LiraScope {currency}")
         seen.add(currency)
     assert "USD" in seen, "LiraScope rates: USD quote missing"
     print(f"PASS LiraScope FX: {len(rows)} dated buy/sell quotes across CBS and market.")
@@ -84,12 +90,12 @@ def check_lirascope_gold():
         assert row.get("unit") == "gram", f"{karat}: expected USD per gram"
         positive_number(row.get("priceUSD"), f"{karat} priceUSD")
         parsed = parse_time(row.get("timestamp"), f"{karat} timestamp")
-        assert (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).days <= 10, f"{karat}: stale"
+        assert_max_age(parsed, 48, f"{karat} gold")
         valid_karats.add(karat)
     ounce = data.get("ounce")
     assert isinstance(ounce, dict), "LiraScope gold: ounce object missing"
     positive_number(ounce.get("priceUSD"), "gold ounce priceUSD")
-    parse_time(ounce.get("timestamp"), "gold ounce timestamp")
+    assert_max_age(parse_time(ounce.get("timestamp"), "gold ounce timestamp"), 48, "gold ounce")
     assert {"21K", "24K"}.issubset(valid_karats), f"Required karats missing: {valid_karats}"
     print(f"PASS LiraScope gold: {sorted(valid_karats)} per-gram prices and troy ounce.")
 
@@ -106,7 +112,7 @@ def check_lirascope_crypto():
         change = row.get("change24h")
         assert isinstance(change, (int, float)) and isfinite(change), f"{row.get('symbol')}: signed change24h missing"
         negative_changes += change < 0
-        parse_time(row.get("timestamp"), f"{row.get('symbol')} timestamp")
+        assert_max_age(parse_time(row.get("timestamp"), f"{row.get('symbol')} timestamp"), 6, f"{row.get('symbol')} crypto")
     print(f"PASS LiraScope crypto: {len(rows)} prices; {negative_changes} negative changes parsed as valid signed numbers.")
 
 
@@ -121,7 +127,7 @@ def check_gold_history():
         positive_number(row.get("priceUSD"), "Gold history priceUSD")
         parsed_dates.append(parse_time(row.get("timestampUtc"), "Gold history timestamp"))
     assert parsed_dates == sorted(parsed_dates), "Gold history: timestamps are not ascending"
-    assert (datetime.now(timezone.utc) - parsed_dates[-1].astimezone(timezone.utc)).days <= 14, "Gold history latest point is stale"
+    assert_max_age(parsed_dates[-1], 7 * 24, "Gold history latest point")
     print(f"PASS LiraScope 21K history: {len(rows)} valid, ascending observations.")
 
 
@@ -131,7 +137,7 @@ def check_frankfurter():
     for row in rows:
         assert row.get("base") == "USD" and row.get("quote"), "Frankfurter: base/quote fields missing"
         positive_number(row.get("rate"), f"Frankfurter {row.get('quote')} rate")
-        parse_time(row.get("date"), f"Frankfurter {row.get('quote')} date")
+        assert_max_age(parse_time(row.get("date"), f"Frankfurter {row.get('quote')} date"), 120, f"Frankfurter {row.get('quote')}")
     print(f"PASS Frankfurter FX: {len(rows)} dated USD reference rates.")
 
 
@@ -140,12 +146,12 @@ def check_brent():
     positive_number(data.get("priceUsd"), "Brent priceUsd")
     assert data.get("quoteStatus") in {"current", "last-available-close"}, "Brent quoteStatus missing/unrecognized"
     assert data.get("quoteType") in {"live", "intraday", "settled", "delayed"}, "Brent quoteType missing/unrecognized"
-    # The provider may omit observedAt for a previous close; the app then shows the session date instead.
-    if isinstance(data.get("observedAt"), str) and data["observedAt"].strip():
-        parse_time(data.get("observedAt"), "Brent observedAt")
-    else:
-        assert data.get("quoteStatus") == "last-available-close", "Brent observedAt missing on a live quote"
-        parse_time(data.get("sessionDate"), "Brent sessionDate")
+    # A previous close may use its dated session when observedAt is absent.
+    observed_value = data.get("observedAt") or data.get("sessionDate")
+    observed = parse_time(observed_value, "Brent observed/session date")
+    previous_close = data["quoteStatus"] == "last-available-close" or data["quoteType"] == "settled" or bool(data.get("staleReason"))
+    max_age = 120 if previous_close else (36 if data["quoteType"] == "delayed" else 12)
+    assert_max_age(observed, max_age, "Brent observed quote")
     if data["quoteStatus"] == "last-available-close":
         assert data.get("staleReason") or data.get("quoteType") == "settled", "Brent previous close must carry an explicit stale reason"
     print(f"PASS UKOilWatch Brent: {data['quoteStatus']} / {data['quoteType']} / session {data.get('sessionDate')}.")
