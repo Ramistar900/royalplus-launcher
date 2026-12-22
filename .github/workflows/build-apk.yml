@@ -27,7 +27,7 @@ concurrency:
 jobs:
   build-pr:
     name: Verify pull request build
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync", "refs/heads/feature/economy-dashboard"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref))
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && contains(fromJSON('["refs/heads/feature/rami-tv-global-playback", "refs/heads/feature/royal-adaptive-device-system", "refs/heads/feature/royal-sports-four-panels", "refs/heads/feature/settings-completion-light-theme", "refs/heads/feature/sinjar-tv-embedded-integration", "refs/heads/feature/sports-original-graphics", "refs/heads/feature/universal-language-translation", "refs/heads/feature/weather-tv-load-optimization-main-rebased", "refs/heads/fix/android8-native-weather-low-latency", "refs/heads/fix/complete-royal-audio-fireplace", "refs/heads/fix/royalplus-abi-test-assets", "refs/heads/fix/tv-audio-screensaver-main-sync", "refs/heads/feature/economy-dashboard", "refs/heads/feature/economy-data-freshness-tv-icon"]'), github.ref)) || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && contains(fromJSON('["refs/heads/feature/universal-language-translation", "refs/heads/fix/tv-audio-screensaver-main-sync"]'), github.ref))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -313,7 +313,7 @@ jobs:
           echo "Translation test label: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare compact ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        if: success() && ((github.event_name == 'push' && (github.ref == 'refs/heads/feature/economy-dashboard' || github.ref == 'refs/heads/feature/economy-data-freshness-tv-icon')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
         shell: bash
         run: |
           set -euo pipefail
@@ -345,7 +345,7 @@ jobs:
           sha256sum "$ARM64_APK" "$ARM32_APK" > "$RUNNER_TEMP/royalplus-test-apks/SHA256SUMS.txt"
 
       - name: Upload installable ARM test APKs
-        if: success() && ((github.event_name == 'push' && github.ref == 'refs/heads/feature/economy-dashboard') || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
+        if: success() && ((github.event_name == 'push' && (github.ref == 'refs/heads/feature/economy-dashboard' || github.ref == 'refs/heads/feature/economy-data-freshness-tv-icon')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_mode == 'verify' && github.ref == 'refs/heads/feature/universal-language-translation'))
         uses: actions/upload-artifact@v4
         with:
           name: royalplus-economy-pr-${{ github.event.pull_request.number || 'branch' }}-${{ github.run_number }}-arm-apks

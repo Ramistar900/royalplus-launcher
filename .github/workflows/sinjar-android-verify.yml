@@ -1,0 +1,154 @@
+name: Sinjar isolated Android verification
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch or commit to verify (use feature/sinjar-tv-automatic-cloud-sync)"
+        required: true
+        type: string
+        default: "feature/sinjar-tv-automatic-cloud-sync"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sinjar-android-verify-${{ inputs.source_ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-sinjar:
+    if: github.event_name != 'pull_request' || github.event.pull_request.number == 151
+    name: Build, test and package Sinjar branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout requested source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.source_ref }}
+          submodules: recursive
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Fetch required Arabic fonts
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/res/font
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/cairo.ttf --output app/src/main/res/font/cairo.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/tajawal_regular.ttf --output app/src/main/res/font/tajawal_regular.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/noto_kufi_arabic.ttf --output app/src/main/res/font/noto_kufi_arabic.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/amiri_regular.ttf --output app/src/main/res/font/amiri_regular.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/aref_ruqaa_regular.ttf --output app/src/main/res/font/aref_ruqaa_regular.ttf
+
+      - name: Fetch and verify required Quran asset
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/dotquran/corpus/c23f5cec2e95e253dc450bd0f34d09e37ba40fac/processed/quran-uthmani.json --output app/src/main/assets/quran-uthmani.json
+          test "$(git hash-object app/src/main/assets/quran-uthmani.json)" = "ce2c178c3555e0d80530f96d2328c8499df756c7"
+
+      - name: Install Gradle 8.9
+        run: |
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip --output /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+
+      - name: Fetch verified Sherpa and ONNX Runtime libraries
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs /tmp/royal-onnx
+          curl --fail --location --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1/sherpa-onnx-2.0.1.aar --output app/libs/sherpa-onnx-2.0.1.aar
+          echo "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7  app/libs/sherpa-onnx-2.0.1.aar" | sha256sum --check
+          curl --fail --location --retry 3 https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip --output /tmp/royal-onnx/onnxruntime-android-1.28.2.zip
+          echo "01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d  /tmp/royal-onnx/onnxruntime-android-1.28.2.zip" | sha256sum --check
+          mv /tmp/royal-onnx/onnxruntime-android-1.28.2.zip app/libs/onnxruntime-android-1.28.2.aar
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -p app/libs/sherpa-onnx-2.0.1.aar "jni/$abi/libonnxruntime.so" > "/tmp/royal-onnx/sherpa-$abi.so"
+            unzip -p app/libs/onnxruntime-android-1.28.2.aar "jni/$abi/libonnxruntime.so" > "/tmp/royal-onnx/ort-$abi.so"
+            cmp "/tmp/royal-onnx/sherpa-$abi.so" "/tmp/royal-onnx/ort-$abi.so"
+          done
+
+      - name: Fetch pinned tokenizer test fixture
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/test/resources
+          curl --fail --location --retry 3 https://huggingface.co/casawolice/small100-onnx/resolve/a0d8498bbf489866eeff5e53b53f6997d2b299db/tokenizer.json --output app/src/test/resources/small100-tokenizer.json
+          TOKENIZER_BYTES="$(stat -c%s app/src/test/resources/small100-tokenizer.json)"
+          test "$TOKENIZER_BYTES" -ge 5000000
+          test "$TOKENIZER_BYTES" -le 7000000
+
+      - name: Run app and adaptive UI unit tests
+        run: /tmp/gradle-8.9/bin/gradle --no-daemon :royal-adaptive-ui:testDebugUnitTest :app:testDebugUnitTest
+
+      - name: Build debug APK and ABI-specific APKs
+        run: |
+          set -euo pipefail
+          /tmp/gradle-8.9/bin/gradle --no-daemon assembleDebug
+          /tmp/gradle-8.9/bin/gradle --no-daemon -PenableAbiSplits=true assembleRelease
+
+      - name: Verify Android API compatibility lint
+        run: /tmp/gradle-8.9/bin/gradle --no-daemon lintDebug
+
+      - name: Verify ARM32 and ARM64 APKs
+        run: |
+          set -euo pipefail
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          ARM64="$(find app/build/outputs/apk/release -type f -name '*arm64-v8a*release*.apk' | head -n 1)"
+          ARM32="$(find app/build/outputs/apk/release -type f -name '*armeabi-v7a*release*.apk' | head -n 1)"
+          test -n "$AAPT" && test -n "$APKSIGNER"
+          test -s "$ARM64" && test -s "$ARM32"
+          for APK in "$ARM64" "$ARM32"; do
+            "$APKSIGNER" verify --verbose "$APK"
+            "$AAPT" dump badging "$APK" | head -n 2
+            sha256sum "$APK"
+          done
+          mkdir -p "$RUNNER_TEMP/sinjar-apks"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/sinjar-apks/royalplus-debug.apk"
+          cp "$ARM32" "$RUNNER_TEMP/sinjar-apks/royalplus-armeabi-v7a.apk"
+          cp "$ARM64" "$RUNNER_TEMP/sinjar-apks/royalplus-arm64-v8a.apk"
+          sha256sum "$RUNNER_TEMP"/sinjar-apks/*.apk > "$RUNNER_TEMP/sinjar-apks/SHA256SUMS.txt"
+
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test Android 7 (API 24)
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 24
+          arch: x86_64
+          profile: Nexus 6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash .github/scripts/android8-smoke-test.sh
+
+      - name: Smoke test Android 8 (API 26)
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86_64
+          profile: Nexus 6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash .github/scripts/android26-emulator-smoke.sh
+
+      - name: Upload installable test APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: royalplus-sinjar-test-apks-${{ github.run_number }}
+          path: ${{ runner.temp }}/sinjar-apks/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

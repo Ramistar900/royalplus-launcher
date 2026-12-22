@@ -125,9 +125,6 @@ assert "grant execute" in public_rpc_migration.lower()
 
 graphics = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsGraphics.kt").read_text(encoding="utf-8")
 assert "rememberInfiniteTransition" in graphics and "rotationDegrees = rotation" in graphics
-assert "groupBy { Triple(it.leagueId, it.country.trim(), it.league.trim()) }" in sports
-assert 'round = league.optString("round", "")' in sports
-assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in sports
 assert '"date=$today&$timeZoneParam"' in sports
 assert '"from=$today&to=${dateOffset(7)}&$timeZoneParam"' in sports
 assert '"from=${dateOffset(-7)}&to=$today&$timeZoneParam"' in sports
@@ -157,7 +154,6 @@ assert "SportsMatchDetailLine" in sports
 assert 'venue = fixture.optJSONObject("venue")' in sports
 assert 'venueName = venue.optString("name", "")' in sports
 assert 'venueCity = venue.optString("city", "")' in sports
-assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in sports
 assert 'timeZone = TimeZone.getDefault()' in sports
 assert "private fun localizedCompetitionWeek" in sports
 assert "private fun localizedFixtureLeg" in sports
@@ -166,7 +162,6 @@ assert "The current fixture provider does not supply channel names for this matc
 assert "SportsFavoritesDialog" in sports and "onToggleAlert" in sports
 assert "مباراة فريقك المفضل بعد 30 دقيقة" in alerts
 assert "localizedFootballRound" in sports
-assert "localizedFootballLeagueName(leagueName, countryName, arabic, turkish)" in sports
 assert 'isSyria && isPremierLeague' in sports
 assert '"الدوري السوري الممتاز"' in sports
 

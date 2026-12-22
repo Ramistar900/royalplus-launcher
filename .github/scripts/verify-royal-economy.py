@@ -22,7 +22,12 @@ for title in ("لوحة الاقتصاد والأسواق", "اقتصاد الد
               "منحنى الذهب 21 قيراط · 5 أيام", "أسعار العملات (Forex)", "التقويم الاقتصادي"):
     assert title in economy, f"Missing section: {title}"
 assert "LauncherDestination.ECONOMY -> RoyalEconomyScreen(language = selectedLanguage)" in HOME
-assert "labels[7], Icons.Rounded.ShowChart, selectedDestination == LauncherDestination.ECONOMY" in HOME
+assert "labels[7], null, selectedDestination == LauncherDestination.ECONOMY" in HOME
+assert "economyGraph = true" in HOME
+assert "private fun EconomyNavGraphic(selected: Boolean, focused: Boolean)" in HOME
+assert 'rememberInfiniteTransition(label = "economy_nav_line")' in HOME
+assert "economy_data_scan" in HOME
+assert "fontSize = if (compactPhone) 6.sp else 7.sp" in HOME
 assert "List(12) { FocusRequester() }" in HOME
 
 # Screen must use actual chart/calendar payloads and never display demo prices.
@@ -70,7 +75,20 @@ assert "return item.optDouble(key, Double.NaN).takeIf { it.isFinite() }" in repo
 assert 'quoteStatus == "last-available-close"' in repository
 assert "isFreshTimestamp" in repository and "parseIsoTimestamp" in repository
 assert "history = history" in repository and "calendar = calendar" in repository
-assert "MAX_CACHE_AGE_MS" in repository and "stale = true" in repository
+assert "MAX_CACHE_AGE_MS = 24L * 60L * 60L * 1000L" in repository
+assert "SYRIA_FX_MAX_AGE_HOURS = 72" in repository
+assert "GLOBAL_FX_MAX_AGE_HOURS = 120" in repository
+assert "GOLD_MAX_AGE_HOURS = 48" in repository
+assert "CRYPTO_MAX_AGE_HOURS = 6" in repository
+assert "GOLD_HISTORY_MAX_AGE_HOURS = 7 * 24" in repository
+assert "CALENDAR_MAX_AGE_HOURS = 3" in repository
+assert "BRENT_CURRENT_MAX_AGE_HOURS = 12" in repository
+assert "BRENT_DELAYED_MAX_AGE_HOURS = 36" in repository
+assert "BRENT_CLOSE_MAX_AGE_HOURS = 120" in repository
+assert "isFreshTimestamp(observedAt, maxAge)" in repository
+assert "rejectedAsStale" in repository and "fallbackTimestamp" in repository
+assert "assert_max_age" in live_test
+assert "stale = true" in repository
 
 # Real network integration checks are mandatory in the PR workflow.
 for phrase in ("check_lirascope_rates", "check_lirascope_gold", "check_lirascope_crypto",
