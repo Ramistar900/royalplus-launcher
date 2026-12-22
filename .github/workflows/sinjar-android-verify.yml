@@ -48,6 +48,9 @@ jobs:
           curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/amiri_regular.ttf --output app/src/main/res/font/amiri_regular.ttf
           curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/aref_ruqaa_regular.ttf --output app/src/main/res/font/aref_ruqaa_regular.ttf
 
+      - name: Download and verify approved Muslim PNG icons
+        run: python3 .github/scripts/prepare-muslim-png-icons.py
+
       - name: Fetch and verify required Quran asset
         run: |
           set -euo pipefail
