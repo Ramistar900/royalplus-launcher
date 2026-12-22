@@ -28,6 +28,12 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,9 +67,17 @@ internal fun RoyalSmartScreensaver(
     nextAlarmText: String = "",
     deviceMediaUri: String = "",
     deviceMediaIsVideo: Boolean = false,
-    notifications: List<RoyalScreensaverNotification> = emptyList()
+    notifications: List<RoyalScreensaverNotification> = emptyList(),
+    timerEndMs: Long = 0L
 ) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timerEndMs) {
+        while (timerEndMs > 0L) {
+            nowMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
     val screensaverArtworkSize = (minOf(adaptiveProfile.windowWidthDp, adaptiveProfile.windowHeightDp) * 0.56f).coerceIn(220.dp, 420.dp)
     val isEnglish = language == "en"
     val isTurkish = language == "tr"
@@ -211,6 +225,16 @@ internal fun RoyalSmartScreensaver(
                     Text(nextAlarmText, color = Color(0xFFD5B878), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
+            if (timerEndMs > 0L) {
+                val remainingMs = timerEndMs - nowMs
+                val timerLabel = if (remainingMs <= 0L) {
+                    when (language) { "en" -> "Time's up"; "tr" -> "Süre doldu"; else -> "انتهى الوقت" }
+                } else {
+                    royalFormatCountdown(remainingMs, digitStyle)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(timerLabel, color = Color(0xFFFFE8B0), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
             if (notifications.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Column(
@@ -341,4 +365,10 @@ internal fun royalNextAlarmText(context: android.content.Context, language: Stri
 internal fun royalNotificationListenerEnabled(context: android.content.Context): Boolean {
     val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
     return enabled.split(":").any { it.substringBefore("/") == context.packageName }
+}
+
+internal fun royalFormatCountdown(remainingMs: Long, digitStyle: String): String {
+    val totalSeconds = (remainingMs + 999L) / 1000L
+    val text = "%02d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
+    return if (digitStyle == "arabic") toArabicIndicDigits(text) else text
 }

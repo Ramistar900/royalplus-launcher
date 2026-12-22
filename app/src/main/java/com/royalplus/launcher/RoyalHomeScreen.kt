@@ -349,6 +349,8 @@ internal fun RoyalHomeScreen(
     var screensaverDeviceUri by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_device_uri", "") ?: "") }
     var screensaverDeviceIsVideo by remember { mutableStateOf(wallpaperPreferences.getBoolean("screensaver_device_is_video", false)) }
     var screensaverAllowedNotifPackages by remember { mutableStateOf(wallpaperPreferences.getStringSet("screensaver_notif_packages", emptySet()) ?: emptySet()) }
+    var screensaverTimerEndMs by remember { mutableStateOf(wallpaperPreferences.getLong("screensaver_timer_end_ms", 0L)) }
+    var screensaverTimerMinutes by remember { mutableStateOf(wallpaperPreferences.getInt("screensaver_timer_minutes", 5)) }
     val notificationFeed by RoyalNotificationFeed.items.collectAsState()
     val deviceMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
         if (pickedUri != null) {
@@ -1001,6 +1003,7 @@ internal fun RoyalHomeScreen(
                     clockPosition = screensaverClockPosition,
                     customText = screensaverCustomText,
                     nextAlarmText = royalNextAlarmText(context, selectedLanguage, screensaverDigitStyle),
+                    timerEndMs = screensaverTimerEndMs,
                     deviceMediaUri = screensaverDeviceUri,
                     deviceMediaIsVideo = screensaverDeviceIsVideo,
                     notifications = notificationFeed.filter { it.packageName in screensaverAllowedNotifPackages }.take(3),
@@ -1527,6 +1530,29 @@ internal fun RoyalHomeScreen(
                             Spacer(Modifier.height(8.dp))
                         }
                         Spacer(Modifier.height(10.dp))
+                        Text(when (selectedLanguage) { "en" -> "Timer (minutes)"; "tr" -> "Zamanlayıcı (dakika)"; else -> "المؤقت (بالدقائق)" }, color = RoyalColors.Pearl, fontSize = 12.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(5, 10, 15, 30).forEach { minutes ->
+                                RoyalScreensaverChip(minutes.toString(), screensaverTimerMinutes == minutes, {
+                                    screensaverTimerMinutes = minutes
+                                    wallpaperPreferences.edit().putInt("screensaver_timer_minutes", minutes).apply()
+                                }, Modifier.weight(1f))
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoyalScreensaverChip(when (selectedLanguage) { "en" -> "Start"; "tr" -> "Başlat"; else -> "ابدأ" }, screensaverTimerEndMs <= 0L, {
+                                val end = System.currentTimeMillis() + screensaverTimerMinutes * 60_000L
+                                screensaverTimerEndMs = end
+                                wallpaperPreferences.edit().putLong("screensaver_timer_end_ms", end).apply()
+                            }, Modifier.weight(1f))
+                            RoyalScreensaverChip(when (selectedLanguage) { "en" -> "Stop"; "tr" -> "Durdur"; else -> "إيقاف" }, false, {
+                                screensaverTimerEndMs = 0L
+                                wallpaperPreferences.edit().putLong("screensaver_timer_end_ms", 0L).apply()
+                            }, Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Text(when (selectedLanguage) { "en" -> "Photo or video from device"; "tr" -> "Cihazdan fotoğraf veya video"; else -> "صورة أو فيديو من الجهاز" }, color = RoyalColors.Pearl, fontSize = 12.sp)
                         Spacer(Modifier.height(4.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
