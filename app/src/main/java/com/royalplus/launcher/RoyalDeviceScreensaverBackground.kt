@@ -1,5 +1,3 @@
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
-
 package com.royalplus.launcher
 
 import android.graphics.BitmapFactory
@@ -30,6 +28,7 @@ import kotlinx.coroutines.withContext
  * Background chosen by the person from their device (photo or video).
  * The URI comes from the system document picker, which grants read access for as long as it is persisted.
  */
+@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 @Composable
 internal fun RoyalDeviceBackground(uriString: String, isVideo: Boolean, modifier: Modifier = Modifier.fillMaxSize()) {
     val context = LocalContext.current
