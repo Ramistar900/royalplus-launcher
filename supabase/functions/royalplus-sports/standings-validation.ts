@@ -89,14 +89,20 @@ export function validateSyrianStandings(
     const goalsDiff = asNumber(row.goalsDiff);
     const points = asNumber(row.points);
 
-    const stats = [played, wins, draws, losses, goalsFor, goalsAgainst, goalsDiff, points];
     if (
       rank === null || !Number.isInteger(rank) || rank < 1 || rank > 14 || !name ||
-      stats.some((value) => value === null || !Number.isInteger(value)) ||
-      played! < 0 || wins! < 0 || draws! < 0 || losses! < 0 ||
-      goalsFor! < 0 || goalsAgainst! < 0 || points! < 0 ||
-      played !== wins! + draws! + losses! ||
-      goalsDiff !== goalsFor! - goalsAgainst!
+      played === null || !Number.isInteger(played) ||
+      wins === null || !Number.isInteger(wins) ||
+      draws === null || !Number.isInteger(draws) ||
+      losses === null || !Number.isInteger(losses) ||
+      goalsFor === null || !Number.isInteger(goalsFor) ||
+      goalsAgainst === null || !Number.isInteger(goalsAgainst) ||
+      goalsDiff === null || !Number.isInteger(goalsDiff) ||
+      points === null || !Number.isInteger(points) ||
+      played < 0 || wins < 0 || draws < 0 || losses < 0 ||
+      goalsFor < 0 || goalsAgainst < 0 || points < 0 ||
+      played !== wins + draws + losses ||
+      goalsDiff !== goalsFor - goalsAgainst
     ) {
       throw new Error(provider + "_row_stats_incomplete_or_inconsistent");
     }
