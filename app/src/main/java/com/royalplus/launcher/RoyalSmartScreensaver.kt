@@ -2,8 +2,15 @@ package com.royalplus.launcher
 
 import com.royal.adaptive.LocalRoyalAdaptiveProfile
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +28,12 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +59,25 @@ internal fun RoyalSmartScreensaver(
     oceanAnimationEnabled: Boolean = true,
     syriaFlagAnimationEnabled: Boolean = true,
     fireAnimationEnabled: Boolean = true,
-    fireCrackleSoundEnabled: Boolean = true
+    fireCrackleSoundEnabled: Boolean = true,
+    clockStyle: String = "digital",
+    digitStyle: String = "western",
+    clockPosition: String = "center",
+    customText: String = "",
+    nextAlarmText: String = "",
+    deviceMediaUri: String = "",
+    deviceMediaIsVideo: Boolean = false,
+    notifications: List<RoyalScreensaverNotification> = emptyList(),
+    timerEndMs: Long = 0L
 ) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timerEndMs) {
+        while (timerEndMs > 0L) {
+            nowMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
     val screensaverArtworkSize = (minOf(adaptiveProfile.windowWidthDp, adaptiveProfile.windowHeightDp) * 0.56f).coerceIn(220.dp, 420.dp)
     val isEnglish = language == "en"
     val isTurkish = language == "tr"
@@ -78,9 +107,15 @@ internal fun RoyalSmartScreensaver(
             .onPreviewKeyEvent { onDismiss(); true }
             .focusable()
             .focusTarget(),
-        contentAlignment = Alignment.Center
+        contentAlignment = when (clockPosition) {
+            "top" -> Alignment.TopCenter
+            "bottom" -> Alignment.BottomCenter
+            else -> Alignment.Center
+        }
     ) {
-        if (selectedWallpaper == "fire" && fireAnimationEnabled) {
+        if (selectedWallpaper == "device" && deviceMediaUri.isNotBlank()) {
+            RoyalDeviceBackground(uriString = deviceMediaUri, isVideo = deviceMediaIsVideo, modifier = Modifier.fillMaxSize())
+        } else if (selectedWallpaper == "fire" && fireAnimationEnabled) {
             RoyalFireplaceBackground(modifier = Modifier.fillMaxSize())
         } else {
             RoyalMotionImage(
@@ -127,7 +162,10 @@ internal fun RoyalSmartScreensaver(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = adaptiveProfile.pageHorizontalPadding)
+            modifier = Modifier.padding(
+                horizontal = adaptiveProfile.pageHorizontalPadding,
+                vertical = if (clockPosition == "center") 0.dp else 56.dp
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -143,24 +181,76 @@ internal fun RoyalSmartScreensaver(
                 letterSpacing = 7.sp
             )
             Spacer(Modifier.height(18.dp))
-            Text(
-                timeText,
-                color = Color(0xFFFFF5DE),
-                fontSize = if (adaptiveProfile.isPhone) 58.sp else if (adaptiveProfile.isTelevision) 96.sp else 76.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 2.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                dateText,
-                color = Color(0xFFD5B878),
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
+            val shownTime = if (digitStyle == "arabic") toArabicIndicDigits(timeText) else timeText
+            when (clockStyle) {
+                "analog" -> {
+                    RoyalAnalogClock(timeText = timeText, size = screensaverArtworkSize * 0.45f)
+                    Spacer(Modifier.height(14.dp))
+                    Text(dateText, color = Color(0xFFD5B878), fontSize = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1)
+                }
+                "date" -> {
+                    Text(dateText, color = Color(0xFFFFF5DE), fontSize = if (adaptiveProfile.isPhone) 34.sp else 44.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+                    Spacer(Modifier.height(6.dp))
+                    Text(shownTime, color = Color(0xFFD5B878), fontSize = 26.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp, textAlign = TextAlign.Center, maxLines = 1)
+                }
+                else -> {
+                    Text(
+                        shownTime,
+                        color = Color(0xFFFFF5DE),
+                        fontSize = if (adaptiveProfile.isPhone) 58.sp else if (adaptiveProfile.isTelevision) 96.sp else 76.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = 2.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        dateText,
+                        color = Color(0xFFD5B878),
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                }
+            }
+            if (customText.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(customText, color = Color(0xFFFFE8B0), fontSize = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+            }
+            if (nextAlarmText.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFFD5B878), modifier = Modifier.size(royalAdaptiveIconSize(15.dp)))
+                    Text(nextAlarmText, color = Color(0xFFD5B878), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+            if (timerEndMs > 0L) {
+                val remainingMs = timerEndMs - nowMs
+                val timerLabel = if (remainingMs <= 0L) {
+                    when (language) { "en" -> "Time's up"; "tr" -> "Süre doldu"; else -> "انتهى الوقت" }
+                } else {
+                    royalFormatCountdown(remainingMs, digitStyle)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(timerLabel, color = Color(0xFFFFE8B0), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            if (notifications.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF111720).copy(alpha = 0.85f))
+                        .border(1.dp, RoyalColors.Gold.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    notifications.forEach { item ->
+                        Text(item.appLabel, color = RoyalColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(item.title, color = Color(0xFFFFF5DE), fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    }
+                }
+            }
             Spacer(Modifier.height(28.dp))
             Box(
                 modifier = Modifier
@@ -218,4 +308,67 @@ internal fun RoyalSmartScreensaver(
             }
         }
     }
+}
+
+internal fun toArabicIndicDigits(value: String): String = buildString(value.length) {
+    value.forEach { ch -> append(if (ch in '0'..'9') ('\u0660' + (ch - '0')) else ch) }
+}
+
+@Composable
+private fun RoyalAnalogClock(timeText: String, size: Dp) {
+    val numbers = Regex("\\d+").findAll(timeText).map { it.value.toInt() }.toList()
+    val hour = (numbers.getOrNull(0) ?: 0) % 12
+    val minute = numbers.getOrNull(1) ?: 0
+    Canvas(modifier = Modifier.size(size)) {
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        val radius = this.size.minDimension / 2f
+        drawCircle(color = Color(0xFFD5B878).copy(alpha = 0.55f), radius = radius, center = center, style = Stroke(width = 2.dp.toPx()))
+        val hourAngle = Math.toRadians((hour + minute / 60.0) * 30.0 - 90.0)
+        val minuteAngle = Math.toRadians(minute * 6.0 - 90.0)
+        drawLine(
+            color = Color(0xFFFFF5DE), start = center, strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round,
+            end = Offset(center.x + (cos(hourAngle) * radius * 0.5).toFloat(), center.y + (sin(hourAngle) * radius * 0.5).toFloat())
+        )
+        drawLine(
+            color = Color(0xFFD5B878), start = center, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round,
+            end = Offset(center.x + (cos(minuteAngle) * radius * 0.8).toFloat(), center.y + (sin(minuteAngle) * radius * 0.8).toFloat())
+        )
+    }
+}
+
+@Composable
+internal fun RoyalScreensaverChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) RoyalColors.Gold.copy(alpha = 0.2f) else RoyalColors.Surface)
+            .border(1.dp, if (selected) RoyalColors.Gold else RoyalColors.Gold.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp, horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (selected) RoyalColors.Gold else RoyalColors.Pearl, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+internal fun royalNextAlarmText(context: android.content.Context, language: String, digitStyle: String): String {
+    val alarm = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock ?: return ""
+    val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(alarm.triggerTime))
+    val shown = if (digitStyle == "arabic") toArabicIndicDigits(time) else time
+    return when (language) {
+        "en" -> "Next alarm $shown"
+        "tr" -> "Sonraki alarm $shown"
+        else -> "المنبه القادم $shown"
+    }
+}
+
+internal fun royalNotificationListenerEnabled(context: android.content.Context): Boolean {
+    val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
+    return enabled.split(":").any { it.substringBefore("/") == context.packageName }
+}
+
+internal fun royalFormatCountdown(remainingMs: Long, digitStyle: String): String {
+    val totalSeconds = (remainingMs + 999L) / 1000L
+    val text = "%02d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
+    return if (digitStyle == "arabic") toArabicIndicDigits(text) else text
 }
