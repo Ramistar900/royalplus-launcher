@@ -124,6 +124,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     var busyPackageId by remember { mutableStateOf<String?>(null) }
     var selectedChannel by remember { mutableStateOf<RSTVChannel?>(null) }
     var isFullscreen by remember { mutableStateOf(false) }
+    var channelCategory by remember { mutableStateOf(SinjarChannelCategory.ALL) }
 
     val baseSourceEntries = remember {
         val douboCountries = RemotePlaylistSources.douboCountryPackages()
@@ -421,6 +422,15 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                 SinjarTabButton(sourcesLabel, section == SinjarSection.SOURCES, gold) { section = SinjarSection.SOURCES }
                 SinjarTabButton(favoritesLabel, section == SinjarSection.FAVORITES, gold) { section = SinjarSection.FAVORITES }
             }
+
+            if (section == SinjarSection.LIVE) {
+                SinjarCategoryPills(
+                    selected = channelCategory,
+                    arabic = arabic,
+                    gold = gold,
+                    onSelect = { channelCategory = it }
+                )
+            }
         }
 
         Box(
@@ -485,12 +495,20 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                     }
                 }
             } else if (!isFullscreen) {
+                val boardChannels = remember(visibleChannels, channelCategory) {
+                    if (channelCategory == SinjarChannelCategory.ALL) visibleChannels
+                    else visibleChannels.filter { sinjarCategoryOf(it) == channelCategory }
+                }
                 Row(
                     modifier = Modifier.fillMaxSize().padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SinjarPlayerPane(
+                    Column(
                         modifier = Modifier.weight(0.62f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                    SinjarPlayerPane(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         player = player,
                         selectedChannel = selectedChannel,
                         visibleChannels = visibleChannels,
@@ -510,16 +528,24 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                             selectedChannel = null
                         }
                     )
-                    SinjarChannelSidePanel(
-                        modifier = Modifier.weight(0.38f).fillMaxHeight(),
-                        channels = visibleChannels,
-                        selectedChannel = selectedChannel,
-                        favoriteUrls = favoriteUrls,
+                    SinjarProgramCard(
+                        channel = selectedChannel,
+                        isFavorite = selectedChannel?.let { it.streamUrl in favoriteUrls } ?: false,
                         arabic = arabic,
                         gold = gold,
                         muted = muted,
-                        onPlayChannel = ::playChannel,
-                        onToggleFavorite = ::toggleFavorite
+                        onToggleFavorite = ::toggleFavorite,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    }
+                    SinjarChannelSidePanel(
+                        modifier = Modifier.weight(0.38f).fillMaxHeight(),
+                        channels = boardChannels,
+                        selectedChannel = selectedChannel,
+                        arabic = arabic,
+                        gold = gold,
+                        muted = muted,
+                        onPlayChannel = ::playChannel
                     )
                 }
             } else {

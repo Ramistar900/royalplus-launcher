@@ -1,5 +1,7 @@
 package com.royalplus.launcher
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,15 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
@@ -23,32 +24,47 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjartv.rstv.RSTVChannel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
-private enum class SinjarChannelCategory(val arKey: String) {
+internal enum class SinjarChannelCategory(val arKey: String) {
     ALL("الكل"),
     NEWS("إخبارية"),
     SPORTS("رياضية"),
     ENTERTAINMENT("ترفيهية"),
     DOCUMENTARY("وثائقية"),
     DRAMA("دراما ومسلسلات"),
-    LOCAL("قنوات محلية")
+    LOCAL("قنوات محلية");
+
+    fun label(arabic: Boolean): String = if (arabic) arKey else when (this) {
+        ALL -> "All"
+        NEWS -> "News"
+        SPORTS -> "Sports"
+        ENTERTAINMENT -> "Entertainment"
+        DOCUMENTARY -> "Documentary"
+        DRAMA -> "Drama"
+        LOCAL -> "Local"
+    }
 }
 
 /** Maps a channel to a category from its group and name. Heuristic: the catalog does not provide categories. */
-private fun sinjarCategoryOf(channel: RSTVChannel): SinjarChannelCategory {
+internal fun sinjarCategoryOf(channel: RSTVChannel): SinjarChannelCategory {
     val text = "${channel.group} ${channel.name}".lowercase()
     fun has(vararg words: String) = words.any { text.contains(it) }
     return when {
@@ -61,151 +77,230 @@ private fun sinjarCategoryOf(channel: RSTVChannel): SinjarChannelCategory {
     }
 }
 
-/**
- * Windowed-mode channel panel for Sinjar TV: category chips, the channel list,
- * and an info card for the playing channel. Fullscreen keeps the overlay list.
- */
+/** Category pills shown above the windowed Sinjar board. */
+@Composable
+internal fun SinjarCategoryPills(
+    selected: SinjarChannelCategory,
+    arabic: Boolean,
+    gold: Color,
+    onSelect: (SinjarChannelCategory) -> Unit
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(SinjarChannelCategory.values().toList()) { item ->
+            val isSelected = item == selected
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (isSelected) Color(0xFF1B3A44) else Color(0xFF151B27),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (isSelected) Color(0xFF46CFC5) else Color.White.copy(alpha = 0.18f),
+                        RoundedCornerShape(18.dp)
+                    )
+                    .clickable { onSelect(item) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    item.label(arabic),
+                    color = if (isSelected) Color.White else gold,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/** Channel logos from the catalog, cached in memory. Falls back to the channel's initials. */
+private object SinjarLogoCache {
+    val bitmaps = ConcurrentHashMap<String, android.graphics.Bitmap>()
+}
+
+@Composable
+private fun SinjarChannelLogo(url: String?, fallback: String, gold: Color, modifier: Modifier) {
+    var bitmap by remember(url) { mutableStateOf(url?.let { SinjarLogoCache.bitmaps[it] }) }
+    LaunchedEffect(url) {
+        if (url.isNullOrBlank() || !url.startsWith("https://") || bitmap != null) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                (java.net.URL(url).openConnection() as java.net.HttpURLConnection).run {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    inputStream.use { BitmapFactory.decodeStream(it) }
+                }
+            }.getOrNull()
+        }
+        if (loaded != null) {
+            SinjarLogoCache.bitmaps[url] = loaded
+            bitmap = loaded
+        }
+    }
+    Box(
+        modifier = modifier.background(Color(0x14FFFFFF), RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        val current = bitmap
+        if (current != null) {
+            Image(
+                bitmap = current.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(5.dp)
+            )
+        } else {
+            Text(fallback, color = gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/** Right-hand list of channels for the current category. */
 @Composable
 internal fun SinjarChannelSidePanel(
     modifier: Modifier,
     channels: List<RSTVChannel>,
     selectedChannel: RSTVChannel?,
-    favoriteUrls: Set<String>,
     arabic: Boolean,
     gold: Color,
     muted: Color,
-    onPlayChannel: (RSTVChannel) -> Unit,
-    onToggleFavorite: (RSTVChannel) -> Unit
+    onPlayChannel: (RSTVChannel) -> Unit
 ) {
-    var category by remember { mutableStateOf(SinjarChannelCategory.ALL) }
-    val categoryLabels = SinjarChannelCategory.values().associateWith { entry ->
-        if (arabic) entry.arKey else when (entry) {
-            SinjarChannelCategory.ALL -> "All"
-            SinjarChannelCategory.NEWS -> "News"
-            SinjarChannelCategory.SPORTS -> "Sports"
-            SinjarChannelCategory.ENTERTAINMENT -> "Entertainment"
-            SinjarChannelCategory.DOCUMENTARY -> "Documentary"
-            SinjarChannelCategory.DRAMA -> "Drama"
-            SinjarChannelCategory.LOCAL -> "Local"
-        }
-    }
-    val filtered = remember(channels, category) {
-        if (category == SinjarChannelCategory.ALL) channels
-        else channels.filter { sinjarCategoryOf(it) == category }
-    }
-
     Column(
         modifier = modifier
-            .background(Color(0xFF151923), RoundedCornerShape(12.dp))
+            .background(Color(0xFF151923), RoundedCornerShape(14.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(SinjarChannelCategory.values().toList()) { item ->
-                val selected = item == category
-                Box(
-                    modifier = Modifier
-                        .background(
-                            if (selected) gold.copy(alpha = 0.22f) else Color.Transparent,
-                            RoundedCornerShape(16.dp)
-                        )
-                        .border(1.dp, if (selected) gold else Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-                        .clickable { category = item }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        categoryLabels[item].orEmpty(),
-                        color = if (selected) gold else Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-
+        Text(
+            if (arabic) "قائمة القنوات (${channels.size})" else "Channels (${channels.size})",
+            color = gold,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+        )
         LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(filtered, key = { it.streamUrl }) { channel ->
+            itemsIndexed(channels, key = { _, channel -> channel.streamUrl }) { index, channel ->
                 val isPlaying = channel.streamUrl == selectedChannel?.streamUrl
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .background(
-                            if (isPlaying) Color(0x6653D7CE) else Color.Transparent,
-                            RoundedCornerShape(6.dp)
+                            if (isPlaying) Color(0x3346CFC5) else Color(0xFF1B2130),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (isPlaying) Color(0xFF46CFC5) else Color.White.copy(alpha = 0.08f),
+                            RoundedCornerShape(10.dp)
                         )
                         .clickable { onPlayChannel(channel) }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        channel.name,
-                        color = gold,
-                        fontSize = 12.sp,
-                        fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        (index + 1).toString().padStart(2, '0'),
+                        color = if (isPlaying) gold else muted,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.size(width = 30.dp, height = 24.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            channel.name,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            channel.country?.takeIf { it.isNotBlank() } ?: sinjarCategoryOf(channel).label(arabic),
+                            color = muted,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    SinjarChannelLogo(
+                        url = channel.logoUrl,
+                        fallback = channel.name.take(3),
+                        gold = gold,
+                        modifier = Modifier.size(width = 56.dp, height = 34.dp)
                     )
                 }
             }
         }
+    }
+}
 
-        val info = selectedChannel
-        if (info != null) {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .border(1.dp, Color(0xFF46CFC5), RoundedCornerShape(12.dp))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+/**
+ * Program-guide card under the player. No program data source exists yet, so it shows the
+ * channel and a note; the favourite button works.
+ */
+@Composable
+internal fun SinjarProgramCard(
+    channel: RSTVChannel?,
+    isFavorite: Boolean,
+    arabic: Boolean,
+    gold: Color,
+    muted: Color,
+    onToggleFavorite: (RSTVChannel) -> Unit,
+    modifier: Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(Color(0xFF151923), RoundedCornerShape(14.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            if (arabic) "دليل البرامج المباشرة" else "Live program guide",
+            color = gold,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            channel?.name ?: if (arabic) "اختر قناة لعرضها" else "Choose a channel to watch",
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            if (arabic) "دليل البرامج غير متوفر لهذه القناة حالياً." else "No program guide is available for this channel yet.",
+            color = muted,
+            fontSize = 11.sp
+        )
+        if (channel != null) {
+            Row(
+                modifier = Modifier
+                    .background(Color(0xFF1B2130), RoundedCornerShape(10.dp))
+                    .border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .clickable { onToggleFavorite(channel) }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (isSyriaCountry(info.country)) {
-                        SyrianFlag(Modifier.size(width = 36.dp, height = 24.dp).clip(RoundedCornerShape(3.dp)))
-                    } else {
-                        Text(countryFlag(info.country), fontSize = 20.sp)
-                    }
-                    Text(
-                        info.name,
-                        color = gold,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    val isFavorite = info.streamUrl in favoriteUrls
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (arabic) "المفضلة" else "Favourite",
-                        tint = gold,
-                        modifier = Modifier.size(22.dp).clickable { onToggleFavorite(info) }
-                    )
-                }
-                Text(
-                    "${if (arabic) "الفئة" else "Category"}: ${categoryLabels[sinjarCategoryOf(info)].orEmpty()}",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp
+                Icon(
+                    imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = null,
+                    tint = gold,
+                    modifier = Modifier.size(16.dp)
                 )
-                info.country?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        "${if (arabic) "الدولة" else "Country"}: $it",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 11.sp
-                    )
-                }
-                val source = info.sourceProviders.joinToString(" + ")
-                if (source.isNotBlank()) {
-                    Text(
-                        "${if (arabic) "المصدر" else "Source"}: $source",
-                        color = muted,
-                        fontSize = 10.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    if (isFavorite) (if (arabic) "في المفضلة" else "Favourited")
+                    else (if (arabic) "أضف للمفضلة" else "Add to favourites"),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }
