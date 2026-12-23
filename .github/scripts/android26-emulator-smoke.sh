@@ -55,7 +55,7 @@ timeout --foreground --signal=TERM --kill-after=5s 60s bash -c 'yes | "$1" --lic
 timeout --foreground --signal=TERM --kill-after=10s 600s "$SDKMANAGER" --install "$SYSTEM_IMAGE"
 
 echo "Creating a fresh Android ${API_LEVEL} emulator."
-timeout --foreground --signal=TERM --kill-after=5s 120s bash -c 'printf "no\\n" | "$1" create avd --force --name "$2" --package "$3" --device "Nexus 6"' _ "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE"
+timeout --foreground --signal=TERM --kill-after=5s 120s bash -c 'printf "%s\n" no | "$1" create avd --force --name "$2" --package "$3" --device "Nexus 6"' _ "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE"
 AVD_CONFIG="$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
 if [[ -f "$AVD_CONFIG" ]]; then
   printf '\nhw.cpu.ncore=2\nhw.ramSize=2048\nhw.gpu.enabled=yes\n' >> "$AVD_CONFIG"
