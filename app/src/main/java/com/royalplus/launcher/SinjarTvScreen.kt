@@ -483,6 +483,44 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                         }
                     }
                 }
+            } else if (!isFullscreen) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SinjarPlayerPane(
+                        modifier = Modifier.weight(0.62f).fillMaxHeight(),
+                        player = player,
+                        selectedChannel = selectedChannel,
+                        visibleChannels = visibleChannels,
+                        favoriteUrls = favoriteUrls,
+                        status = status,
+                        arabic = arabic,
+                        gold = gold,
+                        muted = muted,
+                        favoritesLabel = favoritesLabel,
+                        isFullscreen = false,
+                        onPlayChannel = ::playChannel,
+                        onToggleFavorite = ::toggleFavorite,
+                        onToggleFullscreen = { isFullscreen = !isFullscreen },
+                        onStopPlayback = {
+                            player.stop()
+                            player.clearMediaItems()
+                            selectedChannel = null
+                        }
+                    )
+                    SinjarChannelSidePanel(
+                        modifier = Modifier.weight(0.38f).fillMaxHeight(),
+                        channels = visibleChannels,
+                        selectedChannel = selectedChannel,
+                        favoriteUrls = favoriteUrls,
+                        arabic = arabic,
+                        gold = gold,
+                        muted = muted,
+                        onPlayChannel = ::playChannel,
+                        onToggleFavorite = ::toggleFavorite
+                    )
+                }
             } else {
                 SinjarPlayerPane(
                     modifier = Modifier.fillMaxSize(),
@@ -722,7 +760,7 @@ private fun SinjarPlayerPane(
                 .background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(5.dp))
         )
 
-        if (selectedChannel == null) {
+        if (selectedChannel == null && isFullscreen) {
             Column(
                 modifier = Modifier.align(Alignment.Center)
                     .background(Color(0xA6121822), RoundedCornerShape(14.dp))
@@ -776,7 +814,7 @@ private fun SinjarPlayerPane(
                 .padding(horizontal = 8.dp, vertical = 5.dp)
         )
 
-        if (channelMenuVisible) {
+        if (channelMenuVisible && isFullscreen) {
             Column(
                 modifier = Modifier.align(Alignment.CenterStart)
                     .fillMaxHeight(0.88f)
@@ -854,7 +892,7 @@ private fun SinjarPlayerPane(
         }
 
         val info = infoChannel
-        if (info != null && favoritePromptChannel == null) {
+        if (info != null && favoritePromptChannel == null && isFullscreen) {
             Column(
                 modifier = Modifier.align(Alignment.Center)
                     .widthIn(min = 250.dp, max = 390.dp)
@@ -931,7 +969,7 @@ private fun SinjarPlayerPane(
     }
 }
 
-private fun countryFlag(country: String?): String {
+internal fun countryFlag(country: String?): String {
     val value = country?.trim().orEmpty()
     if (value.length == 2 && value.all { it.isLetter() }) {
         return value.uppercase().map { char ->
