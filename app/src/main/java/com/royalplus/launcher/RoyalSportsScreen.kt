@@ -909,6 +909,7 @@ internal fun RoyalSportsScreen(language: String) {
                     ) {
                         RoyalSportsDashboard(
                             fixtures = selectedFixtures,
+                            favoriteTeamIds = favoriteTeamIds,
                             arabic = arabic,
                             language = language,
                             refreshSequence = refreshSequence,
