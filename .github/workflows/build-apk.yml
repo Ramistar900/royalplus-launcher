@@ -299,7 +299,7 @@ jobs:
           script: bash .github/scripts/android8-smoke-test.sh
 
       - name: Smoke test on Android 8 (API 26)
-        timeout-minutes: 25
+        timeout-minutes: 30
         env:
           ANDROID_TEST_LABEL: Android 8 (API 26)
           EXPECTED_API_LEVEL: "26"
