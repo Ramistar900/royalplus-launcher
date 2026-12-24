@@ -16,6 +16,10 @@ TIMEOUT = 18
 HEADERS = {"Accept": "application/json", "User-Agent": "ROYALPlus-Economy-CI/1.0"}
 
 
+class ProviderUnreachable(Exception):
+    """Network-level failure or rate limit: the provider could not be reached this run."""
+
+
 def fetch(url):
     last_error = None
     for attempt in range(2):
@@ -25,11 +29,13 @@ def fetch(url):
                 if response.status != 200:
                     raise AssertionError(f"{url}: HTTP {response.status}")
                 return json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+        except (HTTPError, URLError, TimeoutError) as exc:
             last_error = exc
             if attempt == 0:
                 time.sleep(2)
-    raise AssertionError(f"Live provider request failed: {url}: {last_error}")
+        except json.JSONDecodeError as exc:
+            raise AssertionError(f"Live provider returned invalid JSON: {url}: {exc}")
+    raise ProviderUnreachable(f"{url}: {last_error}")
 
 
 def parse_time(value, label, allow_future=False):
@@ -230,10 +236,20 @@ checks = [
     check_calendar,
     check_world_bank,
 ]
+passed = 0
+unreachable = []
 try:
     for check in checks:
-        check()
+        try:
+            check()
+            passed += 1
+        except ProviderUnreachable as exc:
+            # Provider outages are reported as warnings; payload and freshness checks still fail the build.
+            unreachable.append(str(exc))
+            print(f"WARN provider unreachable, check skipped: {exc}", file=sys.stderr)
 except Exception as exc:
     print(f"FAIL {exc}", file=sys.stderr)
     raise
-print(f"All {len(checks)} live economy provider checks passed.")
+if passed == 0:
+    raise SystemExit("FAIL no live economy provider could be reached")
+print(f"{passed} of {len(checks)} live economy provider checks passed; {len(unreachable)} unreachable.")
