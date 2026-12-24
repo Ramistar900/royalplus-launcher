@@ -239,8 +239,8 @@ internal fun SinjarChannelSidePanel(
 }
 
 /**
- * Program-guide card under the player. No program data source exists yet, so it shows the
- * channel and a note; the favourite button works.
+ * Channel information card under the player: country, specialty (category) and source,
+ * with a favourite button. Missing values are shown as unavailable rather than guessed.
  */
 @Composable
 internal fun SinjarProgramCard(
@@ -252,6 +252,7 @@ internal fun SinjarProgramCard(
     onToggleFavorite: (RSTVChannel) -> Unit,
     modifier: Modifier
 ) {
+    val unavailable = if (arabic) "غير متوفر" else "Not available"
     Column(
         modifier = modifier
             .background(Color(0xFF151923), RoundedCornerShape(14.dp))
@@ -260,7 +261,7 @@ internal fun SinjarProgramCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            if (arabic) "دليل البرامج المباشرة" else "Live program guide",
+            if (arabic) "معلومات القناة" else "Channel info",
             color = gold,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
@@ -273,12 +274,27 @@ internal fun SinjarProgramCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            if (arabic) "دليل البرامج غير متوفر لهذه القناة حالياً." else "No program guide is available for this channel yet.",
-            color = muted,
-            fontSize = 11.sp
-        )
         if (channel != null) {
+            val country = channel.country?.takeIf { it.isNotBlank() } ?: unavailable
+            val specialty = sinjarCategoryOf(channel).label(arabic)
+            val source = channel.sourceProviders.joinToString(" + ").ifBlank { unavailable }
+            Text(
+                "${if (arabic) "الدولة" else "Country"}: $country",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 11.sp
+            )
+            Text(
+                "${if (arabic) "التخصص" else "Specialty"}: $specialty",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 11.sp
+            )
+            Text(
+                "${if (arabic) "المصدر" else "Source"}: $source",
+                color = muted,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(
                 modifier = Modifier
                     .background(Color(0xFF1B2130), RoundedCornerShape(10.dp))
