@@ -56,6 +56,7 @@ assert "async function fetchRotascoreSyriaStandings" in backend
 assert "ptsptspoints" in backend
 assert "wwon" in backend and "ddrawn" in backend and "llost" in backend
 assert "goalsAgainstFromColumn" in backend and "goalsFor - gd" in backend
+assert "const goalsPair = rawGoals.match" in backend and "Number(goalsPair[2])" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
