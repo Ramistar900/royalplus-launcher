@@ -627,7 +627,7 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
     const draw = number(parsed.c.draw);
     const lose = number(parsed.c.lose);
     const rawGoals = value(parsed.c.gf).trim();
-    const goalsPair = rawGoals.match(/^(\\d+)\\s*[-–:]\\s*(\\d+)$/);
+    const goalsPair = rawGoals.match(/^(\d+)\s*[-–:]\s*(\d+)$/);
     const goalsFor = goalsPair ? Number(goalsPair[1]) : number(parsed.c.gf);
     const goalsAgainstFromColumn = number(parsed.c.ga);
     const gd = number(parsed.c.gd);
