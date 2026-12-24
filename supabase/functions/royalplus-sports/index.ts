@@ -626,12 +626,16 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
     const win = number(parsed.c.win);
     const draw = number(parsed.c.draw);
     const lose = number(parsed.c.lose);
-    const goalsFor = number(parsed.c.gf);
+    const rawGoals = value(parsed.c.gf).trim();
+    const goalsPair = rawGoals.match(/^(\\d+)\\s*[-–:]\\s*(\\d+)$/);
+    const goalsFor = goalsPair ? Number(goalsPair[1]) : number(parsed.c.gf);
     const goalsAgainstFromColumn = number(parsed.c.ga);
     const gd = number(parsed.c.gd);
-    // Rotascore exposes goals scored plus goal difference rather than a separate
-    // goals-against column; derive GA exactly as GF - GD, never fabricate a value.
-    const goalsAgainst = Number.isFinite(goalsAgainstFromColumn)
+    // Rotascore's full table may show GF-GA in one cell (for example 22-3),
+    // or GF with GD only. Parse the pair when present; otherwise derive GA=GF-GD.
+    const goalsAgainst = goalsPair
+      ? Number(goalsPair[2])
+      : Number.isFinite(goalsAgainstFromColumn)
       ? goalsAgainstFromColumn
       : goalsFor - gd;
     const points = number(parsed.c.points);
