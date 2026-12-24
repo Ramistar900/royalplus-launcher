@@ -922,13 +922,15 @@ async function fetchEspnFixtures(
   await Promise.all(workers);
   if (successfulScoreboards === 0) throw new Error("fixtures_provider_unavailable");
 
-  if (params.has("date")) {
-    try {
-      fixtures.push(...await fetchTheSportsDbSyriaFixtures(from));
-      fixtures.push(...await fetchTheSportsDbLiveFixtures());
-    } catch {
-      // Keep ESPN results available if TheSportsDB is unavailable.
-    }
+  // Include Syrian league fixtures for every requested day, not only single-date
+  // requests. Upcoming and finished screens use from/to ranges, so guarding this
+  // provider behind params.has("date") silently omitted Syria from both tabs.
+  const syrianByDate = await Promise.all(
+    dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => [])),
+  );
+  fixtures.push(...syrianByDate.flat());
+  if (dates.includes(today)) {
+    fixtures.push(...await fetchTheSportsDbLiveFixtures().catch(() => []));
   }
 
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -1193,7 +1195,7 @@ Deno.serve(async (req: Request) => {
   const cacheKey = resource === "standings"
     ? `standings:provider-v7:${canonicalQuery}`
     : resource === "fixtures"
-    ? `fixtures:espn-v2:${view || "default"}:${canonicalQuery}`
+    ? `fixtures:espn-v3:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
   if (cacheKey.length > 512) {
     return json({ error: "query_too_large" }, 400);
