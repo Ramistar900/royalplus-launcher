@@ -490,13 +490,13 @@ async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<stri
       rank: indexOf(["#", "rank", "position"]),
       team: indexOf(["team", "club"]),
       played: indexOf(["p", "played", "mp", "pplayed"]),
-      win: indexOf(["w", "won", "win"]),
-      draw: indexOf(["d", "drawn", "draw"]),
-      lose: indexOf(["l", "lost", "loss"]),
-      gf: indexOf(["gf", "goalsfor"]),
-      ga: indexOf(["ga", "goalsagainst"]),
+      win: indexOf(["w", "won", "win", "wwon"]),
+      draw: indexOf(["d", "drawn", "draw", "ddrawn"]),
+      lose: indexOf(["l", "lost", "loss", "llost"]),
+      gf: indexOf(["gf", "goalsfor", "gfgoalsfor"]),
+      ga: indexOf(["ga", "goalsagainst", "gagoalsagainst"]),
       gd: indexOf(["gd", "goaldifference", "gdgoaldifference"]),
-      points: indexOf(["pts", "points", "ptspoints", "ptspts"]),
+      points: indexOf(["pts", "points", "ptspoints", "ptspts", "ptsptspoints"]),
     };
     if (Object.entries(columns).some(([key, column]) => key !== "rank" && column < 0)) return null;
     const dataRows = rows.slice(1).map((row) =>
@@ -602,15 +602,15 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
       rank: col(["#", "rank", "position"]),
       team: col(["team", "club"]),
       played: col(["p", "played", "mp", "pplayed"]),
-      win: col(["w", "won", "win"]),
-      draw: col(["d", "drawn", "draw"]),
-      lose: col(["l", "lost", "loss"]),
-      gf: col(["gf", "goalsfor"]),
-      ga: col(["ga", "goalsagainst"]),
+      win: col(["w", "won", "win", "wwon"]),
+      draw: col(["d", "drawn", "draw", "ddrawn"]),
+      lose: col(["l", "lost", "loss", "llost"]),
+      gf: col(["gf", "goalsfor", "goals", "goalsgoals", "gfgoalsfor"]),
+      ga: col(["ga", "goalsagainst", "gagoalsagainst"]),
       gd: col(["gd", "goaldifference", "gdgoaldifference"]),
-      points: col(["pts", "points", "ptspoints", "ptspts"]),
+      points: col(["pts", "points", "ptspoints", "ptspts", "ptsptspoints"]),
     };
-    if (Object.entries(c).some(([key, column]) => key !== "rank" && column < 0)) return null;
+    if (Object.entries(c).some(([key, column]) => key !== "rank" && key !== "ga" && column < 0)) return null;
     return { c, rows: trs.slice(1).map((tr) => [...tr[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => normalizedHtmlText(cell[1]))) };
   }).find((table) => table !== null && table.rows.length >= 14);
   if (!parsed) throw new Error("rotascore_table_not_found");
@@ -627,8 +627,13 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
     const draw = number(parsed.c.draw);
     const lose = number(parsed.c.lose);
     const goalsFor = number(parsed.c.gf);
-    const goalsAgainst = number(parsed.c.ga);
+    const goalsAgainstFromColumn = number(parsed.c.ga);
     const gd = number(parsed.c.gd);
+    // Rotascore exposes goals scored plus goal difference rather than a separate
+    // goals-against column; derive GA exactly as GF - GD, never fabricate a value.
+    const goalsAgainst = Number.isFinite(goalsAgainstFromColumn)
+      ? goalsAgainstFromColumn
+      : goalsFor - gd;
     const points = number(parsed.c.points);
     if (!team || ![rank, played, win, draw, lose, goalsFor, goalsAgainst, gd, points].every(Number.isFinite)) return;
     rows.push({
