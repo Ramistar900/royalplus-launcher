@@ -226,6 +226,8 @@ assert "fetchAfcSyriaStandings" in backend
 assert "https://www.the-afc.com/en/livescores/asian_leagues/association/MA37" in backend
 assert "https://www.thesportsdb.com/api/v1/json/123/eventsday.php" in backend
 assert "fixtures:espn-v3" in backend
+assert "dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => []))" in backend
+assert "if (dates.includes(today))" in backend
 assert "standings:provider-v7" in backend
 assert "r2.thesportsdb.com" in sports
 assert 'Regex("/images/media/(team|league)/badge/.+\\\\.png(?:/tiny)?")' in sports
