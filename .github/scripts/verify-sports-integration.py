@@ -53,6 +53,9 @@ assert "empty table was accepted" in validation_tests
 assert "unplayed stale table was accepted" in validation_tests
 assert "duplicate team names and ranks are rejected" in validation_tests
 assert "async function fetchRotascoreSyriaStandings" in backend
+assert "ptsptspoints" in backend
+assert "wwon" in backend and "ddrawn" in backend and "llost" in backend
+assert "goalsAgainstFromColumn" in backend and "goalsFor - gd" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
