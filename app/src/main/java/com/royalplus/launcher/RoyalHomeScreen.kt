@@ -354,24 +354,6 @@ internal fun RoyalHomeScreen(
     val notificationFeed by RoyalNotificationFeed.items.collectAsState()
     remember { RoyalPhoneWallpaper.load(context) }
     var showPhoneWallpaperDialog by remember { mutableStateOf(false) }
-    if (showPhoneWallpaperDialog) {
-        RoyalPhoneWallpaperDialog(
-            language = selectedLanguage,
-            gold = RoyalColors.Gold,
-            onDismiss = { showPhoneWallpaperDialog = false },
-            onReceived = { uri, isVideo ->
-                showPhoneWallpaperDialog = false
-                screensaverDeviceUri = uri
-                screensaverDeviceIsVideo = isVideo
-                selectedScreensaverWallpaper = "device"
-                selectedWallpaper = "phone"
-                wallpaperPreferences.edit()
-                    .putString("screensaver_device_uri", uri)
-                    .putBoolean("screensaver_device_is_video", isVideo)
-                    .putString("screensaver_wallpaper", "device")
-                    .putString("launcher_wallpaper", "phone")
-                    .apply()
-            }
         )
     }
     val deviceMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
@@ -397,6 +379,24 @@ internal fun RoyalHomeScreen(
     var adhanMotionEnabled by remember { mutableStateOf(wallpaperPreferences.getBoolean("motion_adhan", true)) }
     var weatherMotionEnabled by remember { mutableStateOf(wallpaperPreferences.getBoolean("motion_weather", true)) }
     var selectedLanguage by remember { mutableStateOf(wallpaperPreferences.getString("launcher_language", "ar") ?: "ar") }
+    if (showPhoneWallpaperDialog) {
+        RoyalPhoneWallpaperDialog(
+            language = selectedLanguage,
+            gold = RoyalColors.Gold,
+            onDismiss = { showPhoneWallpaperDialog = false },
+            onReceived = { uri, isVideo ->
+                showPhoneWallpaperDialog = false
+                screensaverDeviceUri = uri
+                screensaverDeviceIsVideo = isVideo
+                selectedScreensaverWallpaper = "device"
+                selectedWallpaper = "phone"
+                wallpaperPreferences.edit()
+                    .putString("screensaver_device_uri", uri)
+                    .putBoolean("screensaver_device_is_video", isVideo)
+                    .putString("screensaver_wallpaper", "device")
+                    .putString("launcher_wallpaper", "phone")
+                    .apply()
+            }
     var isSinjarPlayerFullscreen by remember { mutableStateOf(false) }
     val sectionBackFocusRequester = remember { FocusRequester() }
     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
