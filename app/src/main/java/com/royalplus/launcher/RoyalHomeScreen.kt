@@ -354,8 +354,6 @@ internal fun RoyalHomeScreen(
     val notificationFeed by RoyalNotificationFeed.items.collectAsState()
     remember { RoyalPhoneWallpaper.load(context) }
     var showPhoneWallpaperDialog by remember { mutableStateOf(false) }
-        )
-    }
     val deviceMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
         if (pickedUri != null) {
             runCatching {
@@ -397,6 +395,8 @@ internal fun RoyalHomeScreen(
                     .putString("launcher_wallpaper", "phone")
                     .apply()
             }
+        )
+    }
     var isSinjarPlayerFullscreen by remember { mutableStateOf(false) }
     val sectionBackFocusRequester = remember { FocusRequester() }
     val backPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
