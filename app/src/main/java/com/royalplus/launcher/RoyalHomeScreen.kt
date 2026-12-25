@@ -352,7 +352,7 @@ internal fun RoyalHomeScreen(
     var screensaverTimerEndMs by remember { mutableStateOf(wallpaperPreferences.getLong("screensaver_timer_end_ms", 0L)) }
     var screensaverTimerMinutes by remember { mutableStateOf(wallpaperPreferences.getInt("screensaver_timer_minutes", 5)) }
     val notificationFeed by RoyalNotificationFeed.items.collectAsState()
-    remember { RoyalPhoneWallpaper.load(context) }
+    val phoneWallpaperLoaded = remember { RoyalPhoneWallpaper.load(context); true }
     var showPhoneWallpaperDialog by remember { mutableStateOf(false) }
     val deviceMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
         if (pickedUri != null) {

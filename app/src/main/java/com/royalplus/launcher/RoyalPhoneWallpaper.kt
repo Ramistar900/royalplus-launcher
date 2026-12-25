@@ -19,7 +19,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -299,9 +298,10 @@ internal fun RoyalPhoneWallpaperDialog(
         onDispose { server?.stop() }
     }
 
-    val qr by produceState<android.graphics.Bitmap?>(initialValue = null, url) {
-        val target = url ?: return@produceState
-        value = withContext(Dispatchers.Default) {
+    var qr by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(url) {
+        val target = url ?: return@LaunchedEffect
+        qr = withContext(Dispatchers.Default) {
             runCatching { BarcodeEncoder().encodeBitmap(target, BarcodeFormat.QR_CODE, 520, 520) }.getOrNull()
         }
     }
