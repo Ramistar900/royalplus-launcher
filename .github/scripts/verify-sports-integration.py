@@ -9,17 +9,23 @@ HOME = ROOT / "app/src/main/java/com/royalplus/launcher/RoyalHomeScreen.kt"
 MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 MUSLIM = ROOT / "app/src/main/java/com/royalplus/launcher/MuslimScreen.kt"
 BACKEND = ROOT / "supabase/functions/royalplus-sports/index.ts"
+VALIDATION = ROOT / "supabase/functions/royalplus-sports/standings-validation.ts"
+VALIDATION_TESTS = ROOT / "supabase/functions/royalplus-sports/standings-validation.test.ts"
 CACHE_MIGRATION = ROOT / "supabase/migrations/20261112043947_royalplus_sports_response_cache.sql"
 PUBLIC_RPC_MIGRATION = ROOT / "supabase/migrations/20261112045800_royalplus_sports_public_budget_rpc.sql"
 LEGACY_QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
 QUOTA_MIGRATION = ROOT / "supabase/migrations/20261208000100_royalplus_sports_free_source_budget_1000.sql"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, LEGACY_QUOTA_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM):
+for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, LEGACY_QUOTA_MIGRATION, QUOTA_MIGRATION, APP_GRADLE, MUSLIM, VALIDATION, VALIDATION_TESTS):
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
 news = (ROOT / "app/src/main/java/com/royalplus/launcher/RoyalSportsNews.kt").read_text(encoding="utf-8")
+rankings = RANKINGS.read_text(encoding="utf-8")
+backend = BACKEND.read_text(encoding="utf-8")
+validation = VALIDATION.read_text(encoding="utf-8")
+validation_tests = VALIDATION_TESTS.read_text(encoding="utf-8")
 assert "RoyalSportsNewsRepository" in news
 assert "news.google.com/rss/search" in news
 assert '"كرة القدم السورية OR الدوري السوري OR منتخب سوريا"' in news
@@ -28,6 +34,60 @@ assert '"football OR soccer OR UEFA OR FIFA"' in news
 assert "CACHE_TTL = 30 * 60 * 1000L" in news
 assert "delay(20 * 60 * 1000L)" in sports
 assert "RoyalSportsStandingsPreview" in news
+assert "val tvLayout = maxWidth >= 1000.dp" in news
+assert "val tabletLayout = maxWidth >= 600.dp" in news
+assert "private fun FeaturedMatchCard(" in news
+assert "Phone-specific vertical layout" in news
+assert "syrian_standings_stale_cache_rejected" in rankings
+assert "syrian_standings_wrong_season" in rankings
+assert "syrian_standings_invalid_team_or_rank_count" in rankings
+assert "syrian_standings_empty_or_unplayed_table" in rankings
+assert "standings_v3_" in rankings
+assert "function seasonStartYear(value: unknown)" in validation
+assert "function validateSyrianStandings(" in validation
+assert "./standings-validation.ts" in backend
+assert "_stale_or_empty_table" in validation
+assert "provider-v7" in backend
+assert "old season HTML was accepted" in validation_tests
+assert "empty table was accepted" in validation_tests
+assert "unplayed stale table was accepted" in validation_tests
+assert "duplicate team names and ranks are rejected" in validation_tests
+assert "async function fetchRotascoreSyriaStandings" in backend
+assert "ptsptspoints" in backend
+assert "wwon" in backend and "ddrawn" in backend and "llost" in backend
+assert "goalsAgainstFromColumn" in backend and "goalsFor - gd" in backend
+assert "const goalsPair = rawGoals.match" in backend and "Number(goalsPair[2])" in backend
+assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
+assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
+assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
+assert "val tvLayout = maxWidth >= 1000.dp" in news
+assert "val tabletLayout = maxWidth >= 600.dp" in news
+assert "private fun FeaturedMatchCard(" in news
+assert "provider-v7" in backend
+assert "async function fetchRotascoreSyriaStandings" in backend
+assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
+assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
+assert "val tvLayout = maxWidth >= 1000.dp" in news
+assert "val tabletLayout = maxWidth >= 600.dp" in news
+assert "Phone-specific vertical layout: never scale down the TV dashboard." in news
+assert "FeaturedMatchCard(" in news
+assert "provider-v7" in backend
+assert "async function fetchRotascoreSyriaStandings" in backend
+assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
+assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
+assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
+assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
 assert "topScorers" not in news and "topAssists" not in news
 
 rankings = RANKINGS.read_text(encoding="utf-8")
@@ -76,6 +136,8 @@ assert "5 * 60" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_
 assert '"/standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8") or '"standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 manifest = MANIFEST.read_text(encoding="utf-8")
 backend = BACKEND.read_text(encoding="utf-8")
+validation = VALIDATION.read_text(encoding="utf-8")
+validation_tests = VALIDATION_TESTS.read_text(encoding="utf-8")
 migration = CACHE_MIGRATION.read_text(encoding="utf-8")
 public_rpc_migration = PUBLIC_RPC_MIGRATION.read_text(encoding="utf-8")
 quota_migration = QUOTA_MIGRATION.read_text(encoding="utf-8")
@@ -114,7 +176,7 @@ assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
 assert 'const cacheKey = resource === "standings"' in backend
-assert "standings:provider-v6" in backend
+assert "standings:provider-v7" in backend
 assert "API_SPORTS_KEY" not in backend and "x-apisports-key" not in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
@@ -136,7 +198,7 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert "standings:provider-v6" in backend
+assert "standings:provider-v7" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
@@ -147,13 +209,13 @@ assert 'if (season !== "2026") url.searchParams.set("season", season)' in backen
 assert "fetchSofaScoreStandings" in backend
 assert 'const base = "https://www.sofascore.com/api/v1"' in backend
 assert "Prefer SofaScore's structured standings API" in backend
-assert "payload = await fetchSofaScoreStandings(leagueId, season)" in backend
-assert "payload = await fetchAfcSyriaStandings(season)" in backend
+assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
+assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
 assert '"X-Requested-With": "XMLHttpRequest"' in backend
-assert '"standings_v2_${competition.id}_${competition.season}"' in rankings
+assert '"standings_v3_${competition.id}_${competition.season}"' in rankings
 assert '"425": {' in backend and 'tournamentId: "17243"' in backend
 assert 'leagueId === "425"' in backend and "fetchAfcSyriaStandings" in backend
-assert "standings:provider-v6" in backend
+assert "standings:provider-v7" in backend
 assert "fetchAfcSyriaStandings(season)" in backend
 assert "site.web.api.espn.com" in backend
 assert "img.sofascore.com" in sports
@@ -161,14 +223,16 @@ assert "ESPN_STANDINGS_LEAGUES" in backend
 assert "ESPN_FIXTURE_LEAGUES" in backend
 assert backend.count('{ slug: "') >= 31
 assert "fetchEspnFixtures(params, view)" in backend
-assert "fetchTheSportsDbSyriaFixtures(from)" in backend
+assert "dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => []))" in backend
 assert "fetchTheSportsDbLiveFixtures()" in backend
 assert 'String(event.idLeague ?? "") === "5256"' in backend
 assert "fetchAfcSyriaStandings" in backend
 assert "https://www.the-afc.com/en/livescores/asian_leagues/association/MA37" in backend
 assert "https://www.thesportsdb.com/api/v1/json/123/eventsday.php" in backend
-assert "fixtures:espn-v1" in backend
-assert "standings:provider-v6" in backend
+assert "fixtures:espn-v3" in backend
+assert "dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => []))" in backend
+assert "if (dates.includes(today))" in backend
+assert "standings:provider-v7" in backend
 assert "r2.thesportsdb.com" in sports
 assert 'Regex("/images/media/(team|league)/badge/.+\\\\.png(?:/tiny)?")' in sports
 assert 'if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—"' in rankings

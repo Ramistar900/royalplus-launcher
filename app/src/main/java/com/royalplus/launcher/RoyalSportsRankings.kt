@@ -238,14 +238,23 @@ private object RoyalSportsRankingRepository {
         val envelope = RoyalSportsRepository.loadSportsJson(
             context,
             "resource=standings&league=${competition.id}&season=${competition.season}",
-            "standings_v2_${competition.id}_${competition.season}"
+            "standings_v3_${competition.id}_${competition.season}"
         )
         val data = envelope.optJSONObject("data") ?: envelope
         val response = data.optJSONArray("response") ?: JSONArray()
         val result = response.optJSONObject(0) ?: JSONObject()
         val league = result.optJSONObject("league") ?: JSONObject()
         val standings = league.optJSONArray("standings") ?: JSONArray()
-        val cacheUpdatedAt = envelope.optJSONObject("cache")?.optString("cached_at", "").orEmpty()
+        val cacheMetadata = envelope.optJSONObject("cache") ?: JSONObject()
+        val cacheUpdatedAt = cacheMetadata.optString("cached_at", "")
+        if (competition.id == 425) {
+            if (cacheMetadata.optBoolean("stale", false)) {
+                throw IllegalStateException("syrian_standings_stale_cache_rejected")
+            }
+            if (league.optInt("season", -1) != competition.season) {
+                throw IllegalStateException("syrian_standings_wrong_season")
+            }
+        }
         val groups = ArrayList<RoyalSportsStandingGroup>(standings.length())
 
         for (groupIndex in 0 until standings.length()) {
@@ -302,6 +311,18 @@ private object RoyalSportsRankingRepository {
                     name = resolvedGroupName,
                     entries = entriesWithMovement
                 )
+            }
+        }
+
+        if (competition.id == 425) {
+            val allEntries = groups.flatMap { it.entries }
+            val uniqueRanks = allEntries.map { it.rank }.toSet()
+            val uniqueTeams = allEntries.map { it.team.trim().lowercase() }.toSet()
+            if (allEntries.size != 14 || uniqueRanks != (1..14).toSet() || uniqueTeams.size != 14) {
+                throw IllegalStateException("syrian_standings_invalid_team_or_rank_count")
+            }
+            if (allEntries.sumOf { it.played } <= 0 || allEntries.sumOf { it.points } <= 0) {
+                throw IllegalStateException("syrian_standings_empty_or_unplayed_table")
             }
         }
 
