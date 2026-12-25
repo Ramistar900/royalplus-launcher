@@ -352,6 +352,28 @@ internal fun RoyalHomeScreen(
     var screensaverTimerEndMs by remember { mutableStateOf(wallpaperPreferences.getLong("screensaver_timer_end_ms", 0L)) }
     var screensaverTimerMinutes by remember { mutableStateOf(wallpaperPreferences.getInt("screensaver_timer_minutes", 5)) }
     val notificationFeed by RoyalNotificationFeed.items.collectAsState()
+    remember { RoyalPhoneWallpaper.load(context) }
+    var showPhoneWallpaperDialog by remember { mutableStateOf(false) }
+    if (showPhoneWallpaperDialog) {
+        RoyalPhoneWallpaperDialog(
+            language = selectedLanguage,
+            gold = RoyalColors.Gold,
+            onDismiss = { showPhoneWallpaperDialog = false },
+            onReceived = { uri, isVideo ->
+                showPhoneWallpaperDialog = false
+                screensaverDeviceUri = uri
+                screensaverDeviceIsVideo = isVideo
+                selectedScreensaverWallpaper = "device"
+                selectedWallpaper = "phone"
+                wallpaperPreferences.edit()
+                    .putString("screensaver_device_uri", uri)
+                    .putBoolean("screensaver_device_is_video", isVideo)
+                    .putString("screensaver_wallpaper", "device")
+                    .putString("launcher_wallpaper", "phone")
+                    .apply()
+            }
+        )
+    }
     val deviceMediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
         if (pickedUri != null) {
             runCatching {
@@ -1550,6 +1572,15 @@ internal fun RoyalHomeScreen(
                             }, Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoyalScreensaverChip(
+                                when (selectedLanguage) { "en" -> "Send from phone (QR)"; "tr" -> "Telefondan gönder (QR)"; else -> "إرسال من الموبايل (QR)" },
+                                selectedWallpaper == "phone",
+                                { showPhoneWallpaperDialog = true },
+                                Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
                         Text(when (selectedLanguage) { "en" -> "Photo or video from device"; "tr" -> "Cihazdan fotoğraf veya video"; else -> "صورة أو فيديو من الجهاز" }, color = RoyalColors.Pearl, fontSize = 12.sp)
                         Spacer(Modifier.height(4.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1975,7 +2006,11 @@ private fun RoyalBackdrop(
     syriaFlagAnimationEnabled: Boolean = true,
     fireAnimationEnabled: Boolean = true
 ) {
-    if (selectedWallpaper == "fire" && fireAnimationEnabled) {
+    val phoneWallpaperUri by RoyalPhoneWallpaper.uri.collectAsState()
+    val phoneWallpaperIsVideo by RoyalPhoneWallpaper.isVideo.collectAsState()
+    if (selectedWallpaper == "phone" && phoneWallpaperUri.isNotBlank()) {
+        RoyalDeviceBackground(uriString = phoneWallpaperUri, isVideo = phoneWallpaperIsVideo, modifier = modifier.fillMaxSize())
+    } else if (selectedWallpaper == "fire" && fireAnimationEnabled) {
         RoyalFireplaceBackground(modifier = modifier.fillMaxSize())
     } else if (selectedWallpaper == "fire") {
         RoyalMotionImage(
