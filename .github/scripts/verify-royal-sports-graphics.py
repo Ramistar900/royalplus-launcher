@@ -46,12 +46,17 @@ assert "royal_sports_luxe" in home
 assert "ROYAL SPORTS" in home
 assert (ROOT / "app/src/main/res/drawable/royal_sports_luxe.xml").is_file()
 
-# The sports board is a three-column layout without the old bottom section, keeping the logo and ticker.
+# The sports board is a three-column layout with its own sports-news ticker and source directory.
 assert "private fun SportsGlassCard" in screen
 assert "SportsFeaturedMatch(" in screen
 assert "SportsMatchListRow(" in screen
 assert "RoyalWriteLogo(R.drawable.royal_sports_brand_base" in screen
-assert "RoyalStripTicker(segments = sportsSegments" in screen
+assert "NewsSourcesDirectory(" in screen
+assert "sourceNamesFor(NewsTickerChannel.SPORTS)" in screen
+assert "RoyalNewsTicker(" in screen
+assert "channel = NewsTickerChannel.SPORTS" in screen
+assert "NewsRepository.loadCategoryFeed(" in screen
+assert "NewsCategory.SPORTS" in screen
 assert "loadSportsTablePreview(" in screen
 
 # Standings and match details remain available from the board.
