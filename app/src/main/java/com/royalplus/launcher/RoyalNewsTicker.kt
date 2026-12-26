@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.SportsSoccer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -45,12 +39,12 @@ import kotlin.math.roundToInt
 
 /** One shared physical scrolling speed for every ticker, independent of headline length. */
 private const val TICKER_SPEED_DP_PER_SECOND = 72f
-private const val TICKER_ICON_ID = "sectionTickerLogo"
+private const val TICKER_SEPARATOR_ID = "sectionTickerSeparator"
 
 /**
- * Shared, single-channel ticker. Each destination receives only its own category stream.
- * Source credits remain attached to the underlying story; the ticker itself shows headlines only.
- * Separators reuse the exact section icon family used by the news/economy/sports navigation.
+ * One independent ticker per destination. The separator is a small section-specific symbol:
+ * globe for general news, coin for economy, and football for sports. Publisher names and credits
+ * are deliberately excluded from this scrolling line and remain on story/source fields.
  */
 @Composable
 internal fun RoyalNewsTicker(
@@ -59,15 +53,10 @@ internal fun RoyalNewsTicker(
     label: String,
     emptyText: String
 ) {
-    val sectionIcon: ImageVector = when (channel) {
-        NewsTickerChannel.NEWS -> Icons.Rounded.Public
-        NewsTickerChannel.ECONOMY -> Icons.Rounded.BarChart
-        NewsTickerChannel.SPORTS -> Icons.Rounded.SportsSoccer
-    }
-    val sectionTint = when (channel) {
-        NewsTickerChannel.NEWS -> Color(0xFF4E8CFF)
-        NewsTickerChannel.ECONOMY -> Color(0xFFE2B45A)
-        NewsTickerChannel.SPORTS -> Color(0xFF50C878)
+    val separator = when (channel) {
+        NewsTickerChannel.NEWS -> "🌐"
+        NewsTickerChannel.ECONOMY -> "🪙"
+        NewsTickerChannel.SPORTS -> "⚽"
     }
     val message = remember(items, channel, label, emptyText) {
         val routedItems = items.forTicker(channel)
@@ -77,12 +66,10 @@ internal fun RoyalNewsTicker(
             } else {
                 append(label)
                 append("   ")
-                appendInlineContent(TICKER_ICON_ID, " ")
-                append("   ")
                 routedItems.forEachIndexed { index, item ->
                     if (index > 0) {
                         append("   ")
-                        appendInlineContent(TICKER_ICON_ID, " ")
+                        appendInlineContent(TICKER_SEPARATOR_ID, separator)
                         append("   ")
                     }
                     append(item.title)
@@ -90,20 +77,20 @@ internal fun RoyalNewsTicker(
             }
         }
     }
-    val inlineContent = remember(channel, sectionIcon, sectionTint) {
+    val inlineContent = remember(separator) {
         mapOf(
-            TICKER_ICON_ID to InlineTextContent(
+            TICKER_SEPARATOR_ID to InlineTextContent(
                 Placeholder(
-                    width = 22.sp,
-                    height = 22.sp,
+                    width = 18.sp,
+                    height = 18.sp,
                     placeholderVerticalAlign = PlaceholderVerticalAlign.Center
                 )
             ) {
-                Icon(
-                    imageVector = sectionIcon,
-                    contentDescription = null,
-                    tint = sectionTint,
-                    modifier = Modifier.fillMaxSize()
+                Text(
+                    text = separator,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
                 )
             }
         )
