@@ -135,25 +135,24 @@ internal fun RoyalNewsScreen(language: String) {
         }
     }
 
-    val active = remember(feed, nowMillis) { feed.items.filter { it.expiresAtMillis > nowMillis } }
+    // This destination is general news only. Economy and sports have their own screens/tickers.
+    val active = remember(feed, nowMillis) {
+        feed.items.filter { it.expiresAtMillis > nowMillis }.forNewsSection()
+    }
     val lead = remember(active, nowMillis) { priorityLead(active, nowMillis) }
 
     // Sidebar: "all" followed by the four categories.
     val labels = listOf(
         t("أهم الأخبار", "Top stories", "Öne çıkanlar"),
         t("أخبار", "News", "Haberler"),
-        t("اقتصاد", "Economy", "Ekonomi"),
-        t("رياضة", "Sports", "Spor"),
         t("منوعات", "Lifestyle", "Magazin")
     )
     val icons: List<ImageVector> = listOf(
         Icons.Rounded.Article,
         Icons.Rounded.Public,
-        Icons.Rounded.BarChart,
-        Icons.Rounded.SportsSoccer,
         Icons.Rounded.Star
     )
-    val sectionCategories: List<NewsCategory?> = listOf(null, NewsCategory.NEWS, NewsCategory.ECONOMY, NewsCategory.SPORTS, NewsCategory.LIFESTYLE)
+    val sectionCategories: List<NewsCategory?> = listOf(null, NewsCategory.NEWS, NewsCategory.LIFESTYLE)
 
     val visible = remember(active, selected) {
         val category = sectionCategories[selected]
@@ -180,8 +179,9 @@ internal fun RoyalNewsScreen(language: String) {
     }
     val currentSlide = slides.getOrNull(slideIndex)
 
-    val tickerItems = remember(active, lead) {
-        active.filter { it != lead }.sortedWith(newsGeographyComparator())
+    // The featured story is shown with its detail on the large card; do not repeat it in the ticker.
+    val tickerItems = remember(active, selectedLead) {
+        active.filter { it != selectedLead }.sortedWith(newsGeographyComparator())
     }
 
     val empty = t("لا توجد أخبار حالياً", "No news right now", "Şu anda haber yok")
@@ -214,6 +214,7 @@ internal fun RoyalNewsScreen(language: String) {
             ) {
                 LeadStoryCard(
                     sectionLabel = labels[selected],
+                    sourceLabel = t("المصدر", "Source", "Kaynak"),
                     lead = selectedLead,
                     slide = currentSlide,
                     liveLabel = live,
@@ -352,6 +353,7 @@ private fun Pill(text: String, color: Color, background: Color, border: Color, m
 @Composable
 private fun LeadStoryCard(
     sectionLabel: String,
+    sourceLabel: String,
     lead: NewsItem?,
     slide: NewsItem?,
     liveLabel: String,
@@ -377,7 +379,7 @@ private fun LeadStoryCard(
                 modifier = Modifier.weight(2f).fillMaxSize(),
                 label = "news-slides"
             ) { current ->
-                NewsSlide(item = current, liveLabel = liveLabel, onOpen = onOpen)
+                NewsSlide(item = current, liveLabel = liveLabel, sourceLabel = sourceLabel, onOpen = onOpen)
             }
             // Second frame follows the lead story.
             Box(
@@ -403,7 +405,10 @@ private fun LeadStoryCard(
                     else -> Unit
                 }
                 if (lead != null) {
-                    Text(text = "${lead.sourceName} • ${relativeText(lead)}", color = NewsMuted, fontSize = 14.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(text = "$sourceLabel: ${lead.sourceName}", color = NewsMuted, fontSize = 13.sp)
+                        Text(text = relativeText(lead), color = NewsMuted, fontSize = 11.sp)
+                    }
                 }
             }
         }
@@ -425,12 +430,22 @@ private fun LeadStoryCard(
                 modifier = Modifier.padding(top = 6.dp)
             )
         }
+        if (!lead?.attributionText.isNullOrBlank()) {
+            Text(
+                text = lead?.attributionText.orEmpty(),
+                color = NewsMuted.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 5.dp)
+            )
+        }
     }
 }
 
 /** One slide of the rotating image: its own source, title and link are shown on top of the picture. */
 @Composable
-private fun NewsSlide(item: NewsItem?, liveLabel: String, onOpen: (NewsItem) -> Unit) {
+private fun NewsSlide(item: NewsItem?, liveLabel: String, sourceLabel: String, onOpen: (NewsItem) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -453,8 +468,11 @@ private fun NewsSlide(item: NewsItem?, liveLabel: String, onOpen: (NewsItem) -> 
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD90E1A33))))
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Text(text = item.sourceName, color = NewsGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(text = "$sourceLabel: ${item.sourceName}", color = NewsGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text(text = item.title, color = NewsText, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                if (item.attributionText.isNotBlank()) {
+                    Text(text = item.attributionText, color = NewsMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 if (item.imageCredit.isNotBlank()) {
                     Text(text = item.imageCredit, color = NewsMuted, fontSize = 11.sp, maxLines = 1)
                 }
