@@ -90,6 +90,20 @@ class NewsTickerRoutingTest {
     }
 
     @Test
+    fun tickerRemovesDuplicateUrlsEvenWhenHeadlinesDiffer() {
+        val items = listOf(
+            item("first headline", NewsCategory.NEWS, url = "https://example.org/shared"),
+            item("second headline", NewsCategory.NEWS, url = "https://example.org/shared"),
+            item("third headline", NewsCategory.NEWS, url = "https://example.org/unique")
+        )
+
+        assertEquals(
+            listOf("first headline", "third headline"),
+            items.forTicker(NewsTickerChannel.NEWS).map { it.title }
+        )
+    }
+
+    @Test
     fun economyTickerIncludesOnlyEconomyItems() {
         val items = listOf(
             item("political", NewsCategory.NEWS),
