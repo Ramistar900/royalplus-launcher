@@ -17,6 +17,11 @@ assert "royal_news_brand_base" in NEWS and "RoyalWriteLogo(R.drawable.royal_news
 assert "SpinningGlobe(" in NEWS and "Icons.Rounded.Public, contentDescription = null, tint = NewsBlue" not in NEWS, "top bar globe must spin"
 assert 'title = t("الأخبار"' in NEWS
 assert "NewsSourcesDirectory(" in NEWS and "sourceNamesFor(NewsTickerChannel.NEWS)" in NEWS
+assert ".forNewsSection()" in NEWS
+assert "NewsCategory.ECONOMY" not in NEWS and "NewsCategory.SPORTS" not in NEWS
+assert 'sourceLabel = t("المصدر", "Source", "Kaynak")' in NEWS
+assert 'text = "$sourceLabel: ${lead.sourceName}"' in NEWS
+assert "lead.attributionText" in NEWS
 assert "sourceStrip" not in NEWS
 assert "LauncherDestination.NEWS -> RoyalNewsScreen(language = selectedLanguage)" in HOME
 assert "SPORTS, NEWS, ECONOMY" in HOME
@@ -49,6 +54,9 @@ assert "delay(2 * 60 * 1000L)" in ECONOMY
 assert "NewsTickerChannel.SPORTS" not in ECONOMY
 
 # Shared routing contract: general/political + lifestyle, economy only, sports only.
+assert "forNewsSection()" in REPO
+assert "NewsPriority.NORMAL" in REPO
+assert "sourceName = publisherName" in REPO and "attributionText = attributionText" in REPO
 assert "NewsTickerChannel.NEWS ->" in REPO
 assert "item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE" in REPO
 assert "NewsTickerChannel.ECONOMY ->" in REPO
@@ -60,7 +68,8 @@ assert "IntOffset((boxPx - progress.value * (boxPx + textPx)).roundToInt(), 0)" 
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
 assert "sourceName" not in TICKER, "ticker must not show publisher names"
 assert re.search(r"\bfun\s+List<NewsItem>\.sourceNamesFor\s*\(\s*channel\s*:\s*NewsTickerChannel\s*\)", REPO), "sourceNamesFor must remain a NewsTickerChannel extension on List<NewsItem>"
-assert "Icons.Rounded.Public" in TICKER and "Icons.Rounded.BarChart" in TICKER and "Icons.Rounded.SportsSoccer" in TICKER
+assert '"🌐"' in TICKER and '"🪙"' in TICKER and '"⚽"' in TICKER
+assert "Icons.Rounded.BarChart" not in TICKER and "Icons.Rounded.SportsSoccer" not in TICKER
 assert "appendInlineContent(TICKER_ICON_ID" in TICKER
 assert "distancePx / speedPxPerSecond" in TICKER
 assert "perPublisherCount" in REPO and "count >= 4" in REPO
@@ -72,6 +81,9 @@ assert "sportsTickerIncludesOnlySportsItems" in TICKER_TEST
 assert "newsTickerIncludesPoliticalAndLifestyleButExcludesEconomyAndSports" in TICKER_TEST
 assert "economyTickerIncludesOnlyEconomyItems" in TICKER_TEST
 assert "sourceDirectoryListsDistinctPublishersForItsOwnSectionOnly" in TICKER_TEST
+assert "generalNewsSectionExcludesEconomyAndSports" in TICKER_TEST
+assert "generalTickerKeepsOnlyOrdinaryStoriesAndLeavesUrgentForTheMainCard" in TICKER_TEST
+assert "tickerRemovesDuplicateHeadlinesFromDifferentPublishers" in TICKER_TEST
 assert "RoyalNewsTicker(" in SPORTS and "channel = NewsTickerChannel.SPORTS" in SPORTS
 assert "NewsSourcesDirectory(" in SPORTS and "sourceNamesFor(NewsTickerChannel.SPORTS)" in SPORTS
 assert "NewsRepository.loadCategoryFeed(" in SPORTS
@@ -143,5 +155,5 @@ for field in ("image_rights_status", "image_reuse_allowed", "image_attribution",
 assert "security_invoker = true" in hero_sql
 assert "revoke all privileges" in permissions.read_text(encoding="utf-8").lower()
 
-print("Verified isolated news/economy/sports ticker routing, unified 72dp/s ticker motion, logo-matched separators, publisher diversity, GDELT Arabic metadata ingestion, normalized Supabase reads, source rights, and 10-second image rotation.")
+print("Verified exclusive general/economy/sports routing, ordinary-only general ticker headlines, no duplicate ticker headlines, source attribution fields, globe/coin/football separators, unified 72dp/s ticker motion, publisher diversity, GDELT Arabic metadata ingestion, normalized Supabase reads, source rights, and 10-second image rotation.")
 # Guardrail: economic and sports stories must never leak into the general-news ticker.
