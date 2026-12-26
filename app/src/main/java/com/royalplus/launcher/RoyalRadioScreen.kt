@@ -80,9 +80,13 @@ internal data class RoyalRadioStation(
 
 internal val royalRadioStations = listOf(
     RoyalRadioStation("إذاعة دمشق", RoyalRadioGenre.SYRIAN),
-    RoyalRadioStation("إذاعة حلب", RoyalRadioGenre.SYRIAN),
-    RoyalRadioStation("إذاعة الشام", RoyalRadioGenre.SYRIAN),
-    RoyalRadioStation("محطة سورية 2", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("شام إف إم", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("ميلودي إف إم", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("إذاعة سوريانا", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("نينار إف إم", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("صوت دمشق", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("المدينة إف إم", RoyalRadioGenre.SYRIAN),
+    RoyalRadioStation("آرتا إف إم", RoyalRadioGenre.SYRIAN),
     RoyalRadioStation("أخبار عربية 1", RoyalRadioGenre.NEWS_ARABIC),
     RoyalRadioStation("أخبار عربية 2", RoyalRadioGenre.NEWS_ARABIC),
     RoyalRadioStation("عربية 1", RoyalRadioGenre.ARABIC),
