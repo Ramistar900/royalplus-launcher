@@ -10,21 +10,24 @@ class NewsTickerRoutingTest {
         countryCode: String? = null,
         publishedAtMillis: Long = 1_000L,
         sourceName: String = "Source",
-        publisherName: String = sourceName
+        publisherName: String = sourceName,
+        priority: NewsPriority = NewsPriority.NORMAL,
+        url: String = "https://example.org/$title"
     ) = NewsItem(
         title = title,
         summary = "",
         sourceName = sourceName,
         publisherName = publisherName,
-        sourceUrl = "https://example.org/$title",
+        sourceUrl = url,
         category = category,
-        priority = NewsPriority.NORMAL,
+        priority = priority,
         imageUrl = null,
         imageCredit = "",
         imageAllowed = false,
         countryCode = countryCode,
         publishedAtMillis = publishedAtMillis,
-        expiresAtMillis = 10_000L
+        expiresAtMillis = 10_000L,
+        attributionText = "Legal notice for $sourceName"
     )
 
     @Test
@@ -38,6 +41,50 @@ class NewsTickerRoutingTest {
 
         assertEquals(
             listOf("political", "lifestyle"),
+            items.forTicker(NewsTickerChannel.NEWS).map { it.title }
+        )
+    }
+
+    @Test
+    fun generalNewsSectionExcludesEconomyAndSports() {
+        val items = listOf(
+            item("news", NewsCategory.NEWS),
+            item("lifestyle", NewsCategory.LIFESTYLE),
+            item("economy", NewsCategory.ECONOMY),
+            item("sports", NewsCategory.SPORTS)
+        )
+
+        assertEquals(
+            listOf("news", "lifestyle"),
+            items.forNewsSection().map { it.title }
+        )
+    }
+
+    @Test
+    fun generalTickerKeepsOnlyOrdinaryStoriesAndLeavesUrgentForTheMainCard() {
+        val items = listOf(
+            item("ordinary", NewsCategory.NEWS),
+            item("urgent", NewsCategory.NEWS, priority = NewsPriority.URGENT),
+            item("now", NewsCategory.LIFESTYLE, priority = NewsPriority.NOW),
+            item("economy", NewsCategory.ECONOMY)
+        )
+
+        assertEquals(
+            listOf("ordinary"),
+            items.forTicker(NewsTickerChannel.NEWS).map { it.title }
+        )
+    }
+
+    @Test
+    fun tickerRemovesDuplicateHeadlinesFromDifferentPublishers() {
+        val items = listOf(
+            item("same headline", NewsCategory.NEWS, publisherName = "Publisher A", url = "https://a.example/story"),
+            item("same headline", NewsCategory.NEWS, publisherName = "Publisher B", url = "https://b.example/story"),
+            item("different headline", NewsCategory.NEWS, url = "https://a.example/other")
+        )
+
+        assertEquals(
+            listOf("same headline", "different headline"),
             items.forTicker(NewsTickerChannel.NEWS).map { it.title }
         )
     }
