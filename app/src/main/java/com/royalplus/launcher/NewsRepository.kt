@@ -250,7 +250,13 @@ private fun List<NewsItem>.distinctNewsStories(): List<NewsItem> {
     return filter { item ->
         val urlKey = item.sourceUrl.trim().lowercase(Locale.ROOT)
         val titleKey = item.title.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
-        seenUrls.add(urlKey) && seenTitles.add(titleKey)
+        if (urlKey in seenUrls || titleKey in seenTitles) {
+            false
+        } else {
+            seenUrls += urlKey
+            seenTitles += titleKey
+            true
+        }
     }
 }
 
