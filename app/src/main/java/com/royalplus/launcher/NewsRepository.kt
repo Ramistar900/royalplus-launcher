@@ -52,7 +52,9 @@ internal data class NewsItem(
     val imageAllowed: Boolean,
     val countryCode: String?,
     val publishedAtMillis: Long,
-    val expiresAtMillis: Long
+    val expiresAtMillis: Long,
+    /** Source-required copyright/republication notice, separate from the publisher name. */
+    val attributionText: String = ""
 )
 
 internal data class NewsFeed(val items: List<NewsItem>, val isSample: Boolean)
@@ -163,12 +165,12 @@ internal object NewsRepository {
             val row = array.optJSONObject(i) ?: continue
             val sourceUrl = row.optString("canonical_url")
             val title = row.optString("title").trim()
-            val sourceName = row.optString("attribution_text").trim().ifEmpty { row.optString("provider_name").trim() }
-            val publisherName = row.optString("provider_name").trim().ifEmpty { sourceName }
+            val publisherName = row.optString("provider_name").trim()
+            val attributionText = row.optString("attribution_text").trim()
             val category = NewsCategory.fromKey(row.optString("category")) ?: continue
             val publishedAt = parseTimestamp(row.optString("published_at"))
             val expiresAt = parseTimestamp(row.optString("expires_at"))
-            if (!sourceUrl.startsWith("https://") || title.isEmpty() || sourceName.isEmpty()) continue
+            if (!sourceUrl.startsWith("https://") || title.isEmpty() || publisherName.isEmpty()) continue
             if (publishedAt <= 0L || expiresAt <= 0L) continue
 
             val imageRights = row.optString("image_rights_status")
@@ -180,7 +182,7 @@ internal object NewsRepository {
             items += NewsItem(
                 title = title,
                 summary = row.optString("summary").trim(),
-                sourceName = sourceName,
+                sourceName = publisherName,
                 publisherName = publisherName,
                 sourceUrl = sourceUrl,
                 category = category,
@@ -190,7 +192,8 @@ internal object NewsRepository {
                 imageAllowed = imageUrl != null,
                 countryCode = row.optString("country_code").trim().takeIf { it.isNotEmpty() && it != "null" },
                 publishedAtMillis = publishedAt,
-                expiresAtMillis = expiresAt
+                expiresAtMillis = expiresAt,
+                attributionText = attributionText
             )
         }
         return items
@@ -230,20 +233,35 @@ internal enum class NewsTickerChannel {
     SPORTS
 }
 
+private fun NewsItem.belongsTo(channel: NewsTickerChannel): Boolean = when (channel) {
+    NewsTickerChannel.NEWS -> category == NewsCategory.NEWS || category == NewsCategory.LIFESTYLE
+    NewsTickerChannel.ECONOMY -> category == NewsCategory.ECONOMY
+    NewsTickerChannel.SPORTS -> category == NewsCategory.SPORTS
+}
+
+/** The general-news destination owns only general/lifestyle stories, never economy or sports. */
+internal fun List<NewsItem>.forNewsSection(): List<NewsItem> =
+    filter { it.category == NewsCategory.NEWS || it.category == NewsCategory.LIFESTYLE }
+        .distinctNewsStories()
+
+private fun List<NewsItem>.distinctNewsStories(): List<NewsItem> {
+    val seenUrls = HashSet<String>()
+    val seenTitles = HashSet<String>()
+    return filter { item ->
+        val urlKey = item.sourceUrl.trim().lowercase(Locale.ROOT)
+        val titleKey = item.title.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+        seenUrls.add(urlKey) && seenTitles.add(titleKey)
+    }
+}
+
 internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem> {
     val geographicallySorted = filter { item ->
-        when (channel) {
-            NewsTickerChannel.NEWS ->
-                item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE
-            NewsTickerChannel.ECONOMY ->
-                item.category == NewsCategory.ECONOMY
-            NewsTickerChannel.SPORTS ->
-                item.category == NewsCategory.SPORTS
-        }
+        item.belongsTo(channel) &&
+            (channel != NewsTickerChannel.NEWS || item.priority == NewsPriority.NORMAL)
     }.sortedWith(
         compareBy<NewsItem> { tickerCountryPriority(it.countryCode) }
             .thenByDescending { it.publishedAtMillis }
-    )
+    ).distinctNewsStories()
 
     // Prevent a high-volume publisher from filling the entire ticker.
     val perPublisherCount = mutableMapOf<String, Int>()
@@ -261,13 +279,8 @@ internal fun List<NewsItem>.forTicker(channel: NewsTickerChannel): List<NewsItem
 
 /** Publisher names for the directory above each section; never used inside the ticker. */
 internal fun List<NewsItem>.sourceNamesFor(channel: NewsTickerChannel): List<String> =
-    filter { item ->
-        when (channel) {
-            NewsTickerChannel.NEWS -> item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE
-            NewsTickerChannel.ECONOMY -> item.category == NewsCategory.ECONOMY
-            NewsTickerChannel.SPORTS -> item.category == NewsCategory.SPORTS
-        }
-    }.map { it.publisherName.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    filter { it.belongsTo(channel) }
+        .map { it.publisherName.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
 
 private fun tickerCountryPriority(countryCode: String?): Int = when (countryCode?.uppercase(Locale.ROOT)) {
     "SY" -> 0
