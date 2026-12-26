@@ -179,7 +179,7 @@ private fun android.content.Context.findRoyalActivity(): Activity? {
 }
 
 private enum class LauncherDestination {
-    HOME, APPS, MANAGE_APPS, MUSLIM, CALENDAR, SCREEN_CAST, SINJAR_TV, SPORTS, NEWS, ECONOMY, GALLERY, SONGS, FILES, FAVORITES, SHORTCUTS, MORE
+    HOME, APPS, MANAGE_APPS, MUSLIM, CALENDAR, SCREEN_CAST, SINJAR_TV, SPORTS, NEWS, ECONOMY, GALLERY, SONGS, FILES, FAVORITES, SHORTCUTS, RADIO, MORE
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -959,6 +959,7 @@ internal fun RoyalHomeScreen(
                                     LauncherDestination.SPORTS -> RoyalSportsScreen(language = selectedLanguage)
                                     LauncherDestination.NEWS -> RoyalNewsScreen(language = selectedLanguage)
                                     LauncherDestination.ECONOMY -> RoyalEconomyScreen(language = selectedLanguage)
+                                    LauncherDestination.RADIO -> RoyalRadioScreen(language = selectedLanguage)
                                     LauncherDestination.GALLERY -> RoyalGalleryScreen()
                                     LauncherDestination.FILES -> RoyalFileManagerScreen(language = selectedLanguage)
                                     LauncherDestination.SONGS -> RoyalSongsScreen()
@@ -2820,7 +2821,7 @@ private fun RoyalSidePanel(
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
     val compactPhone = adaptiveProfile.isPhone && adaptiveProfile.widthClass == RoyalWindowWidthClass.COMPACT
     val itemGap = if (compactPhone) 3.dp else 8.dp
-    val sidebarFocusRequesters = remember { List(12) { FocusRequester() } }
+    val sidebarFocusRequesters = remember { List(13) { FocusRequester() } }
     val navigationFocusModifiers = remember(sidebarFocusRequesters) {
         sidebarFocusRequesters.mapIndexed { index, requester ->
             Modifier.focusRequester(requester).focusProperties {
@@ -2830,9 +2831,9 @@ private fun RoyalSidePanel(
         }
     }
     val labels = when (language) {
-        "en" -> listOf("Home", "Apps", "Calendar", "Phone Cast", "Sinjar TV", "Sports", "News", "Economy", "Gallery", "Songs", "Files", "Manage apps")
-        "tr" -> listOf("Ana sayfa", "Uygulamalar", "Takvim", "Telefon yansıtma", "Sinjar TV", "Spor", "Haberler", "Ekonomi", "Galeri", "Şarkılar", "Dosyalar", "Uygulamaları yönet")
-        else -> listOf("الرئيسية", "التطبيقات", "التقويم الميلادي", "بث شاشة الهاتف", "سنجار TV", "الرياضة", "الأخبار", "الاقتصاد", "المعرض", "الأغاني", "الملفات", "إدارة التطبيقات")
+        "en" -> listOf("Home", "Apps", "Calendar", "Phone Cast", "Sinjar TV", "Sports", "News", "Economy", "Gallery", "Songs", "Files", "Radio", "Manage apps")
+        "tr" -> listOf("Ana sayfa", "Uygulamalar", "Takvim", "Telefon yansıtma", "Sinjar TV", "Spor", "Haberler", "Ekonomi", "Galeri", "Şarkılar", "Dosyalar", "Radyo", "Uygulamaları yönet")
+        else -> listOf("الرئيسية", "التطبيقات", "التقويم الميلادي", "بث شاشة الهاتف", "سنجار TV", "الرياضة", "الأخبار", "الاقتصاد", "المعرض", "الأغاني", "الملفات", "الراديو", "إدارة التطبيقات")
     }
     val shape = RoundedCornerShape(19.dp)
     val panelBrush = if (RoyalColors.isLightTheme) {
@@ -2904,8 +2905,13 @@ private fun RoyalSidePanel(
         Spacer(Modifier.height(itemGap))
         Spacer(Modifier.height(if (compactPhone) 8.dp else 14.dp))
         SidebarNavItem(
-            labels[11], Icons.Rounded.Apps, selectedDestination == LauncherDestination.MANAGE_APPS,
-            iconRes = R.drawable.royal_manage_apps_luxe, modifier = navigationFocusModifiers[11]
+            labels[11], null, selectedDestination == LauncherDestination.RADIO,
+            iconRes = R.drawable.royal_radio_icon, modifier = navigationFocusModifiers[11]
+        ) { onNavigate(LauncherDestination.RADIO) }
+        Spacer(Modifier.height(itemGap))
+        SidebarNavItem(
+            labels[12], Icons.Rounded.Apps, selectedDestination == LauncherDestination.MANAGE_APPS,
+            iconRes = R.drawable.royal_manage_apps_luxe, modifier = navigationFocusModifiers[12]
         ) { onNavigate(LauncherDestination.MANAGE_APPS) }
         Spacer(Modifier.height(12.dp))
         GoldDivider(Modifier.fillMaxWidth())

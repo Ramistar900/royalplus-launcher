@@ -28,7 +28,7 @@ assert "private fun EconomyNavGraphic(selected: Boolean, focused: Boolean)" in H
 assert 'rememberInfiniteTransition(label = "economy_nav_line")' in HOME
 assert "economy_data_scan" in HOME
 assert "fontSize = if (compactPhone) 6.sp else 7.sp" in HOME
-assert "List(12) { FocusRequester() }" in HOME
+assert "List(13) { FocusRequester() }" in HOME
 
 # Screen must use actual chart/calendar payloads and never display demo prices.
 assert "CountryEconomyPanel(language = language)" in economy
