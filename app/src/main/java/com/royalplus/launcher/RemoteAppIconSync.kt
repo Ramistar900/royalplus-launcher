@@ -100,7 +100,7 @@ internal object RemoteAppIconSync {
                 }
                 val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 if (System.currentTimeMillis() - preferences.getLong(LAST_PIN_REQUEST_KEY, 0L) < PIN_REQUEST_RETRY_MS) return@launch
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return@launch
                 if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return@launch
 
                 val downloaded = runCatching { downloadLatestIcon() }.getOrNull() ?: return@launch
