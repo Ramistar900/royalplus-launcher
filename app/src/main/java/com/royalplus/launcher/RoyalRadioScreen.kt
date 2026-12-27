@@ -80,14 +80,11 @@ internal data class RoyalRadioStation(
 )
 
 internal val royalRadioStations = listOf(
-    RoyalRadioStation("إذاعة دمشق (Radio Damascus)", RoyalRadioGenre.SYRIAN),
     RoyalRadioStation("شام إف إم (Sham FM)", RoyalRadioGenre.SYRIAN, "http://grtvstream.com:8000/;"),
     RoyalRadioStation("نينار إف إم (Ninar FM)", RoyalRadioGenre.SYRIAN, "http://grtvstream.com:8010/;"),
     RoyalRadioStation("ميلودي إف إم (Melody FM)", RoyalRadioGenre.SYRIAN, "http://grtvstream.com:8020/;"),
     RoyalRadioStation("المدينة إف إم (Al Madina FM)", RoyalRadioGenre.SYRIAN, "http://grtvstream.com:8030/;"),
     RoyalRadioStation("آرتا إف إم (Arta FM)", RoyalRadioGenre.SYRIAN, "https://edge.mixlr.com/channel/qtgru"),
-    RoyalRadioStation("سوريانا إف إم (Suryana FM)", RoyalRadioGenre.SYRIAN),
-    RoyalRadioStation("صوت دمشق (Sawt Dimashq)", RoyalRadioGenre.SYRIAN),
     RoyalRadioStation("إذاعة الجزيرة (Al Jazeera)", RoyalRadioGenre.NEWS_ARABIC, "https://live-hls-audio-web-aja.getaj.net/AJA/index.m3u8"),
     RoyalRadioStation("سكاي نيوز عربية (Sky News Arabia)", RoyalRadioGenre.NEWS_ARABIC, "https://radio.skynewsarabia.com/stream/radio/sna"),
     RoyalRadioStation("العربية FM (Al Arabiya FM)", RoyalRadioGenre.NEWS_ARABIC, "https://fm.alarabiya.net/fm/alarabiya/index.m3u8"),
