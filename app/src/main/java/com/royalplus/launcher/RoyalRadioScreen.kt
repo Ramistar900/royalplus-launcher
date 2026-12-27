@@ -98,7 +98,7 @@ internal val royalRadioStations = listOf(
     RoyalRadioStation("إذاعة الشرق الأوسط (Middle East Radio)", RoyalRadioGenre.ARABIC, "http://n0e.radiojar.com/4wqre23fytzuv"),
     RoyalRadioStation("إذاعة روتانا FM (Rotana FM)", RoyalRadioGenre.ARABIC, "https://curiosity.shoutca.st/stream"),
     RoyalRadioStation("إذاعة صوت الغد (Sawt El Ghad)", RoyalRadioGenre.ARABIC, "http://l3.itworkscdn.net/itwaudio/9030/stream"),
-    RoyalRadioStation("نجوم إف إم (Nogoum FM)", RoyalRadioGenre.MUSIC_ARABIC),
+    RoyalRadioStation("نجوم إف إم (Nogoum FM)", RoyalRadioGenre.MUSIC_ARABIC, "https://audio.nrpstream.com/listen/nogoumfm/radio.mp3"),
     RoyalRadioStation("رحاب إف إم (Rehab FM)", RoyalRadioGenre.MUSIC_ARABIC, "http://209.239.114.182:8000/;stream.mp3"),
     RoyalRadioStation("Power FM", RoyalRadioGenre.MUSIC_TURKISH, "https://listen.powerapp.com.tr/powerfm/mpeg/icecast.audio"),
     RoyalRadioStation("PowerTürk", RoyalRadioGenre.MUSIC_TURKISH, "https://listen.powerapp.com.tr/powerturk/mpeg/icecast.audio"),
