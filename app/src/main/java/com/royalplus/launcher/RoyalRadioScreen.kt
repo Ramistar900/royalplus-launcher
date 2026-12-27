@@ -231,6 +231,10 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
                         nowTitle = metadata.title?.toString().orEmpty()
                     }
                 })
+                // Restore what is already playing when the screen reopens.
+                isPlaying = built.isPlaying
+                nowTitle = built.mediaMetadata.title?.toString().orEmpty()
+                selectedStation = royalRadioStations.firstOrNull { it.name == nowTitle }
                 controller = built
             }
         }, ContextCompat.getMainExecutor(context))
