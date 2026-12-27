@@ -91,14 +91,19 @@ internal val royalRadioStations = listOf(
     RoyalRadioStation("أخبار عربية 2", RoyalRadioGenre.NEWS_ARABIC),
     RoyalRadioStation("عربية 1", RoyalRadioGenre.ARABIC),
     RoyalRadioStation("عربية 2", RoyalRadioGenre.ARABIC),
-    RoyalRadioStation("موسيقى عربية 1", RoyalRadioGenre.MUSIC_ARABIC),
-    RoyalRadioStation("موسيقى عربية 2", RoyalRadioGenre.MUSIC_ARABIC),
-    RoyalRadioStation("موسيقى أجنبية 1", RoyalRadioGenre.MUSIC_FOREIGN),
-    RoyalRadioStation("موسيقى أجنبية 2", RoyalRadioGenre.MUSIC_FOREIGN),
-    RoyalRadioStation("موسيقى تركية 1", RoyalRadioGenre.MUSIC_TURKISH),
-    RoyalRadioStation("موسيقى أوروبية 1", RoyalRadioGenre.MUSIC_EUROPEAN),
-    RoyalRadioStation("القرآن الكريم - مكة", RoyalRadioGenre.QURAN),
-    RoyalRadioStation("القرآن الكريم - القاهرة", RoyalRadioGenre.QURAN)
+    RoyalRadioStation("نجوم إف إم (Nogoum FM)", RoyalRadioGenre.MUSIC_ARABIC, "https://nrpstream.com"),
+    RoyalRadioStation("رحاب إف إم (Rehab FM)", RoyalRadioGenre.MUSIC_ARABIC, "http://209.239.114.182:8000/;stream.mp3"),
+    RoyalRadioStation("كـرال بوب (Kral Pop)", RoyalRadioGenre.MUSIC_TURKISH, "https://radyotvonline.net"),
+    RoyalRadioStation("باور ترك (Power Türk)", RoyalRadioGenre.MUSIC_TURKISH, "https://powerapp.com.tr"),
+    RoyalRadioStation("سلو ترك (Slow Türk)", RoyalRadioGenre.MUSIC_TURKISH, "https://r3.rocketcdn.com/slowturk/abr/playlist.m3u8"),
+    RoyalRadioStation("تي آر تي إف إم (TRT FM)", RoyalRadioGenre.MUSIC_TURKISH, "https://mediatriple.net"),
+    RoyalRadioStation("كـرال إف إم (Kral FM)", RoyalRadioGenre.MUSIC_TURKISH, "http://46.20.3.204:80/"),
+    RoyalRadioStation("أليم إف إم (Alem FM)", RoyalRadioGenre.MUSIC_TURKISH, "https://turkmedya.radyotvonline.com/turkmedya/alemfm.stream/playlist.m3u8"),
+    RoyalRadioStation("باور إف إم (Power FM)", RoyalRadioGenre.MUSIC_FOREIGN, "http://powerfm.listenpowerapp.com/powerfm/mpeg/icecast.audio"),
+    RoyalRadioStation("راديو فينومين (Radyo Fenomen)", RoyalRadioGenre.MUSIC_EUROPEAN, "http://fenomen.listenfenomen.com/fenomen/128/icecast.audio"),
+    RoyalRadioStation("فيرجن راديو (Virgin Radio)", RoyalRadioGenre.MUSIC_EUROPEAN, "http://19983.live.streamtheworld.com/VIRGIN_RADIO_SC"),
+    RoyalRadioStation("إذاعة القرآن الكريم - القاهرة", RoyalRadioGenre.QURAN, "http://66.45.232.131:9994/;stream.mp3"),
+    RoyalRadioStation("إذاعة تلاوات خاشعة (بث مستمر)", RoyalRadioGenre.QURAN, "https://quran.aymane.xyz/quranicaudio.m3u8")
 )
 
 /** Animated frequency arcs around the radio icon. */
