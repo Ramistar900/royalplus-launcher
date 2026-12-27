@@ -60,7 +60,8 @@ def positive_number(value, label):
 
 def assert_max_age(parsed, max_hours, label):
     age_hours = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds() / 3600
-    assert -1 <= age_hours <= max_hours, f"{label}: stale/future quote ({age_hours:.1f} hours; max {max_hours})"
+    # Same tolerance as parse_time: providers may stamp the next day.
+    assert -24 <= age_hours <= max_hours, f"{label}: stale/future quote ({age_hours:.1f} hours; max {max_hours})"
     return age_hours
 
 
