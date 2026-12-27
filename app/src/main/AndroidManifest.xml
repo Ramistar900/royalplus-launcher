@@ -63,6 +63,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="ROYAL+ Launcher"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
