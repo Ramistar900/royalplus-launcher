@@ -66,6 +66,7 @@ internal enum class RoyalRadioGenre(val arLabel: String, val enLabel: String) {
     NEWS_ARABIC("أخبار عربية", "Arabic news"),
     SYRIAN("سورية", "Syrian"),
     ARABIC("عربية", "Arabic"),
+    CHILLOUT("استرخاء", "Chill"),
     QURAN("القرآن الكريم", "Holy Quran");
 
     fun label(arabic: Boolean) = if (arabic) arLabel else enLabel
@@ -115,6 +116,11 @@ internal val royalRadioStations = listOf(
     RoyalRadioStation("كـرال إف إم (Kral FM)", RoyalRadioGenre.MUSIC_TURKISH, "http://46.20.3.204:80/"),
     RoyalRadioStation("راديو فينومين (Radyo Fenomen)", RoyalRadioGenre.MUSIC_EUROPEAN, "http://fenomen.listenfenomen.com/fenomen/128/icecast.audio"),
     RoyalRadioStation("فيرجن راديو (Virgin Radio)", RoyalRadioGenre.MUSIC_EUROPEAN, "http://19983.live.streamtheworld.com/VIRGIN_RADIO_SC"),
+    RoyalRadioStation("Groove Salad (SomaFM)", RoyalRadioGenre.CHILLOUT),
+    RoyalRadioStation("Drone Zone (SomaFM)", RoyalRadioGenre.CHILLOUT),
+    RoyalRadioStation("Lush (SomaFM)", RoyalRadioGenre.CHILLOUT),
+    RoyalRadioStation("Lounge Radio Ibiza", RoyalRadioGenre.CHILLOUT),
+    RoyalRadioStation("Virgin Radio Chilled", RoyalRadioGenre.CHILLOUT),
     RoyalRadioStation("إذاعة القرآن الكريم - القاهرة", RoyalRadioGenre.QURAN, "http://66.45.232.131:9994/;stream.mp3"),
     RoyalRadioStation("إذاعة تلاوات خاشعة (بث مستمر)", RoyalRadioGenre.QURAN, "https://quran.aymane.xyz/quranicaudio.m3u8")
 )
