@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -39,7 +40,8 @@ internal object RemoteAppIconSync {
     private const val PUBLISHABLE_KEY = "sb_publishable_rltTQCQ_SlGkj_eRecMVaQ_gu-Sw_bW"
     private const val PREFS = "remote_app_icon_sync"
     private const val VERSION_KEY = "applied_version"
-    private const val PIN_REQUESTED_KEY = "pin_request_sent"
+    private const val LAST_PIN_REQUEST_KEY = "last_pin_request_ms"
+    private const val PIN_REQUEST_RETRY_MS = 24 * 60 * 60 * 1000L
     private const val MAX_IMAGE_BYTES = 2_000_000
     @Volatile private var foregroundCheckRunning = false
 
@@ -92,12 +94,13 @@ internal object RemoteAppIconSync {
                 }.getOrDefault(false)
                 if (pinned) {
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                        .edit().putBoolean(PIN_REQUESTED_KEY, true).apply()
+                        .edit().putLong(LAST_PIN_REQUEST_KEY, System.currentTimeMillis()).apply()
                     syncIfPinned(context)
                     return@launch
                 }
                 val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                if (preferences.getBoolean(PIN_REQUESTED_KEY, false)) return@launch
+                if (System.currentTimeMillis() - preferences.getLong(LAST_PIN_REQUEST_KEY, 0L) < PIN_REQUEST_RETRY_MS) return@launch
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
                 if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return@launch
 
                 val downloaded = runCatching { downloadLatestIcon() }.getOrNull() ?: return@launch
@@ -112,7 +115,7 @@ internal object RemoteAppIconSync {
                 val accepted = ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
                 if (accepted) {
                     preferences.edit()
-                        .putBoolean(PIN_REQUESTED_KEY, true)
+                        .putLong(LAST_PIN_REQUEST_KEY, System.currentTimeMillis())
                         .putString(VERSION_KEY, downloaded.first)
                         .apply()
                 }
