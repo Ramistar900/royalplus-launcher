@@ -11,6 +11,7 @@ import java.io.File
 class RoyalPlusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        RemoteAppIconSync.initialize(this)
         RoyalInterfaceQualitySettings.load(this)
         RoyalWeatherForecastScheduler.schedule(this)
         SinjarAutomaticIptvSyncScheduler.schedule(this)
