@@ -119,7 +119,16 @@ internal val royalRadioStations = listOf(
     RoyalRadioStation("Lush (SomaFM)", RoyalRadioGenre.CHILLOUT, "https://ice5.somafm.com/lush-128-mp3"),
     RoyalRadioStation("Lounge Radio Ibiza", RoyalRadioGenre.CHILLOUT, "https://stream.laut.fm/lounge-radio-ibiza"),
     RoyalRadioStation("Virgin Radio Chilled", RoyalRadioGenre.CHILLOUT, "https://radio.virginradio.co.uk/stream-chilled"),
-    RoyalRadioStation("إذاعة القرآن الكريم - القاهرة", RoyalRadioGenre.QURAN, "http://66.45.232.131:9994/;stream.mp3"),
+    RoyalRadioStation("إذاعة القرآن الكريم - القاهرة", RoyalRadioGenre.QURAN, "https://stream.radiojar.com/8s5u5tpdtwzuv"),
+    RoyalRadioStation("إذاعة القرآن الكريم - السعودية", RoyalRadioGenre.QURAN, "https://stream.radiojar.com/0tpy1h0kxtzuv"),
+    RoyalRadioStation("إذاعة الحرم المكي", RoyalRadioGenre.QURAN, "http://r7.tarat.com:8004/stream?type=http&nocache=114"),
+    RoyalRadioStation("الإذاعة العامة - تلاوات منوعة", RoyalRadioGenre.QURAN, "https://qurango.net/radio/tarateel"),
+    RoyalRadioStation("إذاعة آيات السكينة", RoyalRadioGenre.QURAN, "https://qurango.net/radio/sakeenah"),
+    RoyalRadioStation("الشيخ ماهر المعيقلي", RoyalRadioGenre.QURAN, "https://qurango.net/radio/maher"),
+    RoyalRadioStation("الشيخ عبد الباسط عبد الصمد", RoyalRadioGenre.QURAN, "https://qurango.net/radio/abdulbasit_abdulsamad_mojawwad"),
+    RoyalRadioStation("الشيخ ياسر الدوسري", RoyalRadioGenre.QURAN, "https://backup.qurango.net/radio/yasser_aldosari.mp3"),
+    RoyalRadioStation("الشيخ مشاري العفاسي", RoyalRadioGenre.QURAN, "https://backup.qurango.net/radio/mishary_alafasi.mp3"),
+    RoyalRadioStation("القارئ هزاع البلوشي", RoyalRadioGenre.QURAN, "https://backup.qurango.net/radio/hazza"),
     RoyalRadioStation("إذاعة تلاوات خاشعة (بث مستمر)", RoyalRadioGenre.QURAN, "https://quran.aymane.xyz/quranicaudio.m3u8")
 )
 
