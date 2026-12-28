@@ -667,7 +667,7 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
       },
       signal: AbortSignal.timeout(15000),
     }),
-    fetch(`https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=5256&s=${encodeURIComponent(season + "-2027".slice(season.length - 4))}`, {
+    fetch(`https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=5256&s=${encodeURIComponent(Number(season) + "-" + (Number(season) + 1))}`, {
       headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
       signal: AbortSignal.timeout(12000),
     }),
