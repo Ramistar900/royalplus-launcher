@@ -59,7 +59,11 @@ assert "goalsAgainstFromColumn" in backend and "goalsFor - gd" in backend
 assert "const goalsPair = rawGoals.match" in backend and "Number(goalsPair[2])" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
-assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert "async function fetchAfcSyriaStandings" in backend
+assert 'lookuptable.php?l=5256&s=' in backend
+assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
+assert all(field in backend for field in ("intPlayed", "intWin", "intDraw", "intLoss", "intGoalsFor", "intGoalsAgainst", "intGoalDifference", "intPoints"))
+assert 'source: "AFC+TheSportsDB"' in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
@@ -71,7 +75,11 @@ assert "provider-v7" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
-assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert "async function fetchAfcSyriaStandings" in backend
+assert 'lookuptable.php?l=5256&s=' in backend
+assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
+assert all(field in backend for field in ("intPlayed", "intWin", "intDraw", "intLoss", "intGoalsFor", "intGoalsAgainst", "intGoalDifference", "intPoints"))
+assert 'source: "AFC+TheSportsDB"' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
 assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
@@ -83,7 +91,11 @@ assert "provider-v7" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
-assert 'assertSeasonMatchesHtml(html, season, "afc")' in backend
+assert "async function fetchAfcSyriaStandings" in backend
+assert 'lookuptable.php?l=5256&s=' in backend
+assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
+assert all(field in backend for field in ("intPlayed", "intWin", "intDraw", "intLoss", "intGoalsFor", "intGoalsAgainst", "intGoalDifference", "intPoints"))
+assert 'source: "AFC+TheSportsDB"' in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
