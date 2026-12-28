@@ -466,6 +466,78 @@ function normalizedHtmlText(value: string): string {
     .trim();
 }
 
+async function fetchTheSportsDbSyriaStandings(season: string): Promise<Record<string, unknown>> {
+  const requestedSeason = `${season}-${Number(season) + 1}`;
+  const url = new URL("https://www.thesportsdb.com/api/v1/json/123/lookuptable.php");
+  url.searchParams.set("l", "5256");
+  url.searchParams.set("s", requestedSeason);
+  const response = await fetch(url, {
+    headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error(`thesportsdb_standings_http_${response.status}`);
+  const body = await response.json() as Record<string, unknown>;
+  const rawRows = Array.isArray(body.table)
+    ? body.table as Record<string, unknown>[]
+    : Array.isArray(body.tables)
+    ? body.tables as Record<string, unknown>[]
+    : [];
+  if (rawRows.length !== 14) {
+    throw new Error(`thesportsdb_standings_rows_${rawRows.length}_expected_14`);
+  }
+  const rows: Record<string, unknown>[] = rawRows.map((item) => {
+    const rowSeason = String(item.strSeason ?? "");
+    const leagueId = String(item.idLeague ?? "5256");
+    if (leagueId !== "5256" || rowSeason !== requestedSeason) {
+      throw new Error("thesportsdb_standings_season_or_league_mismatch");
+    }
+    const rank = asNumber(item.intRank);
+    const teamName = String(item.strTeam ?? "").trim();
+    const played = asNumber(item.intPlayed);
+    const wins = asNumber(item.intWin);
+    const draws = asNumber(item.intDraw);
+    const losses = asNumber(item.intLoss);
+    const goalsFor = asNumber(item.intGoalsFor);
+    const goalsAgainst = asNumber(item.intGoalsAgainst);
+    const goalsDiff = asNumber(item.intGoalDifference);
+    const points = asNumber(item.intPoints);
+    if (!teamName || ![
+      rank, played, wins, draws, losses, goalsFor, goalsAgainst, goalsDiff, points,
+    ].every((value) => value !== null && Number.isInteger(value))) {
+      throw new Error("thesportsdb_standings_required_stats_missing");
+    }
+    return {
+      rank,
+      team: {
+        id: asNumber(item.idTeam) ?? espnStableTeamId(teamName, teamName),
+        name: teamName,
+        logo: String(item.strBadge ?? ""),
+      },
+      group: "Overall standings",
+      all: {
+        played, win: wins, draw: draws, lose: losses,
+        goals: { for: goalsFor, against: goalsAgainst },
+      },
+      goalsDiff,
+      points,
+      description: "",
+    };
+  });
+  return {
+    response: [{
+      league: {
+        id: 425,
+        name: "Syrian Premier League",
+        country: "Syria",
+        logo: "",
+        season: Number(season),
+        standings: [rows.sort((a, b) => Number(a.rank) - Number(b.rank))],
+      },
+    }],
+    source: "TheSportsDB",
+  };
+}
+
 async function fetchOrcaScoreSyriaStandings(season: string): Promise<Record<string, unknown>> {
   const response = await fetch("https://orcascore.com/en/league/syrian-premier-league?tab=standings", {
     headers: {
@@ -1500,7 +1572,7 @@ Deno.serve(async (req: Request) => {
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join("&");
   const cacheKey = resource === "standings"
-    ? `standings:provider-v7:${canonicalQuery}`
+    ? `standings:provider-v8:${canonicalQuery}`
     : resource === "fixtures"
     ? `fixtures:espn-v3:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
@@ -1530,7 +1602,7 @@ Deno.serve(async (req: Request) => {
       data: cached.payload,
       cache: { hit: true, stale: false, cached_at: cached.cached_at },
       quota: resource === "standings"
-        ? { source: params.get("league") === "425" ? "SofaScore/OrcaScore/Rotascore/AFC" : "ESPN", cache_hit: true }
+        ? { source: params.get("league") === "425" ? "SofaScore/TheSportsDB/OrcaScore/Rotascore/AFC" : "ESPN", cache_hit: true }
         : resource === "fifa_rankings"
         ? { source: "FIFA", cache_hit: true }
         : { limit: 1000, cache_hit: true },
@@ -1586,6 +1658,7 @@ Deno.serve(async (req: Request) => {
         // Prefer SofaScore's structured standings API. The AFC page parser remains
         // an independent fallback if the JSON provider is temporarily unavailable.
         let sofaScoreError = "not_run";
+        let sportsDbError = "not_run";
         let orcaScoreError = "not_run";
         let rotascoreError = "not_run";
         try {
@@ -1593,22 +1666,27 @@ Deno.serve(async (req: Request) => {
         } catch (error) {
           sofaScoreError = error instanceof Error ? error.message : String(error);
           try {
-            payload = validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore");
+            payload = validateSyrianStandings(await fetchTheSportsDbSyriaStandings(season), season, "TheSportsDB");
           } catch (error) {
-            orcaScoreError = error instanceof Error ? error.message : String(error);
+            sportsDbError = error instanceof Error ? error.message : String(error);
             try {
-              payload = validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore");
+              payload = validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore");
             } catch (error) {
-              rotascoreError = error instanceof Error ? error.message : String(error);
+              orcaScoreError = error instanceof Error ? error.message : String(error);
               try {
-                payload = validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC");
-              } catch (afcError) {
-                const afcErrorMessage = afcError instanceof Error ? afcError.message : String(afcError);
-                console.error("[royalplus-sports] Syrian standings providers failed", JSON.stringify({
-                  league: leagueId, season, sofaScore: sofaScoreError,
-                  orcaScore: orcaScoreError, rotascore: rotascoreError, afc: afcErrorMessage,
-                }));
-                throw new Error("standings_all_providers_failed");
+                payload = validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore");
+              } catch (error) {
+                rotascoreError = error instanceof Error ? error.message : String(error);
+                try {
+                  payload = validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC");
+                } catch (afcError) {
+                  const afcErrorMessage = afcError instanceof Error ? afcError.message : String(afcError);
+                  console.error("[royalplus-sports] Syrian standings providers failed", JSON.stringify({
+                    league: leagueId, season, sofaScore: sofaScoreError, theSportsDB: sportsDbError,
+                    orcaScore: orcaScoreError, rotascore: rotascoreError, afc: afcErrorMessage,
+                  }));
+                  throw new Error("standings_all_providers_failed");
+                }
               }
             }
           }
@@ -1639,7 +1717,7 @@ Deno.serve(async (req: Request) => {
       quota: resource === "fifa_rankings"
         ? { source: "FIFA", cache_ttl_seconds: ttlSeconds }
         : resource === "standings"
-        ? { source: params.get("league") === "425" ? "SofaScore/AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
+        ? { source: params.get("league") === "425" ? "SofaScore/TheSportsDB/AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
         : {
           source: "ESPN+TheSportsDB",
           limit: 1000,
