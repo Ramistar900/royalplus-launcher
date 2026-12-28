@@ -678,8 +678,8 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
   if (!/syrian football association|syrian premier league/i.test(pageText)) {
     throw new Error("afc_competition_identity_unverified");
   }
-  const hasCompactTable = /<t[dh][^>]*>\s*MP\s*<\/t[dh]/i.test(html) &&
-    /<t[dh][^>]*>\s*GD\s*<\/t[dh]/i.test(html);
+  const hasCompactTable = /<t[dh][^>]*>\s*MP\s*<\/t[dh]>/i.test(html) &&
+    /<t[dh][^>]*>\s*GD\s*<\/t[dh]>/i.test(html);
   if (!hasCompactTable) throw new Error("afc_table_not_found");
 
   if (!tableResponse.ok) throw new Error(`afc_stats_table_http_${tableResponse.status}`);
