@@ -58,11 +58,11 @@ assert "forNewsSection()" in REPO
 assert "NewsPriority.NORMAL" in REPO
 assert "sourceName = publisherName" in REPO and "attributionText = attributionText" in REPO
 assert "NewsTickerChannel.NEWS ->" in REPO
-assert "item.category == NewsCategory.NEWS || item.category == NewsCategory.LIFESTYLE" in REPO
+assert "category == NewsCategory.NEWS || category == NewsCategory.LIFESTYLE" in REPO
 assert "NewsTickerChannel.ECONOMY ->" in REPO
-assert "item.category == NewsCategory.ECONOMY" in REPO
+assert "NewsTickerChannel.ECONOMY -> category == NewsCategory.ECONOMY" in REPO
 assert "NewsTickerChannel.SPORTS ->" in REPO
-assert "item.category == NewsCategory.SPORTS" in REPO
+assert "NewsTickerChannel.SPORTS -> category == NewsCategory.SPORTS" in REPO
 assert "TICKER_SPEED_DP_PER_SECOND = 72f" in TICKER
 assert "IntOffset((boxPx - progress.value * (boxPx + textPx)).roundToInt(), 0)" in TICKER
 assert "RoyalNewsTicker" in TICKER and "forTicker(channel)" in TICKER
