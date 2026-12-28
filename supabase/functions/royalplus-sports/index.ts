@@ -655,11 +655,10 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
 }
 
 async function fetchAfcSyriaStandings(season: string): Promise<Record<string, unknown>> {
-  // AFC confirms the competition and exposes current MP/GD/points, but its public
-  // page does not publish a season label or the W/D/L/GF/GA fields. TheSportsDB's
-  // season-scoped table supplies those missing statistics; never fill them with
-  // fabricated zeros.
-  const [pageResponse, tableResponse] = await Promise.all([
+  // AFC publishes a reliable compact 14-team table (MP/GD/points), but no
+  // W/D/L/GF/GA. ScoreMondo publishes the complete season table. Cross-check
+  // both sources before accepting the enriched rows; never synthesize stats.
+  const [afcResponse, scoreMondoResponse] = await Promise.all([
     fetch("https://www.the-afc.com/en/livescores/asian_leagues/association/MA37", {
       headers: {
         "Accept": "text/html,application/xhtml+xml",
@@ -667,85 +666,195 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
       },
       signal: AbortSignal.timeout(15000),
     }),
-    fetch(`https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=5256&s=${encodeURIComponent(Number(season) + "-" + (Number(season) + 1))}`, {
-      headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
-      signal: AbortSignal.timeout(12000),
+    fetch("https://scoremondo.com/en/competition/syria-premier-league-4696/standings", {
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "Mozilla/5.0 (compatible; ROYALPlusSports/1.0)",
+      },
+      signal: AbortSignal.timeout(15000),
     }),
   ]);
-  if (!pageResponse.ok) throw new Error(`afc_page_http_${pageResponse.status}`);
-  const html = await pageResponse.text();
-  const pageText = normalizedHtmlText(html);
-  if (!/syrian football association|syrian premier league/i.test(pageText)) {
+  if (!afcResponse.ok) throw new Error("afc_page_http_" + afcResponse.status);
+  if (!scoreMondoResponse.ok) throw new Error("scoremondo_page_http_" + scoreMondoResponse.status);
+
+  const afcHtml = await afcResponse.text();
+  const scoreMondoHtml = await scoreMondoResponse.text();
+  const afcText = normalizedHtmlText(afcHtml);
+  if (!/syrian football association/i.test(afcText) ||
+      !/syrian premier league/i.test(afcText)) {
     throw new Error("afc_competition_identity_unverified");
   }
-  const hasCompactTable = /<t[dh][^>]*>\s*MP\s*<\/t[dh]>/i.test(html) &&
-    /<t[dh][^>]*>\s*GD\s*<\/t[dh]>/i.test(html);
-  if (!hasCompactTable) throw new Error("afc_table_not_found");
 
-  if (!tableResponse.ok) throw new Error(`afc_stats_table_http_${tableResponse.status}`);
-  const tableBody = await tableResponse.json() as Record<string, unknown>;
-  const providerRows = Array.isArray(tableBody.table)
-    ? tableBody.table as Record<string, unknown>[]
-    : [];
-  if (providerRows.length !== 14) {
-    throw new Error("afc_stats_table_expected_14_teams_got_" + providerRows.length);
+  const seasonHeadings = [
+    ...scoreMondoHtml.matchAll(/<(title|h1|h2|h3)\b[^>]*>([\s\S]*?)<\/\1>/gi),
+  ].map((match) => normalizedHtmlText(match[2]));
+  if (!seasonHeadings.some((heading) =>
+    /syria|syrian|premier league/i.test(heading) &&
+    [...heading.matchAll(/(?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2}/g)]
+      .some((match) => seasonStartYear(match[0]) === Number(season))
+  )) {
+    throw new Error("scoremondo_season_unverified_" + season);
   }
 
-  const rows: Record<string, unknown>[] = providerRows.map((row) => {
-    const seasonLabel = String(row.strSeason ?? "");
-    if (seasonStartYear(seasonLabel) !== Number(season)) {
-      throw new Error("afc_stats_table_wrong_season");
-    }
-    const teamName = String(row.strTeam ?? "").trim();
-    const rank = asNumber(row.intRank);
-    const played = asNumber(row.intPlayed);
-    const wins = asNumber(row.intWin);
-    const draws = asNumber(row.intDraw);
-    const losses = asNumber(row.intLoss);
-    const goalsFor = asNumber(row.intGoalsFor);
-    const goalsAgainst = asNumber(row.intGoalsAgainst);
-    const goalsDiff = asNumber(row.intGoalDifference);
-    const points = asNumber(row.intPoints);
-    if (
-      !teamName || rank === null || played === null || wins === null ||
-      draws === null || losses === null || goalsFor === null ||
-      goalsAgainst === null || goalsDiff === null || points === null
-    ) {
-      throw new Error("afc_stats_table_incomplete_row");
-    }
+  const normalizeTeam = (value: string): string => value.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+  const canonicalTeam = (value: string): string => {
+    const key = normalizeTeam(value).replace(/^(the)/, "").replace(/(sc|club)$/, "");
+    const aliases: Record<string, string> = {
+      alkarama: "karamah",
+      alkaramah: "karamah",
+      alittihad: "ittihad",
+      alittihadaleppo: "ittihad",
+      homsalfidaa: "homsalfidaa",
+      alhorriya: "horriya",
+      alhorriyaaleppo: "horriya",
+      hurriya: "horriya",
+      alshorta: "shorta",
+      alshortadamascus: "shorta",
+      hutteen: "hutteen",
+      hottin: "hutteen",
+      altaliya: "taliya",
+      taliya: "taliya",
+      aljaish: "jaish",
+      aljaishdamascus: "jaish",
+      alnawair: "nawair",
+      alnwair: "nawair",
+      tishreen: "tishreen",
+      qamishli: "qamishli",
+      alwahda: "wahda",
+      alwahdadamascus: "wahda",
+      alahli: "ahlidamascus",
+      damascusahli: "ahlidamascus",
+      damascusalahlidamascus: "ahlidamascus",
+      alfotuwa: "foutoua",
+      foutoua: "foutoua",
+    };
+    return aliases[key] ?? key;
+  };
+  const rowsFromTable = (tableHtml: string) =>
+    [...tableHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((row) =>
+      [...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+        .map((cell) => normalizedHtmlText(cell[1]))
+    );
+
+  const afcTable = [...afcHtml.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)]
+    .map((match) => rowsFromTable(match[1]))
+    .find((table) => {
+      const headers = (table[0] ?? []).map((value) => value.trim().toLowerCase());
+      return headers.includes("mp") && headers.includes("gd") &&
+        headers.some((header) => header === "p" || header === "pts");
+    });
+  if (!afcTable) throw new Error("afc_table_not_found");
+  const afcHeader = (afcTable[0] ?? []).map((value) => value.trim().toLowerCase());
+  const afcRankCol = afcHeader.findIndex((value) => value === "name" || value === "team");
+  const afcPlayedCol = afcHeader.indexOf("mp");
+  const afcGdCol = afcHeader.indexOf("gd");
+  const afcPointsCol = afcHeader.includes("p") ? afcHeader.indexOf("p") : afcHeader.indexOf("pts");
+  const afcRows = afcTable.slice(1).map((cells) => {
+    const nameCell = cells[afcRankCol] ?? "";
+    const rankMatch = nameCell.match(/^(\d+)\s*/);
     return {
-      rank,
-      team: {
-        id: asNumber(row.idTeam) ?? espnStableTeamId(teamName, teamName),
-        name: teamName,
-        logo: String(row.strTeamBadge ?? ""),
-      },
+      rank: rankMatch ? Number(rankMatch[1]) : null,
+      team: nameCell.replace(/^\d+\s*/, "").trim(),
+      played: Number(cells[afcPlayedCol]),
+      gd: Number(cells[afcGdCol]),
+      points: Number(cells[afcPointsCol]),
+    };
+  }).filter((row) => row.rank !== null && row.team);
+  if (afcRows.length !== 14) {
+    throw new Error("afc_expected_14_teams_got_" + afcRows.length);
+  }
+
+  const scoreMondoTables = [...scoreMondoHtml.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)]
+    .map((match) => rowsFromTable(match[1]));
+  const scoreMondoTable = scoreMondoTables.find((table) => {
+    const headers = (table[0] ?? []).map((value) => value.trim().toLowerCase());
+    return headers.includes("#") && headers.includes("team") &&
+      headers.includes("p") && headers.includes("w") &&
+      headers.includes("d") && headers.includes("l") &&
+      headers.includes("goals") && headers.includes("gd") &&
+      (headers.includes("pts") || headers.includes("points"));
+  });
+  if (!scoreMondoTable) throw new Error("scoremondo_table_not_found");
+  const headers = (scoreMondoTable[0] ?? []).map((value) => value.trim().toLowerCase());
+  const col = (name: string) => headers.indexOf(name);
+  const goalsColumn = col("goals");
+  const fullRows = scoreMondoTable.slice(1).map((cells) => {
+    const goalsPair = String(cells[goalsColumn] ?? "").match(/^(\d+)\s*[:\-–]\s*(\d+)$/);
+    const value = (name: string) => Number(cells[col(name)]);
+    return {
+      rank: value("#"),
+      team: String(cells[col("team")] ?? "").trim(),
+      played: value("p"),
+      wins: value("w"),
+      draws: value("d"),
+      losses: value("l"),
+      goalsFor: goalsPair ? Number(goalsPair[1]) : Number.NaN,
+      goalsAgainst: goalsPair ? Number(goalsPair[2]) : Number.NaN,
+      goalsDiff: value("gd"),
+      points: value(headers.includes("pts") ? "pts" : "points"),
+    };
+  }).filter((row) => row.team);
+  if (fullRows.length !== 14) {
+    throw new Error("scoremondo_expected_14_teams_got_" + fullRows.length);
+  }
+
+  const afcByRank = new Map(afcRows.map((row) => [row.rank, row]));
+  const fullRanks = new Set<number>();
+  const fullTeams = new Set<string>();
+  const rows: Record<string, unknown>[] = fullRows.map((row) => {
+    const afc = afcByRank.get(row.rank);
+    const canonical = canonicalTeam(row.team);
+    if (!afc || !canonical || canonicalTeam(afc.team) !== canonical) {
+      throw new Error("afc_scoremondo_team_or_rank_mismatch_" + row.rank);
+    }
+    if (
+      ![row.rank, row.played, row.wins, row.draws, row.losses,
+        row.goalsFor, row.goalsAgainst, row.goalsDiff, row.points].every(Number.isInteger) ||
+      row.rank < 1 || row.rank > 14 || row.played !== row.wins + row.draws + row.losses ||
+      row.goalsDiff !== row.goalsFor - row.goalsAgainst ||
+      row.played !== afc.played || row.goalsDiff !== afc.gd || row.points !== afc.points
+    ) {
+      throw new Error("afc_scoremondo_stats_mismatch_" + row.rank);
+    }
+    if (fullRanks.has(row.rank) || fullTeams.has(canonical)) {
+      throw new Error("scoremondo_duplicate_row");
+    }
+    fullRanks.add(row.rank);
+    fullTeams.add(canonical);
+    return {
+      rank: row.rank,
+      team: { id: espnStableTeamId(row.team, row.team), name: row.team, logo: "" },
       group: "Overall standings",
       all: {
-        played,
-        win: wins,
-        draw: draws,
-        lose: losses,
-        goals: { for: goalsFor, against: goalsAgainst },
+        played: row.played,
+        win: row.wins,
+        draw: row.draws,
+        lose: row.losses,
+        goals: { for: row.goalsFor, against: row.goalsAgainst },
       },
-      goalsDiff,
-      points,
-      description: String(row.strDescription ?? ""),
+      goalsDiff: row.goalsDiff,
+      points: row.points,
+      description: "",
     };
   });
-
+  if (fullRanks.size !== 14 || fullTeams.size !== 14) {
+    throw new Error("scoremondo_table_integrity_failed");
+  }
   return {
     response: [{
       league: {
         id: 425,
         name: "Syrian Premier League",
         country: "Syria",
-        logo: "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png",
+        logo: "",
         season: Number(season),
         standings: [rows.sort((left, right) => Number(left.rank) - Number(right.rank))],
       },
     }],
-    source: "AFC+TheSportsDB",
+    source: "AFC+ScoreMondo",
   };
 }
 
