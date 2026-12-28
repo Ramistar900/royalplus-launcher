@@ -60,10 +60,10 @@ assert "const goalsPair = rawGoals.match" in backend and "Number(goalsPair[2])" 
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert "async function fetchAfcSyriaStandings" in backend
-assert 'lookuptable.php?l=5256&s=' in backend
+assert '"https://scoremondo.com/en/competition/syria-premier-league-4696/standings"' in backend
 assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
-assert all(field in backend for field in ("intPlayed", "intWin", "intDraw", "intLoss", "intGoalsFor", "intGoalsAgainst", "intGoalDifference", "intPoints"))
-assert 'source: "AFC+TheSportsDB"' in backend
+assert "scoreMondoHtml.matchAll" in backend and "afcByRank" in backend
+assert 'source: "AFC+ScoreMondo"' in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
@@ -76,10 +76,10 @@ assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert "async function fetchAfcSyriaStandings" in backend
-assert 'lookuptable.php?l=5256&s=' in backend
+assert '"https://scoremondo.com/en/competition/syria-premier-league-4696/standings"' in backend
 assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
-assert all(field in backend for field in ("intPlayed", "intWin", "intDraw", "intLoss", "intGoalsFor", "intGoalsAgainst", "intGoalDifference", "intPoints"))
-assert 'source: "AFC+TheSportsDB"' in backend
+assert "scoreMondoHtml.matchAll" in backend and "afcByRank" in backend
+assert 'source: "AFC+ScoreMondo"' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
 assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "AFC")' in backend
@@ -92,10 +92,10 @@ assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert "async function fetchAfcSyriaStandings" in backend
-assert 'lookuptable.php?l=5256&s=' in backend
+assert '"https://scoremondo.com/en/competition/syria-premier-league-4696/standings"' in backend
 assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
-assert all(field in backend for field in ("intPlayed", "intWin", "intDraw", "intLoss", "intGoalsFor", "intGoalsAgainst", "intGoalDifference", "intPoints"))
-assert 'source: "AFC+TheSportsDB"' in backend
+assert "scoreMondoHtml.matchAll" in backend and "afcByRank" in backend
+assert 'source: "AFC+ScoreMondo"' in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
