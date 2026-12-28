@@ -32,6 +32,14 @@ assert 'uniqueTeams.size != 14' in rankings
 assert 'allEntries.sumOf { it.played } <= 0' in rankings
 assert 'allEntries.sumOf { it.points } <= 0' in rankings
 
+# The sports dashboard adapts without squeezing the TV three-column layout onto phones.
+assert "BoxWithConstraints" in sports
+assert "maxWidth < 600.dp" in sports
+assert "maxWidth < 1000.dp" in sports
+assert "Phone: a dedicated vertical list" in sports
+assert "Tablet: two fluid columns" in sports
+assert "TV: retain the original three-column dashboard" in sports
+
 # The only user-facing sports category is football; both match tabs remain.
 assert "LIVE, UPCOMING, FINISHED, RANKINGS" in sports
 assert 'arabic -> "كرة القدم"' in sports
