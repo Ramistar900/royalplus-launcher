@@ -466,53 +466,68 @@ function normalizedHtmlText(value: string): string {
     .trim();
 }
 
-async function fetchTheSportsDbSyriaStandings(season: string): Promise<Record<string, unknown>> {
-  const requestedSeason = `${season}-${Number(season) + 1}`;
-  const url = new URL("https://www.thesportsdb.com/api/v1/json/123/lookuptable.php");
-  url.searchParams.set("l", "5256");
-  url.searchParams.set("s", requestedSeason);
-  const response = await fetch(url, {
-    headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new Error(`thesportsdb_standings_http_${response.status}`);
-  const body = await response.json() as Record<string, unknown>;
-  const rawRows = Array.isArray(body.table)
-    ? body.table as Record<string, unknown>[]
-    : Array.isArray(body.tables)
-    ? body.tables as Record<string, unknown>[]
-    : [];
-  if (rawRows.length !== 14) {
-    throw new Error(`thesportsdb_standings_rows_${rawRows.length}_expected_14`);
+async function fetchScoreMondoSyriaStandings(season: string): Promise<Record<string, unknown>> {
+  // ScoreMondo blocks direct server requests in some regions. Jina Reader relays
+  // the public standings page as Markdown; validate its season identity and all
+  // 14 complete rows before allowing it into the cache.
+  const response = await fetch(
+    "https://r.jina.ai/http://scoremondo.com/en/competition/syria-premier-league-4696/standings",
+    {
+      headers: {
+        "Accept": "text/plain",
+        "User-Agent": "Mozilla/5.0 (compatible; ROYALPlusSports/1.0)",
+        "X-Return-Format": "markdown",
+      },
+      signal: AbortSignal.timeout(18000),
+    },
+  );
+  if (!response.ok) throw new Error("scoremondo_reader_http_" + response.status);
+  const markdown = await response.text();
+  const requestedSeason = `${season}/${Number(season) + 1}`;
+  const seasonIdentity = markdown.match(/Syria\s+Football\s+Season\s+((?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2})/i)?.[1] ??
+    markdown.match(/^#\s+Premier League standings\s+((?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2})/im)?.[1] ??
+    "";
+  if (seasonStartYear(seasonIdentity) !== Number(season)) {
+    throw new Error("scoremondo_reader_season_unverified_" + season);
   }
-  const rows: Record<string, unknown>[] = rawRows.map((item) => {
-    const rowSeason = String(item.strSeason ?? "");
-    const leagueId = String(item.idLeague ?? "5256");
-    if (leagueId !== "5256" || rowSeason !== requestedSeason) {
-      throw new Error("thesportsdb_standings_season_or_league_mismatch");
-    }
-    const rank = asNumber(item.intRank);
-    const teamName = String(item.strTeam ?? "").trim();
-    const played = asNumber(item.intPlayed);
-    const wins = asNumber(item.intWin);
-    const draws = asNumber(item.intDraw);
-    const losses = asNumber(item.intLoss);
-    const goalsFor = asNumber(item.intGoalsFor);
-    const goalsAgainst = asNumber(item.intGoalsAgainst);
-    const goalsDiff = asNumber(item.intGoalDifference);
-    const points = asNumber(item.intPoints);
+  if (!/scoremondo\.com\/en\/competition\/syria-premier-league-4696/i.test(markdown)) {
+    throw new Error("scoremondo_reader_competition_unverified");
+  }
+  const tableLines = markdown.split(/\r?\n/)
+    .filter((line) => /^\|\s*\d+\s*\|/.test(line));
+  if (tableLines.length !== 14) {
+    throw new Error("scoremondo_reader_rows_" + tableLines.length + "_expected_14");
+  }
+  const rows: Record<string, unknown>[] = tableLines.map((line) => {
+    const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
+    const teamCell = cells[1] ?? "";
+    const teamName = teamCell
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/^\[([^\]]+)\]\([^)]*\)$/, "$1")
+      .trim();
+    const goalsPair = String(cells[6] ?? "").match(/^(\d+)\s*[:\-–]\s*(\d+)$/);
+    const number = (value: string) => {
+      const parsed = Number(value.replace(/^\+/, "").replace(/,/g, "").trim());
+      return Number.isInteger(parsed) ? parsed : null;
+    };
+    const rank = number(cells[0] ?? "");
+    const played = number(cells[2] ?? "");
+    const wins = number(cells[3] ?? "");
+    const draws = number(cells[4] ?? "");
+    const losses = number(cells[5] ?? "");
+    const goalsFor = goalsPair ? Number(goalsPair[1]) : null;
+    const goalsAgainst = goalsPair ? Number(goalsPair[2]) : null;
+    const goalsDiff = number(cells[7] ?? "");
+    const points = number(cells[8] ?? "");
     if (!teamName || ![
       rank, played, wins, draws, losses, goalsFor, goalsAgainst, goalsDiff, points,
-    ].every((value) => value !== null && Number.isInteger(value))) {
-      throw new Error("thesportsdb_standings_required_stats_missing");
+    ].every((value) => value !== null)) {
+      throw new Error("scoremondo_reader_row_incomplete");
     }
+    const logo = teamCell.match(/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/)?.[1] ?? "";
     return {
       rank,
-      team: {
-        id: asNumber(item.idTeam) ?? espnStableTeamId(teamName, teamName),
-        name: teamName,
-        logo: String(item.strBadge ?? ""),
-      },
+      team: { id: espnStableTeamId(teamName, teamName), name: teamName, logo },
       group: "Overall standings",
       all: {
         played, win: wins, draw: draws, lose: losses,
@@ -531,10 +546,10 @@ async function fetchTheSportsDbSyriaStandings(season: string): Promise<Record<st
         country: "Syria",
         logo: "",
         season: Number(season),
-        standings: [rows.sort((a, b) => Number(a.rank) - Number(b.rank))],
+        standings: [rows],
       },
     }],
-    source: "TheSportsDB",
+    source: "ScoreMondo",
   };
 }
 
@@ -1572,7 +1587,7 @@ Deno.serve(async (req: Request) => {
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join("&");
   const cacheKey = resource === "standings"
-    ? `standings:provider-v8:${canonicalQuery}`
+    ? `standings:provider-v9:${canonicalQuery}`
     : resource === "fixtures"
     ? `fixtures:espn-v3:${view || "default"}:${canonicalQuery}`
     : `${resource}:${view || "default"}:${canonicalQuery}`;
@@ -1602,7 +1617,7 @@ Deno.serve(async (req: Request) => {
       data: cached.payload,
       cache: { hit: true, stale: false, cached_at: cached.cached_at },
       quota: resource === "standings"
-        ? { source: params.get("league") === "425" ? "SofaScore/TheSportsDB/OrcaScore/Rotascore/AFC" : "ESPN", cache_hit: true }
+        ? { source: params.get("league") === "425" ? "SofaScore/ScoreMondo/OrcaScore/Rotascore/AFC" : "ESPN", cache_hit: true }
         : resource === "fifa_rankings"
         ? { source: "FIFA", cache_hit: true }
         : { limit: 1000, cache_hit: true },
@@ -1658,7 +1673,7 @@ Deno.serve(async (req: Request) => {
         // Prefer SofaScore's structured standings API. The AFC page parser remains
         // an independent fallback if the JSON provider is temporarily unavailable.
         let sofaScoreError = "not_run";
-        let sportsDbError = "not_run";
+        let scoreMondoError = "not_run";
         let orcaScoreError = "not_run";
         let rotascoreError = "not_run";
         try {
@@ -1666,9 +1681,9 @@ Deno.serve(async (req: Request) => {
         } catch (error) {
           sofaScoreError = error instanceof Error ? error.message : String(error);
           try {
-            payload = validateSyrianStandings(await fetchTheSportsDbSyriaStandings(season), season, "TheSportsDB");
+            payload = validateSyrianStandings(await fetchScoreMondoSyriaStandings(season), season, "ScoreMondo");
           } catch (error) {
-            sportsDbError = error instanceof Error ? error.message : String(error);
+            scoreMondoError = error instanceof Error ? error.message : String(error);
             try {
               payload = validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore");
             } catch (error) {
@@ -1682,7 +1697,7 @@ Deno.serve(async (req: Request) => {
                 } catch (afcError) {
                   const afcErrorMessage = afcError instanceof Error ? afcError.message : String(afcError);
                   console.error("[royalplus-sports] Syrian standings providers failed", JSON.stringify({
-                    league: leagueId, season, sofaScore: sofaScoreError, theSportsDB: sportsDbError,
+                    league: leagueId, season, sofaScore: sofaScoreError, scoreMondo: scoreMondoError,
                     orcaScore: orcaScoreError, rotascore: rotascoreError, afc: afcErrorMessage,
                   }));
                   throw new Error("standings_all_providers_failed");
@@ -1717,7 +1732,7 @@ Deno.serve(async (req: Request) => {
       quota: resource === "fifa_rankings"
         ? { source: "FIFA", cache_ttl_seconds: ttlSeconds }
         : resource === "standings"
-        ? { source: params.get("league") === "425" ? "SofaScore/TheSportsDB/AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
+        ? { source: params.get("league") === "425" ? "SofaScore/ScoreMondo/AFC" : "ESPN", cache_ttl_seconds: ttlSeconds }
         : {
           source: "ESPN+TheSportsDB",
           limit: 1000,
