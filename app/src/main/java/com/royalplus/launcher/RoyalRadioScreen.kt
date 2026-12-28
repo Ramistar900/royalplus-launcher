@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -166,6 +167,22 @@ internal val royalRadioStations = listOf(
     RoyalRadioStation("إذاعة تلاوات خاشعة (بث مستمر)", RoyalRadioGenre.QURAN, "https://quran.aymane.xyz/quranicaudio.m3u8")
 )
 
+/** Three signal bars shown on a station tile; lit in gold while that station plays. */
+@Composable
+private fun RoyalSignalBars(active: Boolean, gold: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(width = 18.dp, height = 14.dp)) {
+        val barWidth = size.width / 4f
+        val heights = listOf(0.4f, 0.7f, 1f)
+        heights.forEachIndexed { i, h ->
+            drawRect(
+                color = if (active) gold else Color.White.copy(alpha = 0.3f),
+                topLeft = Offset(i * barWidth * 1.4f + barWidth * 0.2f, size.height * (1f - h)),
+                size = Size(barWidth, size.height * h)
+            )
+        }
+    }
+}
+
 /** Animated frequency arcs around the radio icon. */
 @Composable
 private fun RoyalRadioWaves(modifier: Modifier, active: Boolean, gold: Color) {
@@ -214,6 +231,10 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
                         nowTitle = metadata.title?.toString().orEmpty()
                     }
                 })
+                // Restore what is already playing when the screen reopens.
+                isPlaying = built.isPlaying
+                nowTitle = built.mediaMetadata.title?.toString().orEmpty()
+                selectedStation = royalRadioStations.firstOrNull { it.name == nowTitle }
                 controller = built
             }
         }, ContextCompat.getMainExecutor(context))
@@ -243,6 +264,13 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
 
     val visible = royalRadioStations.filter { selectedGenre == RoyalRadioGenre.ALL || it.genre == selectedGenre }
     val current = selectedStation
+
+    fun stepStation(delta: Int) {
+        if (visible.isEmpty()) return
+        val index = visible.indexOfFirst { it.name == current?.name }
+        val target = ((index.coerceAtLeast(0) + delta) % visible.size + visible.size) % visible.size
+        playStation(visible[target])
+    }
 
     Row(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -279,7 +307,15 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
                 Text(statusText, color = gold.copy(alpha = 0.9f), fontSize = 12.sp)
             }
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(44.dp).clip(CircleShape)
+                        .border(1.dp, gold.copy(alpha = 0.6f), CircleShape)
+                        .clickable { stepStation(-1) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("⏮", color = gold, fontSize = 16.sp)
+                }
                 Box(
                     modifier = Modifier.size(64.dp).clip(CircleShape)
                         .background(gold, CircleShape)
@@ -291,13 +327,21 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
                 ) {
                     Text(if (isPlaying) "II" else "▶", color = Color(0xFF151B27), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
+                Box(
+                    modifier = Modifier.size(44.dp).clip(CircleShape)
+                        .border(1.dp, gold.copy(alpha = 0.6f), CircleShape)
+                        .clickable { stepStation(1) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("⏭", color = gold, fontSize = 16.sp)
+                }
             }
         }
 
         // Stations
         Column(modifier = Modifier.weight(0.66f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                if (arabic) "المحطات" else "Stations",
+                if (arabic) "المحطات المميزة" else "Featured stations",
                 color = gold,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -338,7 +382,20 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(station.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(station.genre.label(arabic), color = gold.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(station.genre.label(arabic), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1)
+                            }
+                            RoyalSignalBars(active = playingNow && isPlaying, gold = gold)
+                        }
                     }
                 }
             }
