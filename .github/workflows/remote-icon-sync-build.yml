@@ -1,0 +1,101 @@
+name: ROYAL+ Remote Icon Sync Android Build
+
+on:
+  push:
+    branches:
+      - feat/remote-home-icon-sync
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch or commit to build"
+        required: true
+        type: string
+        default: "feat/remote-home-icon-sync"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: royalplus-remote-icon-sync-build-${{ github.event_name == 'workflow_dispatch' && inputs.source_ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and package remote icon sync APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact icon sync source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_ref || github.sha }}
+          submodules: recursive
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Fetch required Arabic fonts
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/res/font
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/cairo.ttf --output app/src/main/res/font/cairo.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/tajawal_regular.ttf --output app/src/main/res/font/tajawal_regular.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/noto_kufi_arabic.ttf --output app/src/main/res/font/noto_kufi_arabic.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/amiri_regular.ttf --output app/src/main/res/font/amiri_regular.ttf
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Ramistar900/almalaki/main/app/src/main/res/font/aref_ruqaa_regular.ttf --output app/src/main/res/font/aref_ruqaa_regular.ttf
+
+      - name: Download and verify Quran text asset
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/dotquran/corpus/c23f5cec2e95e253dc450bd0f34d09e37ba40fac/processed/quran-uthmani.json --output app/src/main/assets/quran-uthmani.json
+          test "$(git hash-object app/src/main/assets/quran-uthmani.json)" = "ce2c178c3555e0d80530f96d2328c8499df756c7"
+
+      - name: Download and verify approved Muslim PNG assets
+        run: python3 .github/scripts/prepare-muslim-png-icons.py
+
+      - name: Install Gradle 8.9
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip --output /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+
+      - name: Download and verify matching Sherpa and ONNX Runtime libraries
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs /tmp/royal-onnx
+          curl --fail --location --retry 3 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1/sherpa-onnx-2.0.1.aar --output app/libs/sherpa-onnx-2.0.1.aar
+          echo "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7  app/libs/sherpa-onnx-2.0.1.aar" | sha256sum --check
+          curl --fail --location --retry 3 https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip --output /tmp/royal-onnx/onnxruntime-android-1.28.2.zip
+          echo "01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d  /tmp/royal-onnx/onnxruntime-android-1.28.2.zip" | sha256sum --check
+          mv /tmp/royal-onnx/onnxruntime-android-1.28.2.zip app/libs/onnxruntime-android-1.28.2.aar
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -p app/libs/sherpa-onnx-2.0.1.aar "jni/$abi/libonnxruntime.so" > "/tmp/royal-onnx/sherpa-$abi.so"
+            unzip -p app/libs/onnxruntime-android-1.28.2.aar "jni/$abi/libonnxruntime.so" > "/tmp/royal-onnx/ort-$abi.so"
+            cmp "/tmp/royal-onnx/sherpa-$abi.so" "/tmp/royal-onnx/ort-$abi.so"
+          done
+          unzip -l app/libs/onnxruntime-android-1.28.2.aar | grep -q 'jni/arm64-v8a/libonnxruntime4j_jni.so'
+
+      - name: Assemble debug APK
+        run: /tmp/gradle-8.9/bin/gradle --no-daemon :app:assembleDebug
+
+      - name: Verify APK package and output
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.royalplus.launcher'"
+          sha256sum "$APK"
+          du -h "$APK"
+
+      - name: Upload ROYAL+ remote icon sync APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: royalplus-remote-icon-sync-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
