@@ -10,7 +10,7 @@ MANIFEST = ROOT / "app/src/main/AndroidManifest.xml"
 BACKEND = ROOT / "supabase/functions/royalplus-sports/index.ts"
 CACHE_MIGRATION = ROOT / "supabase/migrations/20261112043947_royalplus_sports_response_cache.sql"
 PUBLIC_RPC_MIGRATION = ROOT / "supabase/migrations/20261112045800_royalplus_sports_public_budget_rpc.sql"
-QUOTA_MIGRATION = ROOT / "supabase/migrations/20261120100000_royalplus_sports_daily_budget_100.sql"
+QUOTA_MIGRATION = ROOT / "supabase/migrations/20261208000100_royalplus_sports_free_source_budget_1000.sql"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
 for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION, PUBLIC_RPC_MIGRATION, QUOTA_MIGRATION, APP_GRADLE):
@@ -59,7 +59,7 @@ assert "awayLogo = away.optString(\"logo\", \"\")" in sports
 assert "Icons.Rounded.SportsSoccer" not in sports
 for other_sport in ("Basketball", "Tennis", "Volleyball", "Cricket", "Baseball"):
     assert other_sport.lower() not in sports.lower(), f"Unexpected sport category: {other_sport}"
-assert "v3.football.api-sports.io" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
+assert "site.web.api.espn.com" in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 assert '"/standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8") or '"standings"' in (ROOT / "supabase/functions/royalplus-sports/index.ts").read_text(encoding="utf-8")
 manifest = MANIFEST.read_text(encoding="utf-8")
 backend = BACKEND.read_text(encoding="utf-8")
@@ -94,8 +94,8 @@ assert '.rpc("consume_royalplus_sports_request")' in backend
 assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
-assert "const cacheKey = `${resource}:${view || \"default\"}:${canonicalQuery}`" in backend
-assert "API_SPORTS_KEY" in backend and "x-apisports-key" in backend
+assert "standings:provider-v9:${canonicalQuery}" in backend and "fixtures:espn-v3:" in backend
+assert "API_SPORTS_KEY" not in backend and "x-apisports-key" not in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
 assert 'view === "upcoming" || params.has("next")' in backend
@@ -116,17 +116,17 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert 'cacheKey = `${resource}:${view || "default"}:${canonicalQuery}`' in backend
+assert "standings:provider-v9:${canonicalQuery}" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
 assert "countryCode = /^[A-Z]{3}$/.test(code)" in backend
 assert "resource === \"standings\"" in backend
-assert "resource !== \"fifa_rankings\"" in backend
-assert "limit: 100" in backend and "limit: 90" not in backend
-assert "100 - v_rolling_count" in quota_migration
-assert "v_rolling_count < 100 and v_daily_count < 100 and v_minute_count < 8" in quota_migration
-assert "'limit', 100" in quota_migration
+assert "ESPN_STANDINGS_LEAGUES" in backend and "validateSyrianStandings" in backend and "fetchScoreMondoSyriaStandings" in backend
+assert "limit: 1000" in backend and "limit: 90" not in backend
+assert "1000 - v_rolling_count" in quota_migration
+assert "v_rolling_count < 1000 and v_daily_count < 1000 and v_minute_count < 8" in quota_migration
+assert "'limit', 1000" in quota_migration
 
 # The response cache is private to the service role.
 assert "enable row level security" in migration.lower()
