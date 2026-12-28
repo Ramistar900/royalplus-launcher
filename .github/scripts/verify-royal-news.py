@@ -70,7 +70,7 @@ assert "sourceName" not in TICKER, "ticker must not show publisher names"
 assert re.search(r"\bfun\s+List<NewsItem>\.sourceNamesFor\s*\(\s*channel\s*:\s*NewsTickerChannel\s*\)", REPO), "sourceNamesFor must remain a NewsTickerChannel extension on List<NewsItem>"
 assert '"🌐"' in TICKER and '"🪙"' in TICKER and '"⚽"' in TICKER
 assert "Icons.Rounded.BarChart" not in TICKER and "Icons.Rounded.SportsSoccer" not in TICKER
-assert "appendInlineContent(TICKER_ICON_ID" in TICKER
+assert "appendInlineContent(TICKER_SEPARATOR_ID" in TICKER
 assert "distancePx / speedPxPerSecond" in TICKER
 assert "perPublisherCount" in REPO and "count >= 4" in REPO
 assert "progress.snapTo(0f)" in TICKER
