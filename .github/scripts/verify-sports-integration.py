@@ -245,6 +245,13 @@ assert "ESPN_FIXTURE_LEAGUES" in backend
 assert backend.count('{ slug: "') >= 31
 assert "fetchEspnFixtures(params, view)" in backend
 assert "dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => []))" in backend
+assert "async function fetchDarbahSyriaFixtures" in backend
+assert '"https://darbah.com/en/league/syria-premier-league/fixtures/"' in backend
+assert '"https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l=Syrian%20Premier%20League"' in backend
+assert "existingSyriaPairs.has(key)" in backend
+assert '"Asia/Damascus"' in backend
+assert "canonicalSyrianTeamName" in backend
+assert "kickoffMs <= now" in backend
 assert "fetchTheSportsDbLiveFixtures()" in backend
 assert 'String(event.idLeague ?? "") === "5256"' in backend
 assert "fetchAfcSyriaStandings" in backend
