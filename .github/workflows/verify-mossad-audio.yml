@@ -1,0 +1,19 @@
+name: ROYAL+ Quran Mossad Audio Catalog Regression
+
+on:
+  push:
+    branches: ["fix/mainline-audio-quran-sports-repair"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-mossad-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Verify complete-surah catalog and background playback integration
+        run: python3 .github/scripts/verify-mossad-audio-catalog.py
