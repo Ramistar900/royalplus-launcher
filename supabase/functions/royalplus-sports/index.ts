@@ -483,7 +483,6 @@ async function fetchScoreMondoSyriaStandings(season: string): Promise<Record<str
   );
   if (!response.ok) throw new Error("scoremondo_reader_http_" + response.status);
   const markdown = await response.text();
-  const requestedSeason = `${season}/${Number(season) + 1}`;
   const seasonIdentity = markdown.match(/Syria\s+Football\s+Season\s+((?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2})/i)?.[1] ??
     markdown.match(/^#\s+Premier League standings\s+((?:20\d{2}|\d{2})\s*[-/–]\s*(?:20)?\d{2})/im)?.[1] ??
     "";
