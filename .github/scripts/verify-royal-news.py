@@ -21,7 +21,7 @@ assert ".forNewsSection()" in NEWS
 assert "NewsCategory.ECONOMY" not in NEWS and "NewsCategory.SPORTS" not in NEWS
 assert 'sourceLabel = t("المصدر", "Source", "Kaynak")' in NEWS
 assert 'text = "$sourceLabel: ${lead.sourceName}"' in NEWS
-assert "lead.attributionText" in NEWS
+assert "lead?.attributionText" in NEWS and "text = lead?.attributionText.orEmpty()" in NEWS
 assert "sourceStrip" not in NEWS
 assert "LauncherDestination.NEWS -> RoyalNewsScreen(language = selectedLanguage)" in HOME
 assert "SPORTS, NEWS, ECONOMY" in HOME
