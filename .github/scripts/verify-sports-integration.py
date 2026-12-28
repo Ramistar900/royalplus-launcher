@@ -61,8 +61,11 @@ assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert "async function fetchAfcSyriaStandings" in backend
 assert '"https://scoremondo.com/en/competition/syria-premier-league-4696/standings"' in backend
-assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
+assert "seasonStartYear(match[0]) === Number(season)" in backend
 assert "scoreMondoHtml.matchAll" in backend and "afcByRank" in backend
+assert "scoremondo_season_unverified_" in backend
+assert "afc_expected_14_teams_got_" in backend and "scoremondo_expected_14_teams_got_" in backend
+assert "afc_scoremondo_stats_mismatch_" in backend and "canonicalTeam(afc.team) !== canonical" in backend
 assert 'source: "AFC+ScoreMondo"' in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
@@ -77,8 +80,11 @@ assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert "async function fetchAfcSyriaStandings" in backend
 assert '"https://scoremondo.com/en/competition/syria-premier-league-4696/standings"' in backend
-assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
+assert "seasonStartYear(match[0]) === Number(season)" in backend
 assert "scoreMondoHtml.matchAll" in backend and "afcByRank" in backend
+assert "scoremondo_season_unverified_" in backend
+assert "afc_expected_14_teams_got_" in backend and "scoremondo_expected_14_teams_got_" in backend
+assert "afc_scoremondo_stats_mismatch_" in backend and "canonicalTeam(afc.team) !== canonical" in backend
 assert 'source: "AFC+ScoreMondo"' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
 assert 'validateSyrianStandings(await fetchRotascoreSyriaStandings(season), season, "Rotascore")' in backend
@@ -93,8 +99,11 @@ assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
 assert "async function fetchAfcSyriaStandings" in backend
 assert '"https://scoremondo.com/en/competition/syria-premier-league-4696/standings"' in backend
-assert "seasonStartYear(seasonLabel) !== Number(season)" in backend
+assert "seasonStartYear(match[0]) === Number(season)" in backend
 assert "scoreMondoHtml.matchAll" in backend and "afcByRank" in backend
+assert "scoremondo_season_unverified_" in backend
+assert "afc_expected_14_teams_got_" in backend and "scoremondo_expected_14_teams_got_" in backend
+assert "afc_scoremondo_stats_mismatch_" in backend and "canonicalTeam(afc.team) !== canonical" in backend
 assert 'source: "AFC+ScoreMondo"' in backend
 assert 'validateSyrianStandings(await fetchSofaScoreStandings(leagueId, season), season, "SofaScore")' in backend
 assert 'validateSyrianStandings(await fetchOrcaScoreSyriaStandings(season), season, "OrcaScore")' in backend
