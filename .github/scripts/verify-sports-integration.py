@@ -47,11 +47,18 @@ assert "function seasonStartYear(value: unknown)" in validation
 assert "function validateSyrianStandings(" in validation
 assert "./standings-validation.ts" in backend
 assert "_stale_or_empty_table" in validation
-assert "provider-v7" in backend
+assert "provider-v8" in backend
 assert "old season HTML was accepted" in validation_tests
 assert "empty table was accepted" in validation_tests
 assert "unplayed stale table was accepted" in validation_tests
 assert "duplicate team names and ranks are rejected" in validation_tests
+assert "async function fetchTheSportsDbSyriaStandings" in backend
+assert '"https://www.thesportsdb.com/api/v1/json/123/lookuptable.php"' in backend
+assert 'url.searchParams.set("l", "5256")' in backend
+assert 'url.searchParams.set("s", requestedSeason)' in backend
+assert "thesportsdb_standings_season_or_league_mismatch" in backend
+assert 'validateSyrianStandings(await fetchTheSportsDbSyriaStandings(season), season, "TheSportsDB")' in backend
+assert 'source: "TheSportsDB"' in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert "ptsptspoints" in backend
 assert "wwon" in backend and "ddrawn" in backend and "llost" in backend
@@ -74,7 +81,7 @@ assert 'validateSyrianStandings(await fetchAfcSyriaStandings(season), season, "A
 assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "private fun FeaturedMatchCard(" in news
-assert "provider-v7" in backend
+assert "provider-v8" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
@@ -93,7 +100,7 @@ assert "val tvLayout = maxWidth >= 1000.dp" in news
 assert "val tabletLayout = maxWidth >= 600.dp" in news
 assert "Phone-specific vertical layout: never scale down the TV dashboard." in news
 assert "FeaturedMatchCard(" in news
-assert "provider-v7" in backend
+assert "provider-v8" in backend
 assert "async function fetchRotascoreSyriaStandings" in backend
 assert 'assertSeasonMatchesHtml(html, season, "orcascore")' in backend
 assert 'assertSeasonMatchesHtml(html, season, "rotascore")' in backend
@@ -197,7 +204,7 @@ assert '.schema("private")' not in backend
 assert "royalplus_sports_response_cache" in backend
 assert "if (cacheKey.length > 512)" in backend
 assert 'const cacheKey = resource === "standings"' in backend
-assert "standings:provider-v7" in backend
+assert "standings:provider-v8" in backend
 assert "API_SPORTS_KEY" not in backend and "x-apisports-key" not in backend
 assert "verify_jwt" not in backend  # Gateway verification is configured as true at deployment.
 assert "fifa_rankings" in backend
@@ -219,7 +226,7 @@ assert "fixture_view_requires_current_seven_day_window" in backend
 assert 'incoming.searchParams.get("view")' in backend
 assert 'if (cacheKey.length > 512)' in backend
 assert 'key === "resource" || key === "view"' in backend
-assert "standings:provider-v7" in backend
+assert "standings:provider-v8" in backend
 assert "rankingschedules/all" in backend
 assert "rankingsbyschedule" in backend
 assert "https://api.fifa.com/api/v3/picture/flags-sq-2/" in backend
@@ -236,7 +243,7 @@ assert '"X-Requested-With": "XMLHttpRequest"' in backend
 assert '"standings_v3_${competition.id}_${competition.season}"' in rankings
 assert '"425": {' in backend and 'tournamentId: "17243"' in backend
 assert 'leagueId === "425"' in backend and "fetchAfcSyriaStandings" in backend
-assert "standings:provider-v7" in backend
+assert "standings:provider-v8" in backend
 assert "fetchAfcSyriaStandings(season)" in backend
 assert "site.web.api.espn.com" in backend
 assert "img.sofascore.com" in sports
@@ -260,7 +267,7 @@ assert "https://www.thesportsdb.com/api/v1/json/123/eventsday.php" in backend
 assert "fixtures:espn-v3" in backend
 assert "dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => []))" in backend
 assert "if (dates.includes(today))" in backend
-assert "standings:provider-v7" in backend
+assert "standings:provider-v8" in backend
 assert "r2.thesportsdb.com" in sports
 assert 'Regex("/images/media/(team|league)/badge/.+\\\\.png(?:/tiny)?")' in sports
 assert 'if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—"' in rankings
