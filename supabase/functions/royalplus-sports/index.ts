@@ -696,48 +696,7 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
     throw new Error("scoremondo_season_unverified_" + season);
   }
 
-  const normalizeTeam = (value: string): string => value.toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "");
-  const canonicalTeam = (value: string): string => {
-    const key = normalizeTeam(value).replace(/^(the)/, "").replace(/(sc|club)$/, "");
-    const aliases: Record<string, string> = {
-      alkarama: "karamah",
-      alkaramah: "karamah",
-      alittihad: "ittihad",
-      alittihadaleppo: "ittihad",
-      homsalfidaa: "homsalfidaa",
-      alhorriya: "horriya",
-      alhorriyaaleppo: "horriya",
-      hurriya: "horriya",
-      alshorta: "shorta",
-      alshortadamascus: "shorta",
-      hutteen: "hutteen",
-      hottin: "hutteen",
-      altaliya: "taliya",
-      taliya: "taliya",
-      aljaish: "jaish",
-      aljaishdamascus: "jaish",
-      aljaishscdamascus: "jaish",
-      alnawair: "nawair",
-      alnwair: "nawair",
-      tishreen: "tishreen",
-      qamishli: "qamishli",
-      alwahda: "wahda",
-      alwahdadamascus: "wahda",
-      alwahdascdamascus: "wahda",
-      alahli: "ahlidamascus",
-      alahlidamascus: "ahlidamascus",
-      damascusahli: "ahlidamascus",
-      damascusalahlidamascus: "ahlidamascus",
-      damascusalahli: "ahlidamascus",
-      alfotuwa: "foutoua",
-      alfoutoua: "foutoua",
-      foutoua: "foutoua",
-    };
-    return aliases[key] ?? key;
-  };
+  const canonicalTeam = canonicalSyrianTeamName;
   const rowsFromTable = (tableHtml: string) =>
     [...tableHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((row) =>
       [...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
@@ -861,6 +820,196 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
     }],
     source: "AFC+ScoreMondo",
   };
+}
+
+function canonicalSyrianTeamName(value: string): string {
+  const key = String(value ?? "").toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "")
+    .replace(/^(the)/, "")
+    .replace(/(sc|club)$/, "");
+  const aliases: Record<string, string> = {
+    alkarama: "karamah", alkaramah: "karamah",
+    alittihad: "ittihad", alittihadaleppo: "ittihad",
+    homsalfidaa: "homsalfidaa",
+    alhorriya: "horriya", alhorriyaaleppo: "horriya",
+    alhurriya: "horriya", hurriya: "horriya",
+    alshorta: "shorta", alshortadamascus: "shorta",
+    hutteen: "hutteen", hottin: "hutteen",
+    altaliya: "taliya", taliya: "taliya",
+    aljaish: "jaish", aljaishdamascus: "jaish", aljaishscdamascus: "jaish",
+    alnawair: "nawair", alnwair: "nawair", alnawaier: "nawair",
+    alwahaida: "wahda", alwahda: "wahda",
+    alwahdadamascus: "wahda", alwahdascdamascus: "wahda",
+    alahli: "ahlidamascus", alahlidamascus: "ahlidamascus",
+    damascusahli: "ahlidamascus", damascusalahlidamascus: "ahlidamascus",
+    damascusalahli: "ahlidamascus",
+    alfotuwa: "foutoua", alfoutoua: "foutoua", foutoua: "foutoua",
+  };
+  return aliases[key] ?? key;
+}
+
+async function fetchDarbahSyriaFixtures(): Promise<Record<string, unknown>[]> {
+  const [scheduleResponse, teamsResponse] = await Promise.all([
+    fetch("https://darbah.com/en/league/syria-premier-league/fixtures/", {
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "Mozilla/5.0 (compatible; ROYALPlusSports/1.0)",
+      },
+      signal: AbortSignal.timeout(12000),
+    }),
+    fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l=Syrian%20Premier%20League", {
+      headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
+      signal: AbortSignal.timeout(10000),
+    }),
+  ]);
+  if (!scheduleResponse.ok || !teamsResponse.ok) return [];
+  const pageText = normalizedHtmlText(await scheduleResponse.text());
+  if (!/syrian premier league/i.test(pageText)) return [];
+  const seasonMatch = pageText.match(/Season\s+(20\d{2})\s*[–-]\s*Syria/i);
+  if (!seasonMatch) return [];
+  const seasonStart = Number(seasonMatch[1]);
+
+  const teamPayload = await teamsResponse.json() as Record<string, unknown>;
+  const catalog = Array.isArray(teamPayload.teams)
+    ? teamPayload.teams as Record<string, unknown>[]
+    : [];
+  if (catalog.length < 14) return [];
+  const teamByKey = new Map<string, Record<string, unknown>>();
+  for (const team of catalog) {
+    const key = canonicalSyrianTeamName(String(team.strTeam ?? ""));
+    if (key && asNumber(team.idTeam) !== null) teamByKey.set(key, team);
+  }
+
+  const matchdayMatches = [...pageText.matchAll(/Matchday\s+(\d+)/gi)];
+  if (matchdayMatches.length === 0) return [];
+  const latestRound = Math.max(...matchdayMatches.map((match) => Number(match[1])));
+  const latestMatchday = matchdayMatches.find((match) => Number(match[1]) === latestRound);
+  if (!latestMatchday || latestMatchday.index === undefined) return [];
+  const footerIndex = pageText.indexOf("Install the Darbah app", latestMatchday.index);
+  const scheduleBlock = pageText.slice(
+    latestMatchday.index,
+    footerIndex >= 0 ? footerIndex : pageText.length,
+  );
+  const markers = [...scheduleBlock.matchAll(/(\d{1,2}\s+[A-Za-z]{3})\s+(\d{2}:\d{2})\b/g)];
+  const monthNumbers: Record<string, number> = {
+    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  };
+  const aliases: Record<string, string[]> = {
+    jaish: ["jaish", "al jaish"],
+    tishreen: ["tishreen"],
+    taliya: ["taliya", "al taliya"],
+    ahlidamascus: ["damascus al ahli", "damascus al-ahli", "al-ahli damascus"],
+    hutteen: ["hutteen", "hottin"],
+    shorta: ["shorta", "al shorta", "al shorta damascus"],
+    qamishli: ["qamishli"],
+    foutoua: ["foutoua", "al foutoua", "al fotuwa"],
+    ittihad: ["al ittihad", "ittihad"],
+    homsalfidaa: ["homs al fidaa", "homs al-fidaa"],
+    karamah: ["al karama", "al-karama", "al karam ah", "al-karamah"],
+    horriya: ["horriya", "al horriya", "hurriya"],
+    wahda: ["al wahda"],
+    nawair: ["al nawaeir", "al nawair", "nawaeir", "nawair"],
+  };
+  const normalizeText = (value: string) => value.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+  const localToUtcIso = (date: string, time: string): string => {
+    const [year, month, day] = date.split("-").map(Number);
+    const [hour, minute] = time.split(":").map(Number);
+    const localWallMs = Date.UTC(year, month - 1, day, hour, minute);
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Damascus",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(localWallMs));
+    const part = (name: string) => Number(parts.find((item) => item.type === name)?.value ?? "0");
+    const localAtProbeMs = Date.UTC(
+      part("year"), part("month") - 1, part("day"), part("hour"), part("minute"),
+    );
+    return new Date(localWallMs - (localAtProbeMs - localWallMs)).toISOString();
+  };
+  const output: Record<string, unknown>[] = [];
+  const now = Date.now();
+  for (let index = 0; index < markers.length; index++) {
+    const marker = markers[index];
+    if (marker.index === undefined) continue;
+    const dateParts = String(marker[1]).trim().split(/\s+/);
+    const day = Number(dateParts[0]);
+    const month = monthNumbers[dateParts[1].toLowerCase()];
+    if (!month || !Number.isInteger(day)) continue;
+    const year = month < 7 ? seasonStart + 1 : seasonStart;
+    const date = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    const markerEnd = marker.index + marker[0].length;
+    const nextIndex = markers[index + 1]?.index ?? scheduleBlock.length;
+    const segment = scheduleBlock.slice(markerEnd, nextIndex);
+    const normalizedSegment = normalizeText(segment);
+    const teamKeys = Object.entries(aliases)
+      .filter(([, names]) => names.some((name) => normalizedSegment.includes(normalizeText(name))))
+      .map(([key]) => key);
+    if (teamKeys.length !== 2) continue;
+
+    const home = teamByKey.get(teamKeys[0]);
+    const away = teamByKey.get(teamKeys[1]);
+    if (!home || !away) continue;
+    const kickoff = localToUtcIso(date, String(marker[2]));
+    const kickoffMs = Date.parse(kickoff);
+    // The page is a schedule, not a live-results provider. Never label a
+    // past kickoff as NS; live/finished status must come from score providers.
+    if (!Number.isFinite(kickoffMs) || kickoffMs <= now) continue;
+
+    const fixtureKey = date + "|" + teamKeys[0] + "|" + teamKeys[1];
+    let hash = 2166136261;
+    for (const character of fixtureKey) {
+      hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+    }
+    const fixtureId = 2_000_000_000 + ((hash >>> 0) % 100_000_000);
+    const homeName = String(home.strTeam ?? teamKeys[0]);
+    const awayName = String(away.strTeam ?? teamKeys[1]);
+    output.push({
+      fixture: {
+        id: fixtureId,
+        date: kickoff,
+        status: { short: "NS", long: "Not Started", elapsed: null },
+        venue: {
+          name: String(home.strStadium ?? ""),
+          city: String(home.strLocation ?? "").split(",")[0].trim(),
+        },
+        referee: null,
+        timezone: "UTC",
+        timestamp: Math.floor(kickoffMs / 1000),
+        periods: { first: null, second: null },
+        round: String(latestRound),
+      },
+      league: {
+        id: 425,
+        name: "Syrian Premier League",
+        country: "Syria",
+        logo: "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png",
+        flag: "",
+        season: seasonStart,
+        round: String(latestRound),
+      },
+      teams: {
+        home: {
+          id: asNumber(home.idTeam) ?? espnStableTeamId(homeName, homeName),
+          name: homeName,
+          logo: String(home.strBadge ?? ""),
+          winner: false,
+        },
+        away: {
+          id: asNumber(away.idTeam) ?? espnStableTeamId(awayName, awayName),
+          name: awayName,
+          logo: String(away.strBadge ?? ""),
+          winner: false,
+        },
+      },
+      goals: { home: null, away: null },
+    });
+  }
+  return output;
 }
 
 async function fetchTheSportsDbSyriaFixtures(date: string): Promise<Record<string, unknown>[]> {
@@ -1061,6 +1210,32 @@ async function fetchEspnFixtures(
     dates.map((date) => fetchTheSportsDbSyriaFixtures(date).catch(() => [])),
   );
   fixtures.push(...syrianByDate.flat());
+  const existingSyriaPairs = new Set(
+    fixtures.map((fixture) => {
+      const league = fixture.league as Record<string, unknown>;
+      if (Number(league.id) !== 425) return "";
+      const teams = fixture.teams as Record<string, unknown>;
+      const home = teams.home as Record<string, unknown>;
+      const away = teams.away as Record<string, unknown>;
+      const date = new Date(String((fixture.fixture as Record<string, unknown>).date ?? "")).toISOString().slice(0, 10);
+      return date + "|" + canonicalSyrianTeamName(String(home.name ?? "")) +
+        "|" + canonicalSyrianTeamName(String(away.name ?? ""));
+    }).filter(Boolean),
+  );
+  const darbahFixtures = await fetchDarbahSyriaFixtures().catch(() => []);
+  for (const fixture of darbahFixtures) {
+    const league = fixture.league as Record<string, unknown>;
+    const teams = fixture.teams as Record<string, unknown>;
+    const home = teams.home as Record<string, unknown>;
+    const away = teams.away as Record<string, unknown>;
+    const date = new Date(String((fixture.fixture as Record<string, unknown>).date ?? "")).toISOString().slice(0, 10);
+    const key = date + "|" + canonicalSyrianTeamName(String(home.name ?? "")) +
+      "|" + canonicalSyrianTeamName(String(away.name ?? ""));
+    if (Number(league.id) === 425 && key && !existingSyriaPairs.has(key)) {
+      fixtures.push(fixture);
+      existingSyriaPairs.add(key);
+    }
+  }
   if (dates.includes(today)) {
     fixtures.push(...await fetchTheSportsDbLiveFixtures().catch(() => []));
   }
