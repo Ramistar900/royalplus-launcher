@@ -285,6 +285,12 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Image(
+                painter = painterResource(R.drawable.royal_radio_logo),
+                contentDescription = if (arabic) "شعار راديو رامي" else "Rami Radio logo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().height(96.dp)
+            )
             Box(modifier = Modifier.size(180.dp), contentAlignment = Alignment.Center) {
                 RoyalRadioWaves(modifier = Modifier.fillMaxSize(), active = isPlaying, gold = gold)
                 Image(
