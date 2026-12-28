@@ -17,8 +17,20 @@ for path in (SPORTS, RANKINGS, ALERTS, HOME, MANIFEST, BACKEND, CACHE_MIGRATION,
     assert path.is_file(), f"Required file is missing: {path.relative_to(ROOT)}"
 
 sports = SPORTS.read_text(encoding="utf-8")
+rankings = RANKINGS.read_text(encoding="utf-8")
 alerts = ALERTS.read_text(encoding="utf-8")
 home = HOME.read_text(encoding="utf-8")
+
+# Syrian league tables must not silently accept stale, wrong-season, duplicate,
+# incomplete, or unplayed standings from a provider/cache.
+assert '"standings_v3_${competition.id}_${competition.season}"' in rankings
+assert 'cacheMetadata.optBoolean("stale", false)' in rankings
+assert 'league.optInt("season", -1) != competition.season' in rankings
+assert 'allEntries.size != 14' in rankings
+assert 'uniqueRanks != (1..14).toSet()' in rankings
+assert 'uniqueTeams.size != 14' in rankings
+assert 'allEntries.sumOf { it.played } <= 0' in rankings
+assert 'allEntries.sumOf { it.points } <= 0' in rankings
 
 # The only user-facing sports category is football; both match tabs remain.
 assert "LIVE, UPCOMING, FINISHED, RANKINGS" in sports
