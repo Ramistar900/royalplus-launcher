@@ -655,7 +655,11 @@ async function fetchRotascoreSyriaStandings(season: string): Promise<Record<stri
 }
 
 async function fetchAfcSyriaStandings(season: string): Promise<Record<string, unknown>> {
-  const [pageResponse, teamsResponse] = await Promise.all([
+  // AFC confirms the competition and exposes current MP/GD/points, but its public
+  // page does not publish a season label or the W/D/L/GF/GA fields. TheSportsDB's
+  // season-scoped table supplies those missing statistics; never fill them with
+  // fabricated zeros.
+  const [pageResponse, tableResponse] = await Promise.all([
     fetch("https://www.the-afc.com/en/livescores/asian_leagues/association/MA37", {
       headers: {
         "Accept": "text/html,application/xhtml+xml",
@@ -663,68 +667,73 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
       },
       signal: AbortSignal.timeout(15000),
     }),
-    fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l=Syrian_Premier_League", {
+    fetch(`https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=5256&s=${encodeURIComponent(season + "-2027".slice(season.length - 4))}`, {
       headers: { "Accept": "application/json", "User-Agent": "ROYAL-Launcher/1.0" },
       signal: AbortSignal.timeout(12000),
-    }).catch(() => null),
+    }),
   ]);
   if (!pageResponse.ok) throw new Error(`afc_page_http_${pageResponse.status}`);
   const html = await pageResponse.text();
-  assertSeasonMatchesHtml(html, season, "afc");
-  const tableMatches = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
-  const tableMatch = tableMatches.find((match) => /<t[dh][^>]*>\s*MP\s*<\/t[dh]>/i.test(match[1]) &&
-    /<t[dh][^>]*>\s*GD\s*<\/t[dh]>/i.test(match[1]));
-  if (!tableMatch) throw new Error(`afc_table_not_found_html_${html.length}_tables_${tableMatches.length}`);
-  const rawRows = [...tableMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
-  const teamBody = teamsResponse?.ok
-    ? await teamsResponse.json().catch(() => ({})) as Record<string, unknown>
-    : {};
-  const teamCatalog = Array.isArray(teamBody.teams) ? teamBody.teams as Record<string, unknown>[] : [];
-  const normalize = (value: string) => value.toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "");
-  const aliases: Record<string, string> = {
-    alkarama: "alkaramah",
-    alhorriya: "hurriya",
-    alnwaair: "nawair",
-    alnwair: "nawair",
-    qamishlisc: "qamishli",
-    alahlidamascus: "damascusalahl",
-    alfoutoua: "alfotuwa",
-    altaliya: "taliya",
-    hutteensc: "hutteen",
-  };
-  const standingsRows: Record<string, unknown>[] = [];
-  for (const rawRow of rawRows.slice(1)) {
-    const cells = [...rawRow[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((match) => match[1]);
-    if (cells.length < 4) continue;
-    const firstCellText = normalizedHtmlText(cells[0]);
-    const rankText = cells[0].match(/<p[^>]*>\s*(\d+)\s*<\/p>/i)?.[1] ?? firstCellText.match(/^\d+/)?.[0] ?? "";
-    const rank = Number(rankText);
-    const teamName = firstCellText.replace(/^\d+\s*/, "").trim();
-    const played = Number(normalizedHtmlText(cells[1]));
-    const goalsDiff = Number(normalizedHtmlText(cells[2]));
-    const points = Number(normalizedHtmlText(cells[3]));
-    if (!Number.isFinite(rank) || !teamName || !Number.isFinite(played) || !Number.isFinite(goalsDiff) || !Number.isFinite(points)) continue;
-    const mappedKey = aliases[normalize(teamName)] ?? normalize(teamName);
-    const team = teamCatalog.find((candidate) => {
-      const names = [candidate.strTeam, candidate.strTeamAlternate]
-        .filter((value): value is string => typeof value === "string")
-        .map(normalize);
-      return names.some((name) => name === mappedKey || name.includes(mappedKey) || mappedKey.includes(name));
-    });
-    const teamId = asNumber(team?.idAPIfootball) ?? asNumber(team?.idTeam) ?? espnStableTeamId(teamName, teamName);
-    standingsRows.push({
+  const pageText = normalizedHtmlText(html);
+  if (!/syrian football association|syrian premier league/i.test(pageText)) {
+    throw new Error("afc_competition_identity_unverified");
+  }
+  const hasCompactTable = /<t[dh][^>]*>\s*MP\s*<\/t[dh]/i.test(html) &&
+    /<t[dh][^>]*>\s*GD\s*<\/t[dh]/i.test(html);
+  if (!hasCompactTable) throw new Error("afc_table_not_found");
+
+  if (!tableResponse.ok) throw new Error(`afc_stats_table_http_${tableResponse.status}`);
+  const tableBody = await tableResponse.json() as Record<string, unknown>;
+  const providerRows = Array.isArray(tableBody.table)
+    ? tableBody.table as Record<string, unknown>[]
+    : [];
+  if (providerRows.length !== 14) {
+    throw new Error("afc_stats_table_expected_14_teams_got_" + providerRows.length);
+  }
+
+  const rows: Record<string, unknown>[] = providerRows.map((row) => {
+    const seasonLabel = String(row.strSeason ?? "");
+    if (seasonStartYear(seasonLabel) !== Number(season)) {
+      throw new Error("afc_stats_table_wrong_season");
+    }
+    const teamName = String(row.strTeam ?? "").trim();
+    const rank = asNumber(row.intRank);
+    const played = asNumber(row.intPlayed);
+    const wins = asNumber(row.intWin);
+    const draws = asNumber(row.intDraw);
+    const losses = asNumber(row.intLoss);
+    const goalsFor = asNumber(row.intGoalsFor);
+    const goalsAgainst = asNumber(row.intGoalsAgainst);
+    const goalsDiff = asNumber(row.intGoalDifference);
+    const points = asNumber(row.intPoints);
+    if (
+      !teamName || rank === null || played === null || wins === null ||
+      draws === null || losses === null || goalsFor === null ||
+      goalsAgainst === null || goalsDiff === null || points === null
+    ) {
+      throw new Error("afc_stats_table_incomplete_row");
+    }
+    return {
       rank,
-      team: { id: teamId, name: teamName, logo: String(team?.strBadge ?? "") },
+      team: {
+        id: asNumber(row.idTeam) ?? espnStableTeamId(teamName, teamName),
+        name: teamName,
+        logo: String(row.strTeamBadge ?? ""),
+      },
       group: "Overall standings",
-      all: { played, win: null, draw: null, lose: null, goals: { for: null, against: null } },
+      all: {
+        played,
+        win: wins,
+        draw: draws,
+        lose: losses,
+        goals: { for: goalsFor, against: goalsAgainst },
+      },
       goalsDiff,
       points,
-      description: "",
-    });
-  }
-  if (standingsRows.length < 10) throw new Error(`afc_rows_insufficient_${standingsRows.length}_html_rows_${rawRows.length}`);
+      description: String(row.strDescription ?? ""),
+    };
+  });
+
   return {
     response: [{
       league: {
@@ -732,11 +741,11 @@ async function fetchAfcSyriaStandings(season: string): Promise<Record<string, un
         name: "Syrian Premier League",
         country: "Syria",
         logo: "https://r2.thesportsdb.com/images/media/league/badge/dpdlw31791694582.png",
-        season: Number(season) || 2026,
-        standings: [standingsRows.sort((a, b) => Number(a.rank) - Number(b.rank))],
+        season: Number(season),
+        standings: [rows.sort((left, right) => Number(left.rank) - Number(right.rank))],
       },
     }],
-    source: "AFC",
+    source: "AFC+TheSportsDB",
   };
 }
 
