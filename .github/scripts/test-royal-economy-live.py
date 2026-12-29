@@ -20,9 +20,9 @@ class ProviderUnreachable(Exception):
     """Network-level failure or rate limit: the provider could not be reached this run."""
 
 
-def fetch(url):
+def fetch(url, optional_network=False):
     last_error = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             request = Request(url, headers=HEADERS)
             with urlopen(request, timeout=TIMEOUT) as response:
@@ -31,12 +31,16 @@ def fetch(url):
                 return json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError, TimeoutError) as exc:
             last_error = exc
-            if attempt == 0:
+            if attempt < 2:
                 time.sleep(2)
         except json.JSONDecodeError as exc:
             raise AssertionError(f"Live provider returned invalid JSON: {url}: {exc}")
-    raise ProviderUnreachable(f"{url}: {last_error}")
 
+    if optional_network and isinstance(last_error, HTTPError):
+        raise AssertionError(f"Optional calendar returned HTTP error: {url}: {last_error}")
+    if optional_network and isinstance(last_error, (URLError, TimeoutError)):
+        return None
+    raise ProviderUnreachable(f"{url}: {last_error}")
 
 def parse_time(value, label, allow_future=False):
     assert isinstance(value, str) and value.strip(), f"{label}: timestamp missing"
@@ -153,19 +157,36 @@ def check_brent():
     positive_number(data.get("priceUsd"), "Brent priceUsd")
     assert data.get("quoteStatus") in {"current", "last-available-close"}, "Brent quoteStatus missing/unrecognized"
     assert data.get("quoteType") in {"live", "intraday", "settled", "delayed"}, "Brent quoteType missing/unrecognized"
-    # A previous close may use its dated session when observedAt is absent.
-    observed_value = data.get("observedAt") or data.get("sessionDate")
-    observed = parse_time(observed_value, "Brent observed/session date")
-    previous_close = data["quoteStatus"] == "last-available-close" or data["quoteType"] == "settled" or bool(data.get("staleReason"))
-    max_age = 120 if previous_close else (36 if data["quoteType"] == "delayed" else 12)
-    assert_max_age(observed, max_age, "Brent observed quote")
+    previous_close = (
+        data.get("quoteStatus") == "last-available-close"
+        or data.get("quoteType") == "settled"
+        or bool(data.get("staleReason"))
+    )
+    observed_at = data.get("observedAt")
+    if isinstance(observed_at, str) and observed_at.strip():
+        observed = parse_time(observed_at, "Brent observedAt")
+        max_age = 120 if previous_close else (36 if data["quoteType"] == "delayed" else 12)
+        assert_max_age(observed, max_age, "Brent observed quote")
+    else:
+        # A settled/previous-close response may omit the exact observation timestamp.
+        # Require its dated session and never accept an untimestamped live/intraday quote.
+        assert previous_close, "Brent live/intraday quote requires observedAt"
+        session = parse_time(data.get("sessionDate"), "Brent sessionDate", allow_future=True)
+        session_age_days = (datetime.now(timezone.utc) - session.astimezone(timezone.utc)).total_seconds() / 86400
+        assert -1 <= session_age_days <= 10, f"Brent sessionDate is stale or invalid: {session_age_days:.1f} days"
     if data["quoteStatus"] == "last-available-close":
         assert data.get("staleReason") or data.get("quoteType") == "settled", "Brent previous close must carry an explicit stale reason"
     print(f"PASS UKOilWatch Brent: {data['quoteStatus']} / {data['quoteType']} / session {data.get('sessionDate')}.")
 
+SKIPPED_CHECKS = []
+
 
 def check_calendar():
-    data = fetch("https://pipatlas.com/api/calendar")
+    data = fetch("https://pipatlas.com/api/calendar", optional_network=True)
+    if data is None:
+        SKIPPED_CHECKS.append("PipAtlas calendar (network unavailable)")
+        print("::warning::PipAtlas calendar live check skipped after three network attempts; schema and freshness remain strict when reachable.")
+        return
     assert data.get("stale") is not True, "PipAtlas calendar explicitly marked stale"
     updated = parse_time(data.get("updated"), "PipAtlas calendar updated")
     age_minutes = (datetime.now(timezone.utc) - updated.astimezone(timezone.utc)).total_seconds() / 60
@@ -253,4 +274,7 @@ except Exception as exc:
     raise
 if passed == 0:
     raise SystemExit("FAIL no live economy provider could be reached")
-print(f"{passed} of {len(checks)} live economy provider checks passed; {len(unreachable)} unreachable.")
+if SKIPPED_CHECKS:
+    print(f"{passed} checks passed; {len(unreachable)} providers unreachable; optional checks skipped: {', '.join(SKIPPED_CHECKS)}.")
+else:
+    print(f"{passed} of {len(checks)} live economy provider checks passed; {len(unreachable)} unreachable.")

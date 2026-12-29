@@ -632,6 +632,7 @@ internal fun RoyalSportsScreen(language: String) {
     var loaded by remember { mutableStateOf<RoyalSportsLoadResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     var errorCode by remember { mutableStateOf<String?>(null) }
+    var sportsNewsFeed by remember { mutableStateOf(NewsFeed(emptyList(), isSample = false)) }
     var refreshSequence by remember { mutableStateOf(0) }
     var favoriteTeams by remember { mutableStateOf(RoyalSportsFavorites.load(context)) }
     var alertSettings by remember { mutableStateOf(RoyalSportsFavorites.loadAlertSettings(context)) }
@@ -683,6 +684,16 @@ internal fun RoyalSportsScreen(language: String) {
 
     LaunchedEffect(language) {
         RoyalSportsFavorites.setLanguage(context, language)
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            sportsNewsFeed = withContext(Dispatchers.IO) {
+                runCatching { NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.SPORTS) }
+                    .getOrElse { NewsFeed(emptyList(), isSample = false) }
+            }
+            delay(2 * 60 * 1000L)
+        }
     }
 
     LaunchedEffect(selectedTab, refreshSequence) {
@@ -773,23 +784,6 @@ internal fun RoyalSportsScreen(language: String) {
         } else {
             "${formatFixtureTime(fixture.date, arabic, turkish)}  ${fixture.homeTeam} - ${fixture.awayTeam}"
         }
-    val liveLabel = when { arabic -> "مباشر"; turkish -> "Canlı"; else -> "Live" }
-    val upcomingLabel = when { arabic -> "القادمة"; turkish -> "Yaklaşan"; else -> "Upcoming" }
-    val resultsLabel = when { arabic -> "النتائج"; turkish -> "Sonuçlar"; else -> "Results" }
-    val sportsSegments = listOf(
-        TickerSegment(liveLabel, sportsItems.filter { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.LIVE }
-            .take(30).joinToString(TICKER_SEPARATOR) { fixtureLine(it, true) }),
-        TickerSegment(upcomingLabel, sportsItems.filter { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.NOT_STARTED }
-            .sortedBy { it.date }.take(30).joinToString(TICKER_SEPARATOR) { fixtureLine(it, false) }),
-        TickerSegment(resultsLabel, sportsItems.filter { sportsMatchBucket(it.status) == RoyalSportsMatchBucket.PLAYED }
-            .sortedByDescending { it.date }.take(30).joinToString(TICKER_SEPARATOR) { fixtureLine(it, true) })
-    ).filter { it.text.isNotEmpty() }
-    val sportsEmpty = when {
-        arabic -> "لا توجد مباريات حالياً"
-        turkish -> "Şu anda maç yok"
-        else -> "No matches right now"
-    }
-
     val headerTitle = when { arabic -> "الرياضة"; turkish -> "SPOR"; else -> "SPORTS" }
     val listHeading = when (selectedTab) {
         RoyalSportsTab.LIVE -> when { arabic -> "المباريات المباشرة"; turkish -> "Canlı maçlar"; else -> "Live matches" }
@@ -937,6 +931,20 @@ internal fun RoyalSportsScreen(language: String) {
                         Text(refreshLabel, color = RoyalColors.Pearl, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
+
+                NewsSourcesDirectory(
+                    title = when {
+                        arabic -> "مصادر الرياضة"
+                        turkish -> "Spor kaynakları"
+                        else -> "Sports sources"
+                    },
+                    sources = sportsNewsFeed.items.sourceNamesFor(NewsTickerChannel.SPORTS),
+                    emptyText = when {
+                        arabic -> "لا توجد مصادر نشطة حالياً"
+                        turkish -> "Henüz etkin kaynak yok"
+                        else -> "No active sources yet"
+                    }
+                )
 
                 // Sport selector: football is the only sport with a data source in this app.
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1123,7 +1131,20 @@ internal fun RoyalSportsScreen(language: String) {
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 ) {
                     RoyalWriteLogo(R.drawable.royal_sports_brand_base, R.drawable.royal_sports_brand_word, 0.0008f, 0.6695f)
-                    RoyalStripTicker(segments = sportsSegments, emptyText = sportsEmpty)
+                    RoyalNewsTicker(
+                        items = sportsNewsFeed.items,
+                        channel = NewsTickerChannel.SPORTS,
+                        label = when {
+                            arabic -> "رياضة"
+                            turkish -> "Spor"
+                            else -> "Sports"
+                        },
+                        emptyText = when {
+                            arabic -> "لا توجد أخبار رياضية حالياً"
+                            turkish -> "Şu anda spor haberi yok"
+                            else -> "No sports headlines right now"
+                        }
+                    )
                 }
             }
             if (showFavoritesDialog && selectedFixture == null) {
