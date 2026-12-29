@@ -5,6 +5,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Refresh
@@ -384,22 +388,51 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     val sourcesLabel = if (arabic) "المصادر" else if (language == "tr") "Kaynaklar" else "Sources"
     val favoritesLabel = if (arabic) "المفضلة" else if (language == "tr") "Favoriler" else "Favorites"
 
+    var clockText by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date())
+            delay(15_000L)
+        }
+    }
     Column(
         modifier = Modifier.fillMaxSize()
-            .background(Color(0xFF090C13))
+            .background(Color(0xFF0B0A07))
+            .paint(
+                rememberRoyalBitmapPainter(R.drawable.sinjar_tv_background, maxEdgePx = 2048),
+                contentScale = ContentScale.Crop
+            )
             .then(if (isFullscreen) Modifier else Modifier.padding(14.dp)),
         verticalArrangement = Arrangement.spacedBy(if (isFullscreen) 0.dp else 8.dp)
     ) {
         if (!isFullscreen) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().height(64.dp)
+                    .background(Color(0xFF1A1812).copy(alpha = 0.92f), RoundedCornerShape(16.dp))
+                    .border(1.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Column {
+                    Text(if (arabic) "الوقت" else "Time", color = gold, fontSize = 11.sp)
+                    Text(clockText, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
                 SinjarRotatingLogo(
-                    modifier = Modifier.width(132.dp).height(72.dp),
+                    modifier = Modifier.width(96.dp).height(52.dp),
                     contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV logo"
                 )
                 Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.weight(1.4f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SinjarTabButton(liveLabel, section == SinjarSection.LIVE, gold) { section = SinjarSection.LIVE }
+                    SinjarTabButton(ramiLabel, section == SinjarSection.RAMI, gold) { section = SinjarSection.RAMI }
+                    SinjarTabButton(sourcesLabel, section == SinjarSection.SOURCES, gold) { section = SinjarSection.SOURCES }
+                    SinjarTabButton(favoritesLabel, section == SinjarSection.FAVORITES, gold) { section = SinjarSection.FAVORITES }
+                }
                 IconButton(
                     onClick = {
                         scope.launch {
@@ -411,33 +444,13 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                     Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = gold)
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SinjarTabButton(liveLabel, section == SinjarSection.LIVE, gold) { section = SinjarSection.LIVE }
-                SinjarTabButton(ramiLabel, section == SinjarSection.RAMI, gold) { section = SinjarSection.RAMI }
-                SinjarTabButton(sourcesLabel, section == SinjarSection.SOURCES, gold) { section = SinjarSection.SOURCES }
-                SinjarTabButton(favoritesLabel, section == SinjarSection.FAVORITES, gold) { section = SinjarSection.FAVORITES }
-            }
-
-            if (section == SinjarSection.LIVE) {
-                SinjarCategoryPills(
-                    selected = channelCategory,
-                    arabic = arabic,
-                    gold = gold,
-                    onSelect = { channelCategory = it }
-                )
-            }
         }
 
         Box(
             modifier = Modifier.fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(if (isFullscreen) 0.dp else 15.dp))
-                .background(panel)
+                .background(if (section == SinjarSection.SOURCES || isFullscreen) panel else Color.Transparent)
         ) {
             if (section == SinjarSection.SOURCES) {
                 Column(
@@ -499,54 +512,95 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                     if (channelCategory == SinjarChannelCategory.ALL) visibleChannels
                     else visibleChannels.filter { sinjarCategoryOf(it) == channelCategory }
                 }
+                val frameShape = RoundedCornerShape(16.dp)
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Column(
-                        modifier = Modifier.weight(0.62f).fillMaxHeight(),
+                        modifier = Modifier.weight(0.66f).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                    SinjarPlayerPane(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        player = player,
-                        selectedChannel = selectedChannel,
-                        visibleChannels = visibleChannels,
-                        favoriteUrls = favoriteUrls,
-                        status = status,
-                        arabic = arabic,
-                        gold = gold,
-                        muted = muted,
-                        favoritesLabel = favoritesLabel,
-                        isFullscreen = false,
-                        onPlayChannel = ::playChannel,
-                        onToggleFavorite = ::toggleFavorite,
-                        onToggleFullscreen = { isFullscreen = !isFullscreen },
-                        onStopPlayback = {
-                            player.stop()
-                            player.clearMediaItems()
-                            selectedChannel = null
+                        SinjarPlayerPane(
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                                .clip(frameShape)
+                                .border(1.5.dp, gold, frameShape),
+                            player = player,
+                            selectedChannel = selectedChannel,
+                            visibleChannels = visibleChannels,
+                            favoriteUrls = favoriteUrls,
+                            status = status,
+                            arabic = arabic,
+                            gold = gold,
+                            muted = muted,
+                            favoritesLabel = favoritesLabel,
+                            isFullscreen = false,
+                            onPlayChannel = ::playChannel,
+                            onToggleFavorite = ::toggleFavorite,
+                            onToggleFullscreen = { isFullscreen = !isFullscreen },
+                            onStopPlayback = {
+                                player.stop()
+                                player.clearMediaItems()
+                                selectedChannel = null
+                            }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                                .background(Color(0xFF1A1812).copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                                .border(1.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Campaign, contentDescription = null, tint = gold, modifier = Modifier.size(20.dp))
+                            Text(
+                                status,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    )
-                    SinjarProgramCard(
-                        channel = selectedChannel,
-                        isFavorite = selectedChannel?.let { it.streamUrl in favoriteUrls } ?: false,
-                        arabic = arabic,
-                        gold = gold,
-                        muted = muted,
-                        onToggleFavorite = ::toggleFavorite,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                     }
-                    SinjarChannelSidePanel(
-                        modifier = Modifier.weight(0.38f).fillMaxHeight(),
-                        channels = boardChannels,
-                        selectedChannel = selectedChannel,
-                        arabic = arabic,
-                        gold = gold,
-                        muted = muted,
-                        onPlayChannel = ::playChannel
-                    )
+                    Column(
+                        modifier = Modifier.weight(0.34f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SinjarChannelSidePanel(
+                            modifier = Modifier.weight(0.5f).fillMaxWidth(),
+                            channels = boardChannels,
+                            selectedChannel = selectedChannel,
+                            arabic = arabic,
+                            gold = gold,
+                            muted = muted,
+                            onPlayChannel = ::playChannel
+                        )
+                        SinjarProgramCard(
+                            channel = selectedChannel,
+                            isFavorite = selectedChannel?.let { it.streamUrl in favoriteUrls } ?: false,
+                            arabic = arabic,
+                            gold = gold,
+                            muted = muted,
+                            onToggleFavorite = ::toggleFavorite,
+                            modifier = Modifier.weight(0.22f).fillMaxWidth()
+                        )
+                        Column(
+                            modifier = Modifier.weight(0.28f).fillMaxWidth()
+                                .background(Color(0xFF151923), RoundedCornerShape(14.dp))
+                                .border(2.dp, gold, RoundedCornerShape(14.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (section == SinjarSection.LIVE) {
+                                SinjarCategoryPills(
+                                    selected = channelCategory,
+                                    arabic = arabic,
+                                    gold = gold,
+                                    onSelect = { channelCategory = it }
+                                )
+                            }
+                        }
+                    }
                 }
             } else {
                 SinjarPlayerPane(
