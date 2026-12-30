@@ -1,0 +1,25 @@
+name: ROYAL+ Sports Standings Regression
+
+on:
+  push:
+    branches: ["fix/mainline-audio-quran-sports-repair"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-sports-standings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test season resolution and 14-team Syrian standings validation
+        run: deno test supabase/functions/royalplus-sports/standings-validation.test.ts
+      - name: Type-check sports Edge Function
+        run: deno check supabase/functions/royalplus-sports/index.ts
