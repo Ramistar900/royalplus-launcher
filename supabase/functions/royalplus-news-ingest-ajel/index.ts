@@ -28,10 +28,13 @@ function plain(value: string): string {
 }
 function tag(xml: string, name: string): string { return plain(rawTag(xml, name)); }
 function category(raw: string): string {
-  if (/رياضة|sports|sport/i.test(raw)) return "sports";
-  if (/اقتصاد|مال|أعمال|business|econom|market/i.test(raw)) return "economy";
-  if (/منوعات|مجتمع|ثقافة|culture|society|entertainment|lifestyle/i.test(raw)) return "lifestyle";
+  if (/رياضة|رياضي|كرة القدم|مباريات|sports|sport|football|soccer|basketball|tennis|spor|futbol|maç|turnuva/i.test(raw)) return "sports";
+  if (/اقتصاد|اقتصادي|مالية|مال|أعمال|أسواق|سوق|تضخم|عملة|عملات|مصرف|بنك|نفط|ذهب|ميزانية|ضرائب|تجارة|business|econom|market|finance|currency|inflation|central bank|interest rate|oil|gold|budget|tax|trade|tariff|sanction|emtia|ekonomi|finans|piyasa|enflasyon|döviz|merkez bankası|faiz|petrol|altın|bütçe|vergi|ticaret|yaptırım/i.test(raw)) return "economy";
+  if (/منوعات|مجتمع|ثقافة|culture|society|entertainment|lifestyle|kültür|magazin|eğlence/i.test(raw)) return "lifestyle";
   return "news";
+}
+function isEconomicStory(raw: string): boolean {
+  return /اقتصاد|اقتصادي|مالية|مال|أعمال|أسواق|سوق|تضخم|عملة|عملات|سعر الصرف|مصرف|بنك|البنك المركزي|فائدة|فوائد|نفط|غاز|طاقة|ذهب|ميزانية|موازنة|ضرائب|رسوم جمركية|تعرفة|تجارة|استثمار|شركات|رواتب|أجور|أسعار|تكاليف|عقوبات اقتصادية|economic|economy|business|markets?|finance|financial|currency|exchange rate|inflation|central bank|interest rates?|oil|gas|energy|gold|budget|tax(?:es)?|tariff|trade|investment|companies|wages|prices|cost of living|economic sanctions|ekonomi|finans|maliye|piyasa|borsa|enflasyon|kur|döviz|merkez bankası|faiz|petrol|doğalgaz|enerji|altın|bütçe|vergi|gümrük|ticaret|yatırım|şirket|maaş|fiyat|ekonomik yaptırım/i.test(raw);
 }
 function safeDate(value: string): string | null {
   if (!value) return null;
@@ -208,15 +211,25 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
 
 
 const GDELT_FEED_URL = "https://api.gdeltproject.org/api/v2/doc/doc";
-const GDELT_QUERIES = [
-  // GDELT searches its English-translated index; sourcelang keeps the original publishers Arabic.
-  // Broad geography/topics allow Syrian, Arab and international publishers to appear.
-  { category: "news", query: '(Syria OR Damascus OR Aleppo OR Homs OR Daraa OR Latakia OR Hasakah OR Sweida OR Idlib OR Palestine OR Gaza OR Lebanon OR Beirut OR Iraq OR Baghdad OR Jordan OR Yemen OR Egypt OR Sudan OR Libya OR Tunisia OR Algeria OR Morocco OR "Middle East" OR "Arab world" OR politics OR election OR government OR parliament OR diplomacy OR society OR culture OR technology OR science) sourcelang:arabic' },
-  // Economy: Syrian pound, living costs, energy, gold and Arab/global markets.
-  { category: "economy", query: '(Syria OR Damascus OR "Syrian pound" OR currency OR exchange rate OR inflation OR prices OR economy OR markets OR oil OR Brent OR gold OR stocks OR investment OR banks OR trade OR companies OR energy OR "global economy" OR "Arab economy") sourcelang:arabic' },
-  // Sports: Syrian and Arab competitions plus international football and other sports.
-  { category: "sports", query: '(Syria OR "Syrian league" OR "Syrian national team" OR sports OR football OR soccer OR league OR tournament OR championship OR basketball OR tennis OR swimming OR Olympics OR Formula OR boxing OR athletics) sourcelang:arabic' },
+const GDELT_LANGUAGE_POLICIES = [
+  { code: "ar", gdeltLanguage: "arabic" },
+  { code: "en", gdeltLanguage: "english" },
+  { code: "tr", gdeltLanguage: "turkish" },
 ] as const;
+const GDELT_QUERIES = [
+  // Search GDELT's translated index while requiring the original publisher language below.
+  { category: "news", query: '(Syria OR Damascus OR Aleppo OR Homs OR Daraa OR Latakia OR Hasakah OR Sweida OR Idlib OR Palestine OR Gaza OR Lebanon OR Beirut OR Iraq OR Baghdad OR Jordan OR Yemen OR Egypt OR Sudan OR Libya OR Tunisia OR Algeria OR Morocco OR "Middle East" OR "Arab world" OR politics OR election OR government OR parliament OR diplomacy OR society OR culture OR technology OR science)' },
+  // Keep only headlines with an explicit economic signal after retrieval; political news alone is rejected.
+  { category: "economy", query: '(Syria OR Damascus OR "Syrian pound" OR currency OR exchange rate OR inflation OR prices OR economy OR markets OR oil OR Brent OR gold OR investment OR banks OR central bank OR interest rate OR trade OR tariff OR sanctions OR companies OR energy OR "global economy" OR "Arab economy")' },
+  { category: "sports", query: '(Syria OR "Syrian league" OR "Syrian national team" OR sports OR football OR soccer OR league OR tournament OR championship OR basketball OR tennis OR swimming OR Olympics OR Formula OR boxing OR athletics)' },
+] as const;
+function gdeltLanguageCode(value: string): string | null {
+  const language = (value || "").trim().toLowerCase();
+  if (language === "ar" || language.startsWith("arab")) return "ar";
+  if (language === "en" || language.startsWith("english")) return "en";
+  if (language === "tr" || language.startsWith("turkish")) return "tr";
+  return null;
+}
 const VALID_COUNTRY_CODES = new Set([
   "US","CA","JO","AE","BH","DZ","SA","SD","IQ","KW","MA","YE","TN","SY","OM","PS","QA","LB","LY","EG","MR",
   "CN","JP","KR","PT","SE","NO","AT","GR","PL","CH","FI","NL","AU","TR","RU","DE","ES","IT","GB","FR","IR","UA",
@@ -232,10 +245,15 @@ function validCountryCode(value: string): string | null {
   const code = (value || "").trim().toUpperCase();
   return VALID_COUNTRY_CODES.has(code) ? code : null;
 }
-async function ingestGdelt(base: string, headers: Record<string, string>): Promise<Record<string, unknown>> {
+async function ingestGdelt(
+  base: string,
+  headers: Record<string, string>,
+  languagePolicy: (typeof GDELT_LANGUAGE_POLICIES)[number]
+): Promise<Record<string, unknown>> {
+  const claimUrl = GDELT_FEED_URL + "?source_language=" + languagePolicy.code;
   const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_feed_url: GDELT_FEED_URL, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+    body: JSON.stringify({ p_feed_url: claimUrl, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
   });
   if (!claimResp.ok) return { source: "GDELT", ok: false, error: "claim_failed", httpStatus: claimResp.status };
   const claimed = await claimResp.json();
@@ -250,7 +268,7 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
     if (index > 0) await new Promise((resolve) => setTimeout(resolve, 5_200));
     const config = GDELT_QUERIES[index];
     const endpoint = new URL(GDELT_FEED_URL);
-    endpoint.searchParams.set("query", config.query);
+    endpoint.searchParams.set("query", config.query + " sourcelang:" + languagePolicy.gdeltLanguage);
     endpoint.searchParams.set("mode", "ArtList");
     endpoint.searchParams.set("format", "json");
     endpoint.searchParams.set("maxrecords", "100");
@@ -281,11 +299,15 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
         try { parsedUrl = new URL(link); } catch { continue; }
         if (!title || parsedUrl.protocol !== "https:" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) continue;
         const domain = String(article.domain || parsedUrl.hostname).toLowerCase().replace(/^www\./, "");
-        const language = String(article.language || "").toLowerCase();
-        if (language && language !== "ar" && !language.startsWith("arab")) continue;
+        if (gdeltLanguageCode(String(article.language || "")) !== languagePolicy.code) continue;
+        const summary = "";
+        const storyText = title + " " + summary;
+        if (config.category === "economy" && !isEconomicStory(storyText)) continue;
         const published = gdeltTimestamp(String(article.seendate || "")) || new Date().toISOString();
-        const detected = category(title);
-        const assignedCategory = detected === "news" ? config.category : detected;
+        const detected = category(storyText);
+        const assignedCategory = config.category === "economy"
+          ? "economy"
+          : (detected === "news" ? config.category : detected);
         const countryCode = detectCountryCode(title) || validCountryCode(String(article.sourcecountry || ""));
         const expiresAt = new Date(new Date(published).getTime() + 48 * 3600000).toISOString();
         rowsByUrl.set(parsedUrl.toString(), {
@@ -297,7 +319,7 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
           title,
           summary: "",
           image_url: null,
-          language_code: "ar",
+          language_code: languagePolicy.code,
           category: assignedCategory,
           country_code: countryCode,
           published_at: published,
@@ -363,11 +385,11 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
         response_ms: Date.now() - startedAt, items_seen: totalSeen,
         items_inserted: Array.isArray(returned) ? returned.length : rows.length,
         outcome: "success",
-        details: "GDELT open metadata only: headlines and original publisher links; no article body or images stored. " + failures.join("; "),
+        details: "GDELT " + languagePolicy.code + " open metadata only: original-language headlines and publisher links; no article body or images stored. " + failures.join("; "),
       }),
     });
     return {
-      source: "GDELT", ok: true, received: totalSeen, accepted: rows.length,
+      source: "GDELT-" + languagePolicy.code, ok: true, received: totalSeen, accepted: rows.length,
       upserted: Array.isArray(returned) ? returned.length : null,
       failedQueries: failures,
       imagesImported: 0,
@@ -383,7 +405,7 @@ async function ingestGdelt(base: string, headers: Record<string, string>): Promi
       details: "GDELT returned no eligible Arabic headlines. " + failures.join("; "),
     }),
   });
-  return { source: "GDELT", ok: false, received: totalSeen, accepted: 0, failedQueries: failures };
+  return { source: "GDELT-" + languagePolicy.code, ok: false, received: totalSeen, accepted: 0, failedQueries: failures };
 }
 
 
@@ -396,7 +418,9 @@ Deno.serve(async (req: Request) => {
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
   const results = [];
   for (const policy of SOURCE_POLICIES) results.push(await ingestSource(base, headers, policy));
-  results.push(await ingestGdelt(base, headers));
+  for (const languagePolicy of GDELT_LANGUAGE_POLICIES) {
+    results.push(await ingestGdelt(base, headers, languagePolicy));
+  }
   const successCount = results.filter((r) => r.ok === true).length;
   return Response.json({
     ok: successCount > 0, sources: results,
