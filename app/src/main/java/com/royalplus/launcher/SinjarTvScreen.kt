@@ -1061,7 +1061,7 @@ private fun SinjarBottomInfoBar(
     val clock = rememberSinjarClock()
     val details = listOfNotNull(
         channel.country?.takeIf { it.isNotBlank() }?.let { if (arabic) "الدولة: $it" else it },
-        channel.group.takeIf { it.isNotBlank() }?.let { if (arabic) "التصنيف: $it" else it }
+        channel.group?.takeIf { it.isNotBlank() }?.let { if (arabic) "التصنيف: $it" else it }
     ).joinToString("  •  ")
     Row(
         modifier = modifier
