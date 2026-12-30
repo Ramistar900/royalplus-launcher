@@ -272,135 +272,143 @@ internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878))
         playStation(visible[target])
     }
 
-    Row(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Player card
-        Column(
-            modifier = Modifier.weight(0.34f).fillMaxSize()
-                .background(Color(0xFF151B27), RoundedCornerShape(22.dp))
-                .border(1.dp, gold.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
-                .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.royal_radio_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Row(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.royal_radio_logo),
-                contentDescription = if (arabic) "شعار راديو رامي" else "Rami Radio logo",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(96.dp)
-            )
-            Box(modifier = Modifier.size(180.dp), contentAlignment = Alignment.Center) {
-                RoyalRadioWaves(modifier = Modifier.fillMaxSize(), active = isPlaying, gold = gold)
+            // Player card
+            Column(
+                modifier = Modifier.weight(0.34f).fillMaxSize()
+                    .background(Color(0xFF151B27), RoundedCornerShape(22.dp))
+                    .border(1.dp, gold.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Image(
-                    painter = painterResource(R.drawable.royal_radio_icon),
-                    contentDescription = null,
+                    painter = painterResource(R.drawable.royal_radio_logo),
+                    contentDescription = if (arabic) "شعار راديو رامي" else "Rami Radio logo",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(150.dp).clip(CircleShape)
+                    modifier = Modifier.fillMaxWidth().height(96.dp)
                 )
-            }
-            Text(if (arabic) "يعمل الآن" else "Now playing", color = gold, fontSize = 12.sp)
-            Text(
-                nowTitle.ifBlank { current?.name ?: (if (arabic) "اختر محطة" else "Choose a station") },
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (statusText.isNotBlank()) {
-                Text(statusText, color = gold.copy(alpha = 0.9f), fontSize = 12.sp)
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(44.dp).clip(CircleShape)
-                        .border(1.dp, gold.copy(alpha = 0.6f), CircleShape)
-                        .clickable { stepStation(-1) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("⏮", color = gold, fontSize = 16.sp)
+                Box(modifier = Modifier.size(180.dp), contentAlignment = Alignment.Center) {
+                    RoyalRadioWaves(modifier = Modifier.fillMaxSize(), active = isPlaying, gold = gold)
+                    Image(
+                        painter = painterResource(R.drawable.royal_radio_icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(150.dp).clip(CircleShape)
+                    )
                 }
-                Box(
-                    modifier = Modifier.size(64.dp).clip(CircleShape)
-                        .background(gold, CircleShape)
-                        .clickable {
-                            val built = controller ?: return@clickable
-                            if (built.isPlaying) built.pause() else if (built.mediaItemCount > 0) built.play()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (isPlaying) "II" else "▶", color = Color(0xFF151B27), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(if (arabic) "يعمل الآن" else "Now playing", color = gold, fontSize = 12.sp)
+                Text(
+                    nowTitle.ifBlank { current?.name ?: (if (arabic) "اختر محطة" else "Choose a station") },
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (statusText.isNotBlank()) {
+                    Text(statusText, color = gold.copy(alpha = 0.9f), fontSize = 12.sp)
                 }
-                Box(
-                    modifier = Modifier.size(44.dp).clip(CircleShape)
-                        .border(1.dp, gold.copy(alpha = 0.6f), CircleShape)
-                        .clickable { stepStation(1) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("⏭", color = gold, fontSize = 16.sp)
-                }
-            }
-        }
-
-        // Stations
-        Column(modifier = Modifier.weight(0.66f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                if (arabic) "المحطات المميزة" else "Featured stations",
-                color = gold,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(RoyalRadioGenre.values().toList()) { genre ->
-                    val isSelected = genre == selectedGenre
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        modifier = Modifier
-                            .background(if (isSelected) gold.copy(alpha = 0.25f) else Color(0xFF151B27), RoundedCornerShape(18.dp))
-                            .border(1.dp, if (isSelected) gold else Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
-                            .clickable { selectedGenre = genre }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                            .border(1.dp, gold.copy(alpha = 0.6f), CircleShape)
+                            .clickable { stepStation(-1) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(genre.label(arabic), color = if (isSelected) gold else Color.White, fontSize = 12.sp, maxLines = 1)
+                        Text("⏮", color = gold, fontSize = 16.sp)
+                    }
+                    Box(
+                        modifier = Modifier.size(64.dp).clip(CircleShape)
+                            .background(gold, CircleShape)
+                            .clickable {
+                                val built = controller ?: return@clickable
+                                if (built.isPlaying) built.pause() else if (built.mediaItemCount > 0) built.play()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(if (isPlaying) "II" else "▶", color = Color(0xFF151B27), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                            .border(1.dp, gold.copy(alpha = 0.6f), CircleShape)
+                            .clickable { stepStation(1) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("⏭", color = gold, fontSize = 16.sp)
                     }
                 }
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 170.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 8.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                gridItems(visible, key = { it.name }) { station ->
-                    val playingNow = current?.name == station.name
-                    Column(
-                        modifier = Modifier
-                            .background(Color(0xFF151B27), RoundedCornerShape(16.dp))
-                            .border(
-                                1.dp,
-                                if (playingNow) gold else Color.White.copy(alpha = 0.1f),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .clickable { playStation(station) }
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(station.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+
+            // Stations
+            Column(modifier = Modifier.weight(0.66f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (arabic) "المحطات المميزة" else "Featured stations",
+                    color = gold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(RoyalRadioGenre.values().toList()) { genre ->
+                        val isSelected = genre == selectedGenre
+                        Box(
+                            modifier = Modifier
+                                .background(if (isSelected) gold.copy(alpha = 0.25f) else Color(0xFF151B27), RoundedCornerShape(18.dp))
+                                .border(1.dp, if (isSelected) gold else Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
+                                .clickable { selectedGenre = genre }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            Text(genre.label(arabic), color = if (isSelected) gold else Color.White, fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 170.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    gridItems(visible, key = { it.name }) { station ->
+                        val playingNow = current?.name == station.name
+                        Column(
+                            modifier = Modifier
+                                .background(Color(0xFF151B27), RoundedCornerShape(16.dp))
+                                .border(
+                                    1.dp,
+                                    if (playingNow) gold else Color.White.copy(alpha = 0.1f),
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable { playStation(station) }
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(station.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(station.genre.label(arabic), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1)
+                                Box(
+                                    modifier = Modifier
+                                        .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(station.genre.label(arabic), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1)
+                                }
+                                RoyalSignalBars(active = playingNow && isPlaying, gold = gold)
                             }
-                            RoyalSignalBars(active = playingNow && isPlaying, gold = gold)
                         }
                     }
                 }
