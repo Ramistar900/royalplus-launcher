@@ -686,11 +686,13 @@ internal fun RoyalSportsScreen(language: String) {
         RoyalSportsFavorites.setLanguage(context, language)
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(language) {
+        sportsNewsFeed = NewsFeed(emptyList(), isSample = false)
         while (true) {
             sportsNewsFeed = withContext(Dispatchers.IO) {
-                runCatching { NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.SPORTS) }
-                    .getOrElse { NewsFeed(emptyList(), isSample = false) }
+                runCatching {
+                    NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.SPORTS, language)
+                }.getOrElse { NewsFeed(emptyList(), isSample = false) }
             }
             delay(2 * 60 * 1000L)
         }
