@@ -81,11 +81,13 @@ internal fun RoyalEconomyScreen(language: String) {
             delay(5 * 60 * 1000L)
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(language) {
+        newsFeed = NewsFeed(emptyList(), isSample = false)
         while (true) {
             newsFeed = withContext(Dispatchers.IO) {
-                runCatching { NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.ECONOMY) }
-                    .getOrElse { NewsFeed(emptyList(), isSample = false) }
+                runCatching {
+                    NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.ECONOMY, language)
+                }.getOrElse { NewsFeed(emptyList(), isSample = false) }
             }
             delay(2 * 60 * 1000L)
         }
