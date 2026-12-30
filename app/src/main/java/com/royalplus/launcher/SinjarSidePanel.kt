@@ -120,7 +120,7 @@ private object SinjarLogoCache {
 }
 
 @Composable
-private fun SinjarChannelLogo(url: String?, fallback: String, gold: Color, modifier: Modifier) {
+internal fun SinjarChannelLogo(url: String?, fallback: String, gold: Color, modifier: Modifier) {
     var bitmap by remember(url) { mutableStateOf(url?.let { SinjarLogoCache.bitmaps[it] }) }
     LaunchedEffect(url) {
         if (url.isNullOrBlank() || !url.startsWith("https://") || bitmap != null) return@LaunchedEffect

@@ -801,7 +801,7 @@ internal fun RoyalHomeScreen(
                 Column(
                     Modifier.fillMaxSize()
                         .focusGroup()
-                        .then(if (isSinjarPlayerFullscreen) Modifier else Modifier.padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding))
+                        .then(if (isSinjarPlayerFullscreen || selectedDestination == LauncherDestination.SINJAR_TV) Modifier else Modifier.padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding))
                 ) {
                     if (!isSinjarPlayerFullscreen && (showHomeNavigation || searchActive)) {
                     RoyalBrandHeader(
