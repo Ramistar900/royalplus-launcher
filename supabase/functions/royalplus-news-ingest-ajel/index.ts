@@ -302,9 +302,10 @@ async function ingestGdelt(
         if (gdeltLanguageCode(String(article.language || "")) !== languagePolicy.code) continue;
         const summary = "";
         const storyText = title + " " + summary;
-        if (config.category === "economy" && !isEconomicStory(storyText)) continue;
-        const published = gdeltTimestamp(String(article.seendate || "")) || new Date().toISOString();
         const detected = category(storyText);
+        if (config.category === "economy" &&
+          (!isEconomicStory(storyText) || detected === "sports" || detected === "lifestyle")) continue;
+        const published = gdeltTimestamp(String(article.seendate || "")) || new Date().toISOString();
         const assignedCategory = config.category === "economy"
           ? "economy"
           : (detected === "news" ? config.category : detected);
