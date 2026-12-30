@@ -71,8 +71,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 // Visual system taken from the approved news dashboard design.
-private val NewsBgTop = Color(0xFF0E1A33)
-private val NewsBgBottom = Color(0xFF1B1430)
 private val NewsCardFill = Color(0x14FFFFFF)
 private val NewsCardBorder = Color(0x26FFFFFF)
 private val NewsText = Color(0xFFF4F6FA)
@@ -188,13 +186,18 @@ internal fun RoyalNewsScreen(language: String) {
     val sourceNames = remember(active) { active.sourceNamesFor(NewsTickerChannel.NEWS) }
     val clock = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(nowMillis))
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(NewsBgTop, NewsBgBottom)))
-            .padding(horizontal = 28.dp, vertical = 20.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.royal_news_world_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(Modifier.fillMaxSize().background(Color(0x8C0A1628)))
+        Column(
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 20.dp)
+        ) {
             NewsTopBar(
                 clock = clock,
                 title = t("الأخبار", "News", "Haberler"),
