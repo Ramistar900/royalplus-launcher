@@ -117,7 +117,7 @@ internal object EconomyLiveRepository {
                 if (ounce != null) {
                     val price = ounce.optDouble("priceUSD", Double.NaN)
                     val stamp = ounce.optString("timestamp")
-                    if (price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, 72)) {
+                    if (price.isFinite() && price > 0.0 && isFreshTimestamp(stamp, GOLD_MAX_AGE_HOURS)) {
                         val change = signedNumber(ounce, "change24h")
                         quotesCommodities += EconQuote("ذهب عالمي · أونصة", "$" + format(price),
                             change?.let { String.format(Locale.US, "%+.2f%%", it) } ?: "—",

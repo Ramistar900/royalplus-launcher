@@ -81,6 +81,8 @@ assert "MAX_CACHE_AGE_MS = 24L * 60L * 60L * 1000L" in repository
 assert "SYRIA_FX_MAX_AGE_HOURS = 72" in repository
 assert "GLOBAL_FX_MAX_AGE_HOURS = 120" in repository
 assert "GOLD_MAX_AGE_HOURS = 48" in repository
+assert "isFreshTimestamp(stamp, GOLD_MAX_AGE_HOURS)" in repository
+assert "isFreshTimestamp(stamp, 72)" not in repository
 assert "CRYPTO_MAX_AGE_HOURS = 6" in repository
 assert "GOLD_HISTORY_MAX_AGE_HOURS = 7 * 24" in repository
 assert "CALENDAR_MAX_AGE_HOURS = 3" in repository
