@@ -1,5 +1,7 @@
 package com.royalplus.launcher
 
+import com.rami.client.remote.RoyalRemoteServerEndpoint
+
 import com.sinjartv.rstv.RSTVChannel
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -22,11 +24,16 @@ internal data class RamiTvCloudPlayback(
 
 /** Shared RAMI TV catalog client used by ROYAL+; media itself is never proxied. */
 internal object RamiTvCloudCatalog {
-    private const val WORKER_BASE = "https://ramitv.taimd359.workers.dev"
+    private const val DEFAULT_WORKER_BASE = "https://ramitv.taimd359.workers.dev"
+    private val workerBase: String
+        get() = RoyalRemoteServerEndpoint.catalogWorkerUrl
+            .takeIf { it.startsWith("https://", ignoreCase = true) }
+            ?.trimEnd('/')
+            ?: DEFAULT_WORKER_BASE
     private const val MAX_RESPONSE_CHARS = 1_000_000
 
     fun loadChannels(): List<RSTVChannel> {
-        val root = requestJson("$WORKER_BASE/api/channels")
+        val root = requestJson("$workerBase/api/channels")
         require(root.optBoolean("success")) { "RAMI TV catalog request failed" }
         val channels = root.optJSONObject("channels") ?: JSONObject()
 
@@ -40,7 +47,7 @@ internal object RamiTvCloudCatalog {
                     tvgId = "rami-cloud-$numericId",
                     group = "RAMİ TV",
                     logoUrl = null,
-                    streamUrl = "$WORKER_BASE/api/channel/$numericId",
+                    streamUrl = "$workerBase/api/channel/$numericId",
                     sourceIds = setOf("rami-cloud-tv"),
                     sourceNames = setOf("RAMİ TV"),
                     sourceProviders = setOf("RAMİ TV")
@@ -53,7 +60,7 @@ internal object RamiTvCloudCatalog {
     fun loadPlayback(channelId: String): RamiTvCloudPlayback {
         require(channelId.matches(Regex("\\d{1,6}"))) { "Invalid RAMI TV channel ID" }
         val startedAtMs = System.currentTimeMillis()
-        val root = requestJson("$WORKER_BASE/api/channel/$channelId")
+        val root = requestJson("$workerBase/api/channel/$channelId")
         val receivedAtMs = System.currentTimeMillis()
         require(root.optBoolean("success")) { root.optString("error", "RAMI TV playback unavailable") }
 
