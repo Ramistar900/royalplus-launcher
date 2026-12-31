@@ -1037,31 +1037,36 @@ internal fun RoyalSportsScreen(language: String) {
                         Text(errorLabel, color = Color(0xFFFFB4A9), fontSize = 11.sp)
                     }
 
-                    Row(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Children run right-to-left in Arabic: standings, then the match list, then the featured match.
-                        SportsGlassCard(modifier = Modifier.weight(1f)) {
+                    @Composable
+                    fun StandingsPanel(modifier: Modifier, compact: Boolean) {
+                        SportsGlassCard(modifier) {
                             Text(tableHeading, color = RoyalColors.Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             Text(tableLeagueLabel, color = RoyalColors.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(8.dp))
                             SportsTableHeader(arabic, turkish)
+                            val listModifier = if (compact) {
+                                Modifier.fillMaxWidth().height(150.dp)
+                            } else {
+                                Modifier.weight(1f).fillMaxWidth()
+                            }
                             if (tableRows.isEmpty()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(modifier = listModifier, contentAlignment = Alignment.Center) {
                                     Text(tableEmptyLabel, color = RoyalColors.Pearl, fontSize = 13.sp, textAlign = TextAlign.Center)
                                 }
                             } else {
                                 LazyColumn(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = listModifier,
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     items(tableRows, key = { it.rank }) { row -> SportsTableRow(row) }
                                 }
                             }
                         }
+                    }
 
-                        SportsGlassCard(modifier = Modifier.weight(1.15f)) {
+                    @Composable
+                    fun MatchesPanel(modifier: Modifier, compact: Boolean) {
+                        SportsGlassCard(modifier) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1079,8 +1084,13 @@ internal fun RoyalSportsScreen(language: String) {
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
+                            val listModifier = if (compact) {
+                                Modifier.fillMaxWidth().height(180.dp)
+                            } else {
+                                Modifier.weight(1f).fillMaxWidth()
+                            }
                             if (currentFixtures.isEmpty()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(modifier = listModifier, contentAlignment = Alignment.Center) {
                                     Text(
                                         if (loading) loadingLabel else (errorLabel ?: emptyLabel),
                                         color = RoyalColors.Pearl,
@@ -1091,7 +1101,7 @@ internal fun RoyalSportsScreen(language: String) {
                                 }
                             } else {
                                 LazyColumn(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = listModifier,
                                     verticalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     items(currentFixtures, key = { it.id }) { fixture ->
@@ -1105,10 +1115,13 @@ internal fun RoyalSportsScreen(language: String) {
                                 }
                             }
                         }
+                    }
 
-                        SportsGlassCard(modifier = Modifier.weight(1f)) {
+                    @Composable
+                    fun FeaturedPanel(modifier: Modifier) {
+                        SportsGlassCard(modifier) {
                             if (featured == null) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(
                                         if (loading) loadingLabel else (errorLabel ?: emptyLabel),
                                         color = RoyalColors.Pearl,
@@ -1124,6 +1137,54 @@ internal fun RoyalSportsScreen(language: String) {
                                     turkish = turkish,
                                     onOpenDetails = { selectedFixture = it }
                                 )
+                            }
+                        }
+                    }
+
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    ) {
+                        when {
+                            maxWidth < 600.dp -> {
+                                // Phone: a dedicated vertical list; each panel keeps its own
+                                // bounded inner list so touch scrolling remains predictable.
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp)
+                                ) {
+                                    item { FeaturedPanel(Modifier.fillMaxWidth().height(210.dp)) }
+                                    item { MatchesPanel(Modifier.fillMaxWidth().height(250.dp), compact = true) }
+                                    item { StandingsPanel(Modifier.fillMaxWidth().height(235.dp), compact = true) }
+                                }
+                            }
+                            maxWidth < 1000.dp -> {
+                                // Tablet: two fluid columns, with match detail and match list
+                                // grouped together while standings use the second column.
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        FeaturedPanel(Modifier.fillMaxWidth().height(210.dp))
+                                        MatchesPanel(Modifier.weight(1f).fillMaxWidth(), compact = false)
+                                    }
+                                    StandingsPanel(Modifier.weight(1f).fillMaxHeight(), compact = false)
+                                }
+                            }
+                            else -> {
+                                // TV: retain the original three-column dashboard.
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    StandingsPanel(Modifier.weight(1f).fillMaxHeight(), compact = false)
+                                    MatchesPanel(Modifier.weight(1.15f).fillMaxHeight(), compact = false)
+                                    FeaturedPanel(Modifier.weight(1f).fillMaxHeight())
+                                }
                             }
                         }
                     }
