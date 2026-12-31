@@ -74,9 +74,10 @@ object RoyalDualUpdateReceiver {
                             isVersionNewer(currentVersion, minimumVersion)
                         val updateAvailable = isVersionNewer(currentVersion, latestVersion) || mandatory
                         val hasUsablePayload = when (mode) {
-                            "OTA" -> otaUrl.startsWith("https://")
+                            "OTA" -> otaUrl.isBlank() || otaUrl.startsWith("https://")
                             "APK_DOWNLOAD" -> apkUrl.startsWith("https://")
-                            "BOTH" -> apkUrl.startsWith("https://") || otaUrl.startsWith("https://")
+                            "BOTH" -> apkUrl.startsWith("https://") &&
+                                (otaUrl.isBlank() || otaUrl.startsWith("https://"))
                             else -> false
                         }
                         if (updateAvailable && hasUsablePayload) {
@@ -99,6 +100,9 @@ object RoyalDualUpdateReceiver {
 
     suspend fun applyOtaUpdateNow(context: Context, otaUrl: String, newVersion: String): Boolean =
         withContext(Dispatchers.IO) {
+            if (otaUrl.isBlank()) {
+                return@withContext RoyalSharedAppConfigStore.refresh(context)
+            }
             if (!otaUrl.startsWith("https://", ignoreCase = true)) return@withContext false
             try {
                 val conn = (URL(otaUrl).openConnection() as HttpURLConnection).apply {
