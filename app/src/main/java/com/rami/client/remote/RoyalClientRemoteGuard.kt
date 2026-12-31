@@ -226,6 +226,14 @@ fun RoyalAppGatekeeper(
             actionText = null,
             actionUrl = ""
         )
+        appId == "royaltv" && !sharedConfig.featureFlags.getOrDefault("enable_live_tv", true) ->
+            RoyalBlockingOverlayScreen(
+                isMaintenance = true,
+                title = "البث المباشر متوقف",
+                message = "تم إيقاف ميزة البث المباشر مركزياً من لوحة المطور.",
+                actionText = null,
+                actionUrl = ""
+            )
         else -> MaterialTheme(
             colorScheme = MaterialTheme.colorScheme.copy(
                 primary = accent,
