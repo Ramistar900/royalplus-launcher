@@ -1095,6 +1095,7 @@ private fun SinjarPlayerPane(
     }
 }
 
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 enum class SinjarVideoMode(val resizeMode: Int) {
     FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT),
     FILL(AspectRatioFrameLayout.RESIZE_MODE_ZOOM),
