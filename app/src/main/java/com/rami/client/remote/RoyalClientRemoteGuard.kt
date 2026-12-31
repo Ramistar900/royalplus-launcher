@@ -47,7 +47,8 @@ data class RemoteControlState(
     val isForceUpdateRequired: Boolean = false,
     val latestVersion: String = "1.0.0",
     val primaryServerUrl: String = "",
-    val downloadApkUrl: String = ""
+    val downloadApkUrl: String = "",
+    val dualUpdateInfo: DualUpdateInfo? = null
 )
 
 object RoyalClientRemoteGuard {
@@ -63,7 +64,8 @@ object RoyalClientRemoteGuard {
                     "$SUPABASE_URL/rest/v1/app_remote_config" +
                         "?app_id=eq.$encodedAppId" +
                         "&select=maintenance_mode,maintenance_message,force_update," +
-                        "min_required_version,latest_version,primary_server_url,download_url,enabled"
+                        "min_required_version,latest_version,primary_server_url,download_url,enabled," +
+                        "update_mode,ota_bundle_url,update_notes"
                 )
                 val connection = endpoint.openConnection() as HttpURLConnection
                 try {
@@ -91,20 +93,46 @@ object RoyalClientRemoteGuard {
                     val requiredVersion = row.optString("min_required_version", "1.0.0")
                     val latestVersion = row.optString("latest_version", requiredVersion)
                     val downloadUrl = row.optString("download_url", "")
-                    val needsUpdate = row.optBoolean("force_update", false) &&
-                        isVersionOlder(currentAppVersion, requiredVersion) &&
-                        downloadUrl.startsWith("https://", ignoreCase = true)
+                    val otaUrl = row.optString("ota_bundle_url", "")
+                    val requestedMode = row.optString("update_mode", "BOTH").uppercase()
+                    val isBelowMinimum = isVersionOlder(currentAppVersion, requiredVersion)
+                    val mandatory = row.optBoolean("force_update", false) && isBelowMinimum
+                    val versionAvailable = isVersionOlder(currentAppVersion, latestVersion)
+                    val hasApk = downloadUrl.startsWith("https://", ignoreCase = true)
+                    val hasOta = otaUrl.startsWith("https://", ignoreCase = true)
+                    val effectiveMode = when (requestedMode) {
+                        "OTA" -> if (hasOta) "OTA" else ""
+                        "APK_DOWNLOAD" -> if (hasApk) "APK_DOWNLOAD" else ""
+                        "BOTH" -> when {
+                            hasApk && hasOta -> "BOTH"
+                            hasApk -> "APK_DOWNLOAD"
+                            hasOta -> "OTA"
+                            else -> ""
+                        }
+                        else -> ""
+                    }
+                    val updateInfo = if ((versionAvailable || mandatory) && effectiveMode.isNotBlank()) {
+                        DualUpdateInfo(
+                            hasUpdate = true,
+                            updateMode = effectiveMode,
+                            version = latestVersion,
+                            notes = row.optString("update_notes", "يتوفر تحديث جديد للتطبيق."),
+                            apkUrl = downloadUrl.takeIf { hasApk }.orEmpty(),
+                            otaUrl = otaUrl.takeIf { hasOta }.orEmpty(),
+                            isMandatory = mandatory
+                        )
+                    } else null
 
                     return@withContext RemoteControlState(
                         isLoading = false,
                         isMaintenance = maintenance,
                         maintenanceMessage = message,
-                        isForceUpdateRequired = needsUpdate,
+                        isForceUpdateRequired = mandatory && updateInfo != null,
                         latestVersion = latestVersion,
                         primaryServerUrl = row.optString("primary_server_url", "")
                             .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty(),
-                        downloadApkUrl = downloadUrl
-                            .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty()
+                        downloadApkUrl = downloadUrl.takeIf { hasApk }.orEmpty(),
+                        dualUpdateInfo = updateInfo
                     )
                 } finally {
                     connection.disconnect()
@@ -137,23 +165,41 @@ fun RoyalAppGatekeeper(
     onServerUrlUpdated: (String) -> Unit = { RoyalRemoteServerEndpoint.update(it) },
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sharedConfig by RoyalSharedAppConfigStore.config.collectAsState()
     var state by remember(appId) { mutableStateOf(RemoteControlState()) }
 
     LaunchedEffect(appId, currentVersion) {
+        RoyalSharedAppConfigStore.loadSaved(context)
+        launch { RoyalSharedAppConfigStore.refresh(context) }
         val result = RoyalClientRemoteGuard.checkAppStatus(appId, currentVersion)
         state = result
         if (result.primaryServerUrl.isNotBlank()) onServerUrlUpdated(result.primaryServerUrl)
     }
 
+    val accent = remember(sharedConfig.primaryGold) {
+        runCatching { Color(android.graphics.Color.parseColor(sharedConfig.primaryGold)) }
+            .getOrDefault(Color(0xFFE5B94C))
+    }
+    val background = remember(sharedConfig.backgroundDark) {
+        runCatching { Color(android.graphics.Color.parseColor(sharedConfig.backgroundDark)) }
+            .getOrDefault(Color(0xFF0A0C10))
+    }
+    val bannerAccent = remember(sharedConfig.announcementAccent) {
+        runCatching { Color(android.graphics.Color.parseColor(sharedConfig.announcementAccent)) }
+            .getOrDefault(accent)
+    }
+
     when {
         state.isLoading -> Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C10)),
+            modifier = Modifier.fillMaxSize().background(background),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Color(0xFFE5B94C))
+                CircularProgressIndicator(color = accent)
                 Spacer(Modifier.height(14.dp))
-                Text("جارٍ التحقق من حالة التطبيق...", color = Color(0xFFE5B94C), fontSize = 13.sp)
+                Text("جارٍ التحقق من حالة التطبيق...", color = accent, fontSize = 13.sp)
             }
         }
         state.isMaintenance -> RoyalBlockingOverlayScreen(
@@ -163,14 +209,45 @@ fun RoyalAppGatekeeper(
             actionText = null,
             actionUrl = ""
         )
-        state.isForceUpdateRequired -> RoyalBlockingOverlayScreen(
-            isMaintenance = false,
-            title = "تحديث إجباري جديد (${state.latestVersion})",
-            message = "يتوفر إصدار جديد من التطبيق. يرجى التحديث للمتابعة.",
-            actionText = "تحديث التطبيق الآن",
-            actionUrl = state.downloadApkUrl
-        )
-        else -> content()
+        else -> MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme.copy(
+                primary = accent,
+                background = background,
+                surface = background
+            )
+        ) {
+            Box(modifier = Modifier.fillMaxSize().background(background)) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (sharedConfig.announcementEnabled && sharedConfig.announcementText.isNotBlank()) {
+                        Surface(
+                            color = bannerAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, bannerAccent.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = sharedConfig.announcementText,
+                                color = bannerAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                    content()
+                }
+                state.dualUpdateInfo?.let { updateInfo ->
+                    RoyalDualUpdateDialog(
+                        updateInfo = updateInfo,
+                        onDismiss = { state = state.copy(dualUpdateInfo = null, isForceUpdateRequired = false) },
+                        onOtaAppliedSuccess = {
+                            state = state.copy(dualUpdateInfo = null, isForceUpdateRequired = false)
+                            scope.launch { RoyalSharedAppConfigStore.refresh(context) }
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
