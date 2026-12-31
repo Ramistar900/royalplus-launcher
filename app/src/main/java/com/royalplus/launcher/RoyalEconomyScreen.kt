@@ -1,5 +1,8 @@
 package com.royalplus.launcher
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -107,12 +110,14 @@ internal fun RoyalEconomyScreen(language: String) {
     ).filter { it.text.isNotEmpty() }
     val tickerEmpty = t("لا توجد بيانات اقتصادية مؤكدة حالياً", "No confirmed economic data right now", "Şu anda doğrulanmış ekonomik veri yok")
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(EconBgTop, EconBgBottom)))
-            .padding(horizontal = 28.dp, vertical = 22.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.royal_economy_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp)) {
         // Keep every dashboard section reachable on TV and smaller displays.
         // The previous fixed-height column clipped everything below CountryEconomyPanel.
         Column(modifier = Modifier.fillMaxSize()) {
@@ -196,6 +201,7 @@ internal fun RoyalEconomyScreen(language: String) {
                 emptyText = t("لا توجد أخبار اقتصادية حالياً", "No economy headlines right now", "Şu anda ekonomi haberi yok")
             )
             RoyalStripTicker(segments = tickerSegments, emptyText = tickerEmpty)
+        }
         }
         }
     }
