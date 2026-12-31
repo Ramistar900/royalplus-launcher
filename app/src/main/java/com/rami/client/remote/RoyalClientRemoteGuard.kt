@@ -1,0 +1,220 @@
+package com.rami.client.remote
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class RemoteControlState(
+    val isLoading: Boolean = true,
+    val isMaintenance: Boolean = false,
+    val maintenanceMessage: String = "",
+    val isForceUpdateRequired: Boolean = false,
+    val latestVersion: String = "1.0.0",
+    val primaryServerUrl: String = "",
+    val downloadApkUrl: String = ""
+)
+
+object RoyalClientRemoteGuard {
+    private const val SUPABASE_URL = "https://duvxxskgdmgrtaleedqu.supabase.co"
+    // Public publishable key only. Never ship service_role / secret keys in an Android client.
+    private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_L-BfALjb0TkdTlyLTWbFIg_aez3fjQd"
+
+    suspend fun checkAppStatus(appId: String, currentAppVersion: String): RemoteControlState =
+        withContext(Dispatchers.IO) {
+            var connection: HttpURLConnection? = null
+            try {
+                val encodedAppId = URLEncoder.encode(appId, "UTF-8")
+                val endpoint = URL(
+                    "$SUPABASE_URL/rest/v1/app_remote_config" +
+                        "?app_id=eq.$encodedAppId" +
+                        "&select=maintenance_mode,maintenance_message,force_update," +
+                        "min_required_version,latest_version,primary_server_url,download_url,enabled"
+                )
+                connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+                    setRequestProperty("Authorization", "Bearer $SUPABASE_PUBLISHABLE_KEY")
+                    setRequestProperty("Accept", "application/json")
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                    useCaches = false
+                }
+
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    return@withContext RemoteControlState(isLoading = false)
+                }
+
+                val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                if (rows.length() == 0) return@withContext RemoteControlState(isLoading = false)
+
+                val row = rows.getJSONObject(0)
+                val enabled = row.optBoolean("enabled", true)
+                val maintenance = row.optBoolean("maintenance_mode", false) || !enabled
+                val message = row.optString("maintenance_message").takeIf { it.isNotBlank() }
+                    ?: if (!enabled) "تم إيقاف الخدمة مؤقتاً من لوحة المطور."
+                    else "نعمل حالياً على تحسين الخدمة، سنعود قريباً."
+                val requiredVersion = row.optString("min_required_version", "1.0.0")
+                val latestVersion = row.optString("latest_version", requiredVersion)
+                val downloadUrl = row.optString("download_url", "")
+                val needsUpdate = row.optBoolean("force_update", false) &&
+                    isVersionOlder(currentAppVersion, requiredVersion) &&
+                    downloadUrl.startsWith("https://", ignoreCase = true)
+
+                RemoteControlState(
+                    isLoading = false,
+                    isMaintenance = maintenance,
+                    maintenanceMessage = message,
+                    isForceUpdateRequired = needsUpdate,
+                    latestVersion = latestVersion,
+                    primaryServerUrl = row.optString("primary_server_url", "")
+                        .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty(),
+                    downloadApkUrl = downloadUrl
+                        .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty()
+                )
+            } catch (_: Exception) {
+                // A temporary network/API outage must not lock every installed client out.
+                RemoteControlState(isLoading = false)
+            } finally {
+                connection?.disconnect()
+            }
+        }
+
+    private fun isVersionOlder(current: String, required: String): Boolean {
+        val currentParts = Regex("\\d+").findAll(current).mapNotNull { it.value.toIntOrNull() }.toList()
+        val requiredParts = Regex("\\d+").findAll(required).mapNotNull { it.value.toIntOrNull() }.toList()
+        if (currentParts.isEmpty() || requiredParts.isEmpty()) return false
+        val length = maxOf(currentParts.size, requiredParts.size)
+        for (index in 0 until length) {
+            val installed = currentParts.getOrElse(index) { 0 }
+            val minimum = requiredParts.getOrElse(index) { 0 }
+            if (installed < minimum) return true
+            if (installed > minimum) return false
+        }
+        return false
+    }
+}
+
+@Composable
+fun RoyalAppGatekeeper(
+    appId: String,
+    currentVersion: String,
+    onServerUrlUpdated: (String) -> Unit = {},
+    content: @Composable () -> Unit
+) {
+    var state by remember(appId) { mutableStateOf(RemoteControlState()) }
+
+    LaunchedEffect(appId, currentVersion) {
+        val result = RoyalClientRemoteGuard.checkAppStatus(appId, currentVersion)
+        state = result
+        if (result.primaryServerUrl.isNotBlank()) onServerUrlUpdated(result.primaryServerUrl)
+    }
+
+    when {
+        state.isMaintenance -> RoyalBlockingOverlayScreen(
+            isMaintenance = true,
+            title = "الخدمة متوقفة مؤقتاً",
+            message = state.maintenanceMessage,
+            actionText = null,
+            actionUrl = ""
+        )
+        state.isForceUpdateRequired -> RoyalBlockingOverlayScreen(
+            isMaintenance = false,
+            title = "تحديث إجباري جديد (${state.latestVersion})",
+            message = "يتوفر إصدار جديد من التطبيق. يرجى التحديث للمتابعة.",
+            actionText = "تحديث التطبيق الآن",
+            actionUrl = state.downloadApkUrl
+        )
+        else -> content()
+    }
+}
+
+@Composable
+private fun RoyalBlockingOverlayScreen(
+    isMaintenance: Boolean,
+    title: String,
+    message: String,
+    actionText: String?,
+    actionUrl: String
+) {
+    val context = LocalContext.current
+    val gold = Color(0xFFE5B94C)
+    val darkBg = Color(0xFF0A0C10)
+    val cardBg = Color(0xFF131720)
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize().background(darkBg).padding(24.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, gold.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(64.dp).clip(CircleShape)
+                            .background(gold.copy(alpha = 0.15f))
+                    ) {
+                        Icon(
+                            imageVector = if (isMaintenance) Icons.Rounded.Build else Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = gold,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(title, color = gold, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(10.dp))
+                    Text(message, color = Color(0xFFCBD5E1), fontSize = 14.sp,
+                        lineHeight = 22.sp, textAlign = TextAlign.Center)
+                    if (actionText != null && actionUrl.startsWith("https://", ignoreCase = true)) {
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            onClick = {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(actionUrl))) }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = gold),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Text(actionText, color = darkBg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
