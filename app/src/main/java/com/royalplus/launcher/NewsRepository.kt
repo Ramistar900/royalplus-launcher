@@ -12,6 +12,12 @@ import java.util.Locale
 import java.util.TimeZone
 import org.json.JSONArray
 
+internal fun normalizeNewsLanguage(language: String): String = when (language.trim().lowercase(Locale.ROOT)) {
+    "en", "en-us", "en-gb" -> "en"
+    "tr", "tr-tr" -> "tr"
+    else -> "ar"
+}
+
 internal enum class NewsCategory(val key: String) {
     NEWS("news"),
     ECONOMY("economy"),
@@ -73,22 +79,21 @@ internal object NewsRepository {
         "title,summary,provider_name,attribution_text,canonical_url,category,priority,image_url," +
             "image_attribution,image_rights_status,image_reuse_allowed,country_code,published_at,expires_at"
 
-    fun loadFeed(nowMillis: Long, limit: Int = 60): NewsFeed {
-        // Refresh the fixed, allow-listed source first. The server enforces a 10-minute
-        // atomic cooldown, so repeated screen refreshes do not repeatedly fetch the RSS.
+    fun loadFeed(nowMillis: Long, language: String, limit: Int = 60): NewsFeed {
         refreshSources()
-        val rows = loadRemote(nowMillis, limit)
+        val rows = loadRemote(nowMillis, limit, language = language)
         return NewsFeed(rows.filter { it.expiresAtMillis > nowMillis }, isSample = false)
     }
 
-    /** Loads one category at the database boundary so busy general feeds cannot crowd out sports. */
+    /** Category and language are both enforced by PostgREST before rows reach the UI. */
     fun loadCategoryFeed(
         nowMillis: Long,
         category: NewsCategory,
+        language: String,
         limit: Int = 60
     ): NewsFeed {
         refreshSources()
-        val rows = loadRemote(nowMillis, limit, category)
+        val rows = loadRemote(nowMillis, limit, category, language)
         return NewsFeed(
             rows.filter { it.category == category && it.expiresAtMillis > nowMillis },
             isSample = false
@@ -117,7 +122,7 @@ internal object NewsRepository {
         }
     }
 
-    private fun loadRemote(nowMillis: Long, limit: Int, category: NewsCategory? = null): List<NewsItem> {
+    private fun loadRemote(nowMillis: Long, limit: Int, category: NewsCategory? = null, language: String): List<NewsItem> {
         val order = URLEncoder.encode("published_at.desc", "UTF-8")
         val isoNow = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(nowMillis))
         val expiry = URLEncoder.encode(isoNow, "UTF-8")
@@ -125,6 +130,7 @@ internal object NewsRepository {
             "&status=eq.published" +
             "&rights_status=in.(approved,public_domain)" +
             "&expires_at=gt.$expiry" +
+            "&language_code=eq." + URLEncoder.encode(normalizeNewsLanguage(language), "UTF-8") +
             (category?.let { "&category=eq." + URLEncoder.encode(it.key, "UTF-8") } ?: "") +
             "&order=$order&limit=$limit"
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
