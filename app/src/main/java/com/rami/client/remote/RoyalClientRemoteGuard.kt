@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -193,6 +194,20 @@ fun RoyalAppGatekeeper(
         } else {
             val sharedPrimary = RoyalSharedAppConfigStore.config.value.primaryApiUrl
             if (sharedPrimary.isNotBlank()) onServerUrlUpdated(sharedPrimary)
+        }
+
+        while (true) {
+            delay(15 * 60 * 1000L)
+            RoyalSharedAppConfigStore.refresh(context)
+            RoyalRemoteServerEndpoint.updateSharedEndpoints(RoyalSharedAppConfigStore.config.value)
+            val refreshedState = RoyalClientRemoteGuard.checkAppStatus(appId, currentVersion)
+            state = refreshedState
+            if (refreshedState.primaryServerUrl.isNotBlank()) {
+                onServerUrlUpdated(refreshedState.primaryServerUrl)
+            } else {
+                val sharedPrimary = RoyalSharedAppConfigStore.config.value.primaryApiUrl
+                if (sharedPrimary.isNotBlank()) onServerUrlUpdated(sharedPrimary)
+            }
         }
     }
 
