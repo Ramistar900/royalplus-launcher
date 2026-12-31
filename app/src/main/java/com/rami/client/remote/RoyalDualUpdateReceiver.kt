@@ -73,17 +73,23 @@ object RoyalDualUpdateReceiver {
                         val mandatory = obj.optBoolean("force_update", false) &&
                             isVersionNewer(currentVersion, minimumVersion)
                         val updateAvailable = isVersionNewer(currentVersion, latestVersion) || mandatory
-                        val hasUsablePayload = when (mode) {
-                            "OTA" -> otaUrl.isBlank() || otaUrl.startsWith("https://")
-                            "APK_DOWNLOAD" -> apkUrl.startsWith("https://")
-                            "BOTH" -> apkUrl.startsWith("https://") &&
-                                (otaUrl.isBlank() || otaUrl.startsWith("https://"))
-                            else -> false
+                        val hasApk = apkUrl.startsWith("https://")
+                        val hasOta = otaUrl.isBlank() || otaUrl.startsWith("https://")
+                        val effectiveMode = when (mode) {
+                            "OTA" -> if (hasOta) "OTA" else ""
+                            "APK_DOWNLOAD" -> if (hasApk) "APK_DOWNLOAD" else ""
+                            "BOTH" -> when {
+                                hasApk && hasOta -> "BOTH"
+                                hasApk -> "APK_DOWNLOAD"
+                                hasOta -> "OTA"
+                                else -> ""
+                            }
+                            else -> ""
                         }
-                        if (updateAvailable && hasUsablePayload) {
+                        if (updateAvailable && effectiveMode.isNotBlank()) {
                             return@withContext DualUpdateInfo(
                                 hasUpdate = true,
-                                updateMode = mode,
+                                updateMode = effectiveMode,
                                 version = latestVersion,
                                 notes = obj.optString("update_notes", "يتوفر تحديث جديد للتطبيق."),
                                 apkUrl = apkUrl,
