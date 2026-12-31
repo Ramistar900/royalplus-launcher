@@ -136,6 +136,16 @@ fun RoyalAppGatekeeper(
     }
 
     when {
+        state.isLoading -> Box(
+            modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C10)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Color(0xFFE5B94C))
+                Spacer(Modifier.height(14.dp))
+                Text("جارٍ التحقق من حالة التطبيق...", color = Color(0xFFE5B94C), fontSize = 13.sp)
+            }
+        }
         state.isMaintenance -> RoyalBlockingOverlayScreen(
             isMaintenance = true,
             title = "الخدمة متوقفة مؤقتاً",
