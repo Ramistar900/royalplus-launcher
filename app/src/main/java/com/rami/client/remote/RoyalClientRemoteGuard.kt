@@ -193,7 +193,7 @@ fun RoyalAppGatekeeper(
             onServerUrlUpdated(result.primaryServerUrl)
         } else {
             val sharedPrimary = RoyalSharedAppConfigStore.config.value.primaryApiUrl
-            if (sharedPrimary.isNotBlank()) onServerUrlUpdated(sharedPrimary)
+            onServerUrlUpdated(sharedPrimary)
         }
 
         while (true) {
@@ -206,7 +206,7 @@ fun RoyalAppGatekeeper(
                 onServerUrlUpdated(refreshedState.primaryServerUrl)
             } else {
                 val sharedPrimary = RoyalSharedAppConfigStore.config.value.primaryApiUrl
-                if (sharedPrimary.isNotBlank()) onServerUrlUpdated(sharedPrimary)
+                onServerUrlUpdated(sharedPrimary)
             }
         }
     }
