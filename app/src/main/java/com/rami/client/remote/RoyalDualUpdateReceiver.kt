@@ -146,7 +146,8 @@ object RoyalDualUpdateReceiver {
 
         val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_").take(40)
         val fileName = "update-$safeVersion.apk"
-        val destination = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
+        val downloadDirectory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
+        val destination = File(downloadDirectory, fileName)
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(parsedUri).apply {
             setTitle("تحميل التحديث $version")
@@ -163,12 +164,15 @@ object RoyalDualUpdateReceiver {
                 if (intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != downloadId) return
                 runCatching { context.unregisterReceiver(this) }
                 val query = DownloadManager.Query().setFilterById(downloadId)
-                manager.query(query)?.use { cursor ->
-                    if (!cursor.moveToFirst()) return
-                    val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                    if (statusIndex < 0 || cursor.getInt(statusIndex) != DownloadManager.STATUS_SUCCESSFUL) return
-                }
-                if (!destination.isFile || destination.length() <= 0L) return
+                val downloadSucceeded = manager.query(query)?.use { cursor ->
+                    if (!cursor.moveToFirst()) {
+                        false
+                    } else {
+                        val statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                        statusIndex >= 0 && cursor.getInt(statusIndex) == DownloadManager.STATUS_SUCCESSFUL
+                    }
+                } ?: false
+                if (!downloadSucceeded || !destination.isFile || destination.length() <= 0L) return
                 val contentUri = runCatching {
                     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", destination)
                 }.getOrNull() ?: return
