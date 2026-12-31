@@ -30,6 +30,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+object RoyalRemoteServerEndpoint {
+    @Volatile
+    var overrideBaseUrl: String = ""
+        private set
+
+    fun update(url: String) {
+        overrideBaseUrl = url.takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty()
+    }
+}
+
 data class RemoteControlState(
     val isLoading: Boolean = true,
     val isMaintenance: Boolean = false,
@@ -124,7 +134,7 @@ object RoyalClientRemoteGuard {
 fun RoyalAppGatekeeper(
     appId: String,
     currentVersion: String,
-    onServerUrlUpdated: (String) -> Unit = {},
+    onServerUrlUpdated: (String) -> Unit = { RoyalRemoteServerEndpoint.update(it) },
     content: @Composable () -> Unit
 ) {
     var state by remember(appId) { mutableStateOf(RemoteControlState()) }
