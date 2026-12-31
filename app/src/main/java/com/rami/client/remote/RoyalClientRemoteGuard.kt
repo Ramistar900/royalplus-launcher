@@ -34,9 +34,19 @@ object RoyalRemoteServerEndpoint {
     @Volatile
     var overrideBaseUrl: String = ""
         private set
+    @Volatile var backupStreamUrl: String = ""
+        private set
+    @Volatile var catalogWorkerUrl: String = ""
+        private set
 
     fun update(url: String) {
         overrideBaseUrl = url.takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty()
+    }
+
+    fun updateSharedEndpoints(config: RoyalSharedAppConfig) {
+        if (config.primaryApiUrl.isNotBlank()) overrideBaseUrl = config.primaryApiUrl
+        backupStreamUrl = config.backupStreamUrl
+        catalogWorkerUrl = config.catalogWorkerUrl
     }
 }
 
@@ -172,10 +182,17 @@ fun RoyalAppGatekeeper(
 
     LaunchedEffect(appId, currentVersion) {
         RoyalSharedAppConfigStore.loadSaved(context)
-        launch { RoyalSharedAppConfigStore.refresh(context) }
+        val sharedRefresh = launch { RoyalSharedAppConfigStore.refresh(context) }
         val result = RoyalClientRemoteGuard.checkAppStatus(appId, currentVersion)
+        sharedRefresh.join()
         state = result
-        if (result.primaryServerUrl.isNotBlank()) onServerUrlUpdated(result.primaryServerUrl)
+        RoyalRemoteServerEndpoint.updateSharedEndpoints(RoyalSharedAppConfigStore.config.value)
+        if (result.primaryServerUrl.isNotBlank()) {
+            onServerUrlUpdated(result.primaryServerUrl)
+        } else {
+            val sharedPrimary = RoyalSharedAppConfigStore.config.value.primaryApiUrl
+            if (sharedPrimary.isNotBlank()) onServerUrlUpdated(sharedPrimary)
+        }
     }
 
     val accent = remember(sharedConfig.primaryGold) {
