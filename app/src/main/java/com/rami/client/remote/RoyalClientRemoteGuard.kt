@@ -47,7 +47,6 @@ object RoyalClientRemoteGuard {
 
     suspend fun checkAppStatus(appId: String, currentAppVersion: String): RemoteControlState =
         withContext(Dispatchers.IO) {
-            var connection: HttpURLConnection? = null
             try {
                 val encodedAppId = URLEncoder.encode(appId, "UTF-8")
                 val endpoint = URL(
@@ -56,52 +55,53 @@ object RoyalClientRemoteGuard {
                         "&select=maintenance_mode,maintenance_message,force_update," +
                         "min_required_version,latest_version,primary_server_url,download_url,enabled"
                 )
-                connection = (endpoint.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
-                    setRequestProperty("Authorization", "Bearer $SUPABASE_PUBLISHABLE_KEY")
-                    setRequestProperty("Accept", "application/json")
-                    connectTimeout = 5_000
-                    readTimeout = 5_000
-                    useCaches = false
+                val connection = endpoint.openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = "GET"
+                    connection.setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+                    connection.setRequestProperty("Authorization", "Bearer $SUPABASE_PUBLISHABLE_KEY")
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.connectTimeout = 5_000
+                    connection.readTimeout = 5_000
+                    connection.useCaches = false
+
+                    if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                        return@withContext RemoteControlState(isLoading = false)
+                    }
+
+                    val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+                    if (rows.length() == 0) return@withContext RemoteControlState(isLoading = false)
+
+                    val row = rows.getJSONObject(0)
+                    val enabled = row.optBoolean("enabled", true)
+                    val maintenance = row.optBoolean("maintenance_mode", false) || !enabled
+                    val message = row.optString("maintenance_message").takeIf { it.isNotBlank() }
+                        ?: if (!enabled) "تم إيقاف الخدمة مؤقتاً من لوحة المطور."
+                        else "نعمل حالياً على تحسين الخدمة، سنعود قريباً."
+                    val requiredVersion = row.optString("min_required_version", "1.0.0")
+                    val latestVersion = row.optString("latest_version", requiredVersion)
+                    val downloadUrl = row.optString("download_url", "")
+                    val needsUpdate = row.optBoolean("force_update", false) &&
+                        isVersionOlder(currentAppVersion, requiredVersion) &&
+                        downloadUrl.startsWith("https://", ignoreCase = true)
+
+                    return@withContext RemoteControlState(
+                        isLoading = false,
+                        isMaintenance = maintenance,
+                        maintenanceMessage = message,
+                        isForceUpdateRequired = needsUpdate,
+                        latestVersion = latestVersion,
+                        primaryServerUrl = row.optString("primary_server_url", "")
+                            .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty(),
+                        downloadApkUrl = downloadUrl
+                            .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty()
+                    )
+                } finally {
+                    connection.disconnect()
                 }
-
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    return@withContext RemoteControlState(isLoading = false)
-                }
-
-                val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-                if (rows.length() == 0) return@withContext RemoteControlState(isLoading = false)
-
-                val row = rows.getJSONObject(0)
-                val enabled = row.optBoolean("enabled", true)
-                val maintenance = row.optBoolean("maintenance_mode", false) || !enabled
-                val message = row.optString("maintenance_message").takeIf { it.isNotBlank() }
-                    ?: if (!enabled) "تم إيقاف الخدمة مؤقتاً من لوحة المطور."
-                    else "نعمل حالياً على تحسين الخدمة، سنعود قريباً."
-                val requiredVersion = row.optString("min_required_version", "1.0.0")
-                val latestVersion = row.optString("latest_version", requiredVersion)
-                val downloadUrl = row.optString("download_url", "")
-                val needsUpdate = row.optBoolean("force_update", false) &&
-                    isVersionOlder(currentAppVersion, requiredVersion) &&
-                    downloadUrl.startsWith("https://", ignoreCase = true)
-
-                RemoteControlState(
-                    isLoading = false,
-                    isMaintenance = maintenance,
-                    maintenanceMessage = message,
-                    isForceUpdateRequired = needsUpdate,
-                    latestVersion = latestVersion,
-                    primaryServerUrl = row.optString("primary_server_url", "")
-                        .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty(),
-                    downloadApkUrl = downloadUrl
-                        .takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty()
-                )
             } catch (_: Exception) {
                 // A temporary network/API outage must not lock every installed client out.
                 RemoteControlState(isLoading = false)
-            } finally {
-                connection?.disconnect()
             }
         }
 
