@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -835,9 +836,14 @@ internal fun RoyalSportsScreen(language: String) {
         Box(
             modifier = Modifier.fillMaxSize()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xD91A7652), Color(0xC40C4937), Color(0xDC082C25))))
                 .border(1.dp, Color(0x667FFFC1), RoundedCornerShape(22.dp))
         ) {
+            Image(
+                painter = painterResource(R.drawable.royal_sports_bg),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
             SportsPitchGlassBackground(Modifier.matchParentSize())
             if (selectedFixture != null) {
                 BackHandler(enabled = true) { selectedFixture = null }
