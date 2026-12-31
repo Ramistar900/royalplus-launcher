@@ -178,4 +178,14 @@ class NewsTickerRoutingTest {
         assertEquals(1, result.count { it.sourceName == "Syrian outlet" })
     }
 
+    @Test
+    fun selectedNewsLanguageIsNormalizedWithoutTranslationOrCrossLanguageFallback() {
+        assertEquals("ar", normalizeNewsLanguage("ar"))
+        assertEquals("en", normalizeNewsLanguage("en"))
+        assertEquals("tr", normalizeNewsLanguage("tr"))
+        assertEquals("en", normalizeNewsLanguage("en-GB"))
+        assertEquals("tr", normalizeNewsLanguage("tr-TR"))
+        assertEquals("ar", normalizeNewsLanguage("unsupported"))
+    }
+
 }

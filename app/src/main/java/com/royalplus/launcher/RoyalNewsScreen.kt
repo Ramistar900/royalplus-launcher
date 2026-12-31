@@ -115,12 +115,14 @@ internal fun RoyalNewsScreen(language: String) {
     var selected by remember { mutableStateOf(0) }
     val context = LocalContext.current
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(language) {
+        feed = NewsFeed(emptyList(), isSample = false)
         while (true) {
             val now = System.currentTimeMillis()
             nowMillis = now
             feed = withContext(Dispatchers.IO) {
-                runCatching { NewsRepository.loadFeed(now) }.getOrElse { NewsFeed(emptyList(), isSample = false) }
+                runCatching { NewsRepository.loadFeed(now, language) }
+                    .getOrElse { NewsFeed(emptyList(), isSample = false) }
             }
             delay(REFRESH_MS)
         }

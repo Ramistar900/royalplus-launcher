@@ -49,6 +49,8 @@ assert "TickerSegment" not in NEWS and "الرياضة والمنوعات" not i
 assert "RoyalNewsTicker(" in ECONOMY
 assert "channel = NewsTickerChannel.ECONOMY" in ECONOMY
 assert "NewsRepository.loadCategoryFeed" in ECONOMY and "NewsCategory.ECONOMY" in ECONOMY
+assert "NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.ECONOMY, language)" in ECONOMY
+assert "LaunchedEffect(language)" in ECONOMY
 assert "NewsSourcesDirectory(" in ECONOMY and "sourceNamesFor(NewsTickerChannel.ECONOMY)" in ECONOMY
 assert "delay(2 * 60 * 1000L)" in ECONOMY
 assert "NewsTickerChannel.SPORTS" not in ECONOMY
@@ -87,8 +89,13 @@ assert "tickerRemovesDuplicateHeadlinesFromDifferentPublishers" in TICKER_TEST
 assert "RoyalNewsTicker(" in SPORTS and "channel = NewsTickerChannel.SPORTS" in SPORTS
 assert "NewsSourcesDirectory(" in SPORTS and "sourceNamesFor(NewsTickerChannel.SPORTS)" in SPORTS
 assert "NewsRepository.loadCategoryFeed(" in SPORTS
+assert "NewsRepository.loadCategoryFeed(System.currentTimeMillis(), NewsCategory.SPORTS, language)" in SPORTS
+assert "LaunchedEffect(language)" in SPORTS
 assert "NewsCategory.SPORTS" in SPORTS
 assert "fun loadCategoryFeed(" in REPO and "category=eq." in REPO
+assert "normalizeNewsLanguage(language)" in REPO
+assert '"&language_code=eq."' in REPO
+assert 'NewsRepository.loadFeed(now, language)' in NEWS
 
 # Repository must match the actual normalized Supabase table, not the obsolete UI schema.
 for field in ("provider_name", "attribution_text", "canonical_url", "image_attribution", "image_rights_status",
@@ -116,14 +123,19 @@ assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
 assert "policy.removalSyncHours !== null" in INGEST
 assert "detectCountryCode(title + \" \" + summary)" in INGEST or "detectCountryCode(title)" in INGEST
 assert "async function ingestGdelt" in INGEST
-assert "GDELT_QUERIES" in INGEST and "sourcelang:arabic" in INGEST
+assert "GDELT_QUERIES" in INGEST and "GDELT_LANGUAGE_POLICIES" in INGEST
+assert 'gdeltLanguage: "arabic"' in INGEST and 'gdeltLanguage: "english"' in INGEST and 'gdeltLanguage: "turkish"' in INGEST
+assert 'language_code: languagePolicy.code' in INGEST
+assert 'gdeltLanguageCode(String(article.language || "")) !== languagePolicy.code' in INGEST
+assert "isEconomicStory(storyText)" in INGEST
 assert "Syria OR Damascus OR Aleppo" in INGEST, "GDELT must query its English-translated index"
 assert "Syrian pound" in INGEST and '"Syrian league"' in INGEST
 assert "AbortSignal.timeout(25_000)" in INGEST
 assert r"(\d{4})(\d{2})(\d{2})T?" in INGEST, "GDELT native timestamp format must parse"
 assert "headline_and_link_only" in INGEST and "GDELT Project" in INGEST
 assert "attempt < 3" in INGEST and "status !== 429" in INGEST
-assert 'language && language !== "ar"' in INGEST
+assert 'language && language !== "ar"' not in INGEST
+assert "source_language=" in INGEST
 assert "royalplus_news_source_checks" in INGEST
 assert "rights_status: \"approved\"" in INGEST
 assert "newsGeographyRank" in NEWS and '\"SY\" -> 0' in NEWS
@@ -137,6 +149,7 @@ fetch_claim = migration_root / "20261215000000_royalplus_news_fetch_claim.sql"
 alhurra_feed = migration_root / "20261215042210_royalplus_news_alhurra_feed.sql"
 kurdistan_candidate = migration_root / "20261215042717_royalplus_news_kurdistan24_candidate.sql"
 alhurra_notice = migration_root / "20261215042823_royalplus_news_alhurra_arabic_notice.sql"
+language_feeds = migration_root / "20261230074500_royalplus_news_language_feeds.sql"
 assert catalog.is_file(), "base news catalog migration missing"
 assert hero.is_file() and permissions.is_file(), "hero image rights migrations missing"
 assert fetch_claim.is_file(), "server-side feed cooldown migration missing"
@@ -147,6 +160,11 @@ candidate_sql = kurdistan_candidate.read_text(encoding="utf-8").lower()
 assert "permission_required" in candidate_sql and "fetch_enabled=false" in candidate_sql
 assert "https://www.kurdistan24.net/ckb/rss.xml" in candidate_sql
 assert alhurra_notice.is_file(), "exact Arabic MBN notice migration missing"
+assert language_feeds.is_file(), "separate Arabic/English/Turkish GDELT feed migration missing"
+language_sql = language_feeds.read_text(encoding="utf-8")
+for code in ("ar", "en", "tr"):
+    assert f"source_language={code}" in language_sql
+assert "fetch_enabled = true" in language_sql
 assert "حقوق الطبع محفوظة لشبكة الشرق الأوسط للإرسال 2015" in alhurra_notice.read_text(encoding="utf-8")
 assert "claim_royalplus_news_feed_fetch" in fetch_claim.read_text(encoding="utf-8")
 hero_sql = hero.read_text(encoding="utf-8").lower()
