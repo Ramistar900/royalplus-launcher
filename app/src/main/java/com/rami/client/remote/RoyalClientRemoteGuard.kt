@@ -110,7 +110,7 @@ object RoyalClientRemoteGuard {
                     val mandatory = row.optBoolean("force_update", false) && isBelowMinimum
                     val versionAvailable = isVersionOlder(currentAppVersion, latestVersion)
                     val hasApk = downloadUrl.startsWith("https://", ignoreCase = true)
-                    val hasOta = otaUrl.isBlank() || otaUrl.startsWith("https://", ignoreCase = true)
+                    val hasOta = otaUrl.isNotBlank() && otaUrl.startsWith("https://", ignoreCase = true)
                     val effectiveMode = when (requestedMode) {
                         "OTA" -> if (hasOta) "OTA" else ""
                         "APK_DOWNLOAD" -> if (hasApk) "APK_DOWNLOAD" else ""
