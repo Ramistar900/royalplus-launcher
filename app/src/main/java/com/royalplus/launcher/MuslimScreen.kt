@@ -264,9 +264,14 @@ internal fun MuslimScreen(
 
     val logoRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(Modifier.fillMaxSize()) {
+    Image(
+        painter = painterResource(R.drawable.royal_muslim_bg),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize()
+    )
     Column(
         modifier = Modifier.fillMaxSize()
-            .background(RoyalColors.Black)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(adaptiveProfile.itemSpacing)
