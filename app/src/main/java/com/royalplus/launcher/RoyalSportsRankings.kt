@@ -317,7 +317,7 @@ private object RoyalSportsRankingRepository {
         if (competition.id == 425) {
             val allEntries = groups.flatMap { it.entries }
             val uniqueRanks = allEntries.map { it.rank }.toSet()
-            val uniqueTeams = allEntries.map { it.team.trim().lowercase() }.toSet()
+            val uniqueTeams = allEntries.map { it.team.trim().lowercase(Locale.ROOT) }.toSet()
             if (allEntries.size != 14 || uniqueRanks != (1..14).toSet() || uniqueTeams.size != 14) {
                 throw IllegalStateException("syrian_standings_invalid_team_or_rank_count")
             }
@@ -327,8 +327,8 @@ private object RoyalSportsRankingRepository {
         }
 
         RoyalSportsStandings(
-            league = league.optString("name", "").ifBlank { competition.name },
-            leagueLogo = league.optString("logo", "").ifBlank { competition.logoUrl },
+            league = league.optString("name", competition.name),
+            leagueLogo = league.optString("logo", competition.logoUrl),
             season = league.optInt("season", competition.season),
             updatedAt = cacheUpdatedAt,
             groups = groups
@@ -341,13 +341,25 @@ internal fun RoyalSportsRankingsScreen(
     language: String,
     refreshSequence: Int,
     favoriteTeamIds: Set<Int>,
-    onToggleFavoriteTeam: (RoyalSportsFavoriteTeam) -> Unit
+    onToggleFavoriteTeam: (RoyalSportsFavoriteTeam) -> Unit,
+    // When set by the sports board, the category is chosen by its own tab and the inner row is hidden.
+    externalKind: Int? = null
 ) {
     val context = LocalContext.current.applicationContext
     val arabic = language == "ar"
     val turkish = language == "tr"
-    var selectedKind by remember { mutableStateOf(RoyalSportsRankingKind.NATIONAL_TEAMS) }
-    var selectedCompetitionId by remember { mutableStateOf(RoyalSportsRankingCatalog.domesticLeagues.first().id) }
+    var selectedKind by remember(externalKind) {
+        mutableStateOf(
+            externalKind?.let { listOf(RoyalSportsRankingKind.NATIONAL_TEAMS, RoyalSportsRankingKind.DOMESTIC_LEAGUES, RoyalSportsRankingKind.INTERNATIONAL_GROUPS).getOrNull(it) }
+                ?: RoyalSportsRankingKind.NATIONAL_TEAMS
+        )
+    }
+    var selectedCompetitionId by remember(externalKind) {
+        mutableStateOf(
+            if (externalKind == 2) RoyalSportsRankingCatalog.internationalCompetitions.first().id
+            else RoyalSportsRankingCatalog.domesticLeagues.first().id
+        )
+    }
     var fifaTeams by remember { mutableStateOf<List<RoyalSportsFifaTeam>>(emptyList()) }
     var fifaDate by remember { mutableStateOf("") }
     var standings by remember { mutableStateOf<RoyalSportsStandings?>(null) }
@@ -365,9 +377,6 @@ internal fun RoyalSportsRankingsScreen(
     LaunchedEffect(selectedKind, selectedCompetitionId, refreshSequence) {
         loading = true
         error = null
-        standings = null
-        fifaTeams = emptyList()
-        fifaDate = ""
         try {
             when (selectedKind) {
                 RoyalSportsRankingKind.NATIONAL_TEAMS -> {
@@ -408,18 +417,13 @@ internal fun RoyalSportsRankingsScreen(
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
+        if (externalKind == null) Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             categoryOptions.forEachIndexed { index, kind ->
                 RankingCategoryButton(
                     label = labels[index],
-                    icon = when (kind) {
-                        RoyalSportsRankingKind.NATIONAL_TEAMS -> RoyalSportsGlyph.NATIONAL_TEAMS
-                        RoyalSportsRankingKind.DOMESTIC_LEAGUES -> RoyalSportsGlyph.DOMESTIC_LEAGUES
-                        RoyalSportsRankingKind.INTERNATIONAL_GROUPS -> RoyalSportsGlyph.INTERNATIONAL_GROUPS
-                    },
                     selected = selectedKind == kind,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -558,27 +562,21 @@ internal fun RoyalSportsRankingsScreen(
 @Composable
 private fun RankingCategoryButton(
     label: String,
-    icon: RoyalSportsGlyph,
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(11.dp)
-    Column(
+    Row(
         modifier = modifier.clip(shape)
             .background(if (selected) Color(0xCC1B6848) else Color(0x77204435))
             .border(1.dp, if (selected) Color(0xFF9BF1B8) else Color(0x448EE6B4), shape)
             .clickable(onClick = onClick)
             .focusable()
-            .padding(horizontal = 5.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 5.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        RoyalSportsIcon(
-            icon = icon,
-            modifier = Modifier.size(royalSportsIconSize(30.dp, 42.dp)),
-            contentDescription = label
-        )
         Text(
             label,
             color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
@@ -694,7 +692,9 @@ private fun FifaRankingRow(team: RoyalSportsFifaTeam) {
                 .background(Color(0xFF274D42)),
             contentAlignment = Alignment.Center
         ) {
-            if (!team.flagUrl.isNullOrBlank() && RoyalSportsProviderImageCache.isAllowed(team.flagUrl)) {
+            if (isSyriaCountry(team.code) || isSyriaCountry(team.country)) {
+                SyrianFlag(Modifier.fillMaxSize())
+            } else if (!team.flagUrl.isNullOrBlank() && RoyalSportsProviderImageCache.isAllowed(team.flagUrl)) {
                 RoyalSportsProviderImage(team.flagUrl, Modifier.fillMaxSize(), RoyalSportsGlyph.TEAMS, team.country)
             } else {
                 Text(team.code.take(3), color = RoyalColors.Pearl, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -728,7 +728,7 @@ private fun StandingsColumnHeader(arabic: Boolean, turkish: Boolean) {
         Text(if (arabic) "ف-ت-خ" else if (turkish) "G-B-M" else "W-D-L", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(48.dp))
         Text("+/-", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(32.dp))
         Text(if (arabic) "نقاط" else if (turkish) "Puan" else "Pts", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(30.dp))
-        RoyalSportsIcon(RoyalSportsGlyph.FAVORITES, modifier = Modifier.width(24.dp), contentDescription = if (arabic) "المفضلة" else "Favorites")
+        Text("★", color = RoyalColors.Gold, fontSize = 8.sp, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
     }
 }
 
@@ -780,7 +780,7 @@ private fun StandingsEntryRow(
             )
         }
         Text(entry.played.toString(), color = RoyalColors.Pearl, fontSize = 9.sp, modifier = Modifier.width(28.dp))
-        Text(if (entry.wins < 0 || entry.draws < 0 || entry.losses < 0) "—" else "${entry.wins}-${entry.draws}-${entry.losses}", color = RoyalColors.Pearl, fontSize = 8.sp, modifier = Modifier.width(48.dp))
+        Text("${entry.wins}-${entry.draws}-${entry.losses}", color = RoyalColors.Pearl, fontSize = 8.sp, modifier = Modifier.width(48.dp))
         Text(
             if (entry.isRelegationZone) "●" else movementText,
             color = if (entry.isRelegationZone) Color(0xFFFF7777) else movementColor,
@@ -789,9 +789,11 @@ private fun StandingsEntryRow(
             modifier = Modifier.width(32.dp)
         )
         Text(entry.points.toString(), color = RoyalColors.Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(30.dp))
-        RoyalSportsIcon(
-            icon = RoyalSportsGlyph.FAVORITES,
-            contentDescription = if (isFavorite) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+        Text(
+            text = if (isFavorite) "★" else "☆",
+            color = if (isFavorite) RoyalColors.Gold else Color(0xFFB7D7D0),
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center,
             modifier = Modifier.width(24.dp)
                 .clip(RoundedCornerShape(50))
                 .clickable(enabled = entry.teamId > 0, onClick = onToggleFavorite)
@@ -890,81 +892,46 @@ private fun localizedRankingCompetitionName(value: String, country: String, arab
     return value
 }
 
+// Compact standings rows for the sports board's standings card (first group of the table).
+internal data class RoyalSportsTablePreviewRow(
+    val rank: Int,
+    val teamId: Int,
+    val team: String,
+    val logo: String,
+    val played: Int,
+    val wins: Int,
+    val draws: Int,
+    val losses: Int,
+    val goalsFor: Int,
+    val goalsAgainst: Int,
+    val goalsDiff: Int,
+    val points: Int
+)
 
-@Composable
-internal fun RoyalSportsStandingsPreview(
-    language: String,
-    refreshSequence: Int,
-    onOpenRankings: () -> Unit
-) {
-    val context = LocalContext.current.applicationContext
-    val arabic = language == "ar"
-    var standings by remember { mutableStateOf<RoyalSportsStandings?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-
-    LaunchedEffect(refreshSequence, language) {
-        loading = true
-        failed = false
-        try {
-            val syria = RoyalSportsRankingCatalog.domesticLeagues.first { it.id == 425 }
-            standings = RoyalSportsRankingRepository.loadStandings(context, syria)
-        } catch (_: Exception) {
-            failed = true
-        } finally {
-            loading = false
-        }
-    }
-
-    Text(
-        if (arabic) "الدوري السوري الممتاز" else "SYRIAN PREMIER LEAGUE",
-        color = Color(0xFFFFE28A),
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold
+internal suspend fun loadSportsTablePreview(
+    context: Context,
+    leagueId: Int,
+    season: Int
+): List<RoyalSportsTablePreviewRow> {
+    if (leagueId <= 0 || season <= 0) return emptyList()
+    val standings = RoyalSportsRankingRepository.loadStandings(
+        context,
+        RoyalSportsRankingCompetition(leagueId, "", season, "")
     )
-    val rows = standings?.groups?.firstOrNull()?.entries.orEmpty().take(5)
-    if (rows.isEmpty()) {
-        Text(
-            when {
-                loading && arabic -> "جارٍ تحميل جدول الترتيب…"
-                failed && arabic -> "تعذر تحميل الترتيب حالياً"
-                arabic -> "لا تتوفر بيانات الترتيب"
-                loading -> "Loading standings…"
-                else -> "Standings are temporarily unavailable"
-            },
-            color = Color.White,
-            fontSize = 10.sp
+    return standings.groups.firstOrNull()?.entries.orEmpty().map { entry ->
+        RoyalSportsTablePreviewRow(
+            rank = entry.rank,
+            teamId = entry.teamId,
+            team = entry.team,
+            logo = entry.logo,
+            played = entry.played,
+            wins = entry.wins,
+            draws = entry.draws,
+            losses = entry.losses,
+            goalsFor = entry.goalsFor,
+            goalsAgainst = entry.goalsAgainst,
+            goalsDiff = entry.goalsDiff,
+            points = entry.points
         )
-    } else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (arabic) "#" else "POS", color = Color(0xFFD8F5E8), fontSize = 8.sp, modifier = Modifier.width(24.dp))
-            Text(if (arabic) "الفريق" else "TEAM", color = Color(0xFFD8F5E8), fontSize = 8.sp, modifier = Modifier.weight(1f))
-            Text(if (arabic) "لعب" else "P", color = Color(0xFFD8F5E8), fontSize = 8.sp, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
-            Text(if (arabic) "نقاط" else "PTS", color = Color(0xFFFFE28A), fontSize = 8.sp, modifier = Modifier.width(32.dp), textAlign = TextAlign.End)
-        }
-        rows.forEach { entry ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(entry.rank.toString(), color = Color.White, fontSize = 10.sp, modifier = Modifier.width(24.dp))
-                RoyalSportsProviderImage(
-                    url = entry.logo,
-                    modifier = Modifier.size(17.dp),
-                    fallback = RoyalSportsGlyph.TEAMS,
-                    description = entry.team
-                )
-                Text(entry.team, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 5.dp))
-                Text(entry.played.toString(), color = Color(0xFFD8F5E8), fontSize = 9.sp, modifier = Modifier.width(24.dp), textAlign = TextAlign.Center)
-                Text(entry.points.toString(), color = Color(0xFFFFE28A), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = TextAlign.End)
-            }
-        }
     }
-    Text(
-        if (arabic) "عرض جميع جداول الترتيب" else "VIEW ALL STANDINGS",
-        color = Color(0xFFFFE28A),
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.clickable(onClick = onOpenRankings).focusable().padding(vertical = 4.dp)
-    )
 }

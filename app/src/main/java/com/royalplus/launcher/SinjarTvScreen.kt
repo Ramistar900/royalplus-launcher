@@ -5,11 +5,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +35,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Schedule
+import android.net.TrafficStats
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Refresh
@@ -43,6 +57,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +127,6 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     val favoriteWriteMutex = remember { Mutex() }
     var section by remember { mutableStateOf(SinjarSection.LIVE) }
     var channels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
-    var ramiNetworkChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
     var remoteCatalogSources by remember { mutableStateOf<List<RemotePlaylistSource>>(emptyList()) }
     var remoteCatalogChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
     var cloudRamiChannels by remember { mutableStateOf<List<RSTVChannel>>(emptyList()) }
@@ -120,6 +137,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     var busyPackageId by remember { mutableStateOf<String?>(null) }
     var selectedChannel by remember { mutableStateOf<RSTVChannel?>(null) }
     var isFullscreen by remember { mutableStateOf(false) }
+    var channelCategory by remember { mutableStateOf(SinjarChannelCategory.ALL) }
 
     val baseSourceEntries = remember {
         val douboCountries = RemotePlaylistSources.douboCountryPackages()
@@ -167,32 +185,34 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             candidates[definition.source.id] = definition.source to definition.refreshIntervalMinutes
         }
 
-        val syncPreferences = context.getSharedPreferences("sinjar_remote_iptv_sync", android.content.Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        var refreshed = 0
-        candidates.values.forEach { (source, intervalMinutes) ->
-            val lastRefresh = syncPreferences.getLong("last_refresh_${source.id}", 0L)
-            if (now - lastRefresh < intervalMinutes * 60_000L) return@forEach
-            runCatching {
-                val content = withContext(Dispatchers.IO) { RemotePlaylistDownloader.download(source) }
-                val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content) }
-                require(parsed.isValidPlaylist && parsed.channels.isNotEmpty()) {
-                    "لم يُرجع المصدر قائمة قنوات صالحة"
-                }
-                val snapshot = RemoteSourceSnapshot(
-                    id = source.id,
-                    name = source.name,
-                    provider = source.provider,
-                    attribution = source.attribution,
-                    content = content
-                )
-                withContext(Dispatchers.IO) { LocalLibraryStore.saveRemoteSource(context, snapshot) }
-                syncPreferences.edit().putLong("last_refresh_${source.id}", now).apply()
-            }.onSuccess { refreshed++ }
+        SinjarIptvSyncCoordinator.mutex.withLock {
+            val syncPreferences = context.getSharedPreferences("sinjar_remote_iptv_sync", android.content.Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            var refreshed = 0
+            candidates.values.forEach { (source, intervalMinutes) ->
+                val lastRefresh = syncPreferences.getLong("last_refresh_${source.id}", 0L)
+                if (now - lastRefresh < intervalMinutes * 60_000L) return@forEach
+                runCatching {
+                    val content = withContext(Dispatchers.IO) { RemotePlaylistDownloader.download(source) }
+                    val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content) }
+                    require(parsed.isValidPlaylist && parsed.channels.isNotEmpty()) {
+                        "لم يُرجع المصدر قائمة قنوات صالحة"
+                    }
+                    val snapshot = RemoteSourceSnapshot(
+                        id = source.id,
+                        name = source.name,
+                        provider = source.provider,
+                        attribution = source.attribution,
+                        content = content
+                    )
+                    withContext(Dispatchers.IO) { LocalLibraryStore.saveRemoteSource(context, snapshot) }
+                    syncPreferences.edit().putLong("last_refresh_${source.id}", System.currentTimeMillis()).apply()
+                }.onSuccess { refreshed++ }
+            }
+            if (refreshed > 0) reloadLibrary()
         }
-        if (refreshed > 0) reloadLibrary()
         if (selectedChannel == null) {
-            status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV: ${ramiNetworkChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
+            status = "الكتالوج ${catalog.revision} • قنوات RAMİ TV Worker: ${cloudRamiChannels.size} • قنوات IPTV المباشرة: ${remoteCatalogChannels.size}"
         }
     }
 
@@ -234,7 +254,7 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
             .onFailure { if (cloudRamiChannels.isEmpty()) status = "تعذر تحميل قنوات RAMİ TV المشتركة" }
         // Keep polling low to stay within the free Worker request allowance.
         while (true) {
-            delay(4 * 60 * 60 * 1000L)
+            delay(15 * 60 * 1000L)
             runCatching { refreshCloudRamiChannels() }
                 .onFailure { /* Preserve the last successful catalog snapshot. */ }
         }
@@ -250,77 +270,10 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            runCatching {
-                withContext(Dispatchers.IO) { RamiNetworkViewer.loadChannels() }
-            }.onSuccess { remote ->
-                ramiNetworkChannels = remote.map { item ->
-                    RSTVChannel(
-                        name = item.name,
-                        tvgId = item.id,
-                        group = "RAMI NETWORK",
-                        logoUrl = item.logoUrl,
-                        streamUrl = "https://rami-network.invalid/channel/" + item.id
-                    )
-                }
-            }.onFailure {
-                if (ramiNetworkChannels.isEmpty()) {
-                    status = "تعذر تحميل قنوات RAMİ TV: " + (it.message ?: "خطأ اتصال")
-                }
-            }
-            delay(60_000)
-        }
-    }
-
     LaunchedEffect(isFullscreen) { onFullscreenChange(isFullscreen) }
 
     BackHandler(enabled = isFullscreen) {
         isFullscreen = false
-    }
-
-    suspend fun syncRamiNetworkChannel(channel: RSTVChannel) {
-        val channelId = channel.tvgId ?: throw IllegalStateException("معرّف قناة RAMİ غير متوفر.")
-        val state = withContext(Dispatchers.IO) { RamiNetworkViewer.loadState(channelId) }
-        val playbackStatus = state.optString("status")
-        if (playbackStatus != "playing") {
-            player.stop()
-            player.clearMediaItems()
-            status = when (playbackStatus) {
-                "waiting_for_stream" -> "القناة بانتظار مصدر HLS."
-                "waiting_for_playlist" -> "القناة بانتظار قائمة تشغيل معتمدة."
-                "stopped" -> "البث متوقف حالياً."
-                else -> "حالة القناة: $playbackStatus"
-            }
-            return
-        }
-        val streamUrl = state.optJSONObject("stream")?.optString("url")
-            ?.takeIf { it.startsWith("https://") }
-            ?: state.optJSONObject("currentItem")?.optString("mediaUrl")
-                ?.takeIf { it.startsWith("https://") }
-            ?: throw IllegalStateException("لم يحدد الخادم رابط تشغيل صالحاً.")
-        val liveMode = state.optString("playbackMode") == "live"
-        val positionMs = state.optLong("positionMs", 0L).coerceAtLeast(0L)
-        val currentUrl = player.currentMediaItem?.localConfiguration?.uri?.toString()
-        val needsVODSeek = !liveMode && kotlin.math.abs(player.currentPosition - positionMs) > 4_000L
-        if (currentUrl != streamUrl || needsVODSeek) {
-            if (liveMode) player.setMediaItem(MediaItem.fromUri(streamUrl))
-            else player.setMediaItem(MediaItem.fromUri(streamUrl), positionMs)
-            player.prepare()
-            player.playWhenReady = true
-        }
-        status = "متصل ببث RAMİ TV • تزامن الخادم: " + state.optLong("sequence")
-    }
-
-    LaunchedEffect(selectedChannel?.group, selectedChannel?.tvgId) {
-        val current = selectedChannel
-        if (current?.group == "RAMI NETWORK") {
-            while (true) {
-                delay(20_000)
-                runCatching { syncRamiNetworkChannel(current) }
-                    .onFailure { status = it.message ?: "تعذرت مزامنة بث RAMİ TV." }
-            }
-        }
     }
 
     fun playChannel(channel: RSTVChannel) {
@@ -352,15 +305,6 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                 }.onFailure {
                     status = "تعذر تشغيل ${channel.name}: ${it.message ?: "خطأ اتصال"}"
                 }
-            }
-            return
-        }
-        if (channel.group == "RAMI NETWORK") {
-            selectedChannel = channel
-            status = "جارٍ الاتصال بقناة RAMİ TV..."
-            scope.launch {
-                runCatching { syncRamiNetworkChannel(channel) }
-                    .onFailure { status = it.message ?: "تعذر تشغيل قناة RAMİ TV." }
             }
             return
         }
@@ -437,8 +381,8 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
 
     val visibleChannels = when (section) {
         SinjarSection.LIVE -> (channels + remoteCatalogChannels + cloudRamiChannels).distinctBy { it.streamUrl }
-        SinjarSection.RAMI -> ramiNetworkChannels
-        SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + cloudRamiChannels + ramiNetworkChannels)
+        SinjarSection.RAMI -> cloudRamiChannels.distinctBy { it.streamUrl }
+        SinjarSection.FAVORITES -> (channels + remoteCatalogChannels + cloudRamiChannels)
             .distinctBy { it.streamUrl }
             .filter { it.streamUrl in favoriteUrls }
         SinjarSection.SOURCES -> emptyList()
@@ -453,24 +397,51 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
     val sourcesLabel = if (arabic) "المصادر" else if (language == "tr") "Kaynaklar" else "Sources"
     val favoritesLabel = if (arabic) "المفضلة" else if (language == "tr") "Favoriler" else "Favorites"
 
+    var clockText by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clockText = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(java.util.Date())
+            delay(15_000L)
+        }
+    }
     Column(
         modifier = Modifier.fillMaxSize()
-            .background(Color(0xFF090C13))
+            .background(Color(0xFF0B0A07))
+            .paint(
+                rememberRoyalBitmapPainter(R.drawable.sinjar_tv_background, maxEdgePx = 2048),
+                contentScale = ContentScale.Crop
+            )
             .then(if (isFullscreen) Modifier else Modifier.padding(14.dp)),
         verticalArrangement = Arrangement.spacedBy(if (isFullscreen) 0.dp else 8.dp)
     ) {
         if (!isFullscreen) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().height(64.dp)
+                    .background(Color(0xFF1A1812).copy(alpha = 0.92f), RoundedCornerShape(16.dp))
+                    .border(1.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Image(
-                    painter = rememberRoyalBitmapPainter(R.drawable.sinjar_show_logo, maxEdgePx = 512, maxPixels = 262_144L),
-                    contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV logo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.width(186.dp).height(58.dp)
+                Column {
+                    Text(if (arabic) "الوقت" else "Time", color = gold, fontSize = 11.sp)
+                    Text(clockText, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                SinjarRotatingLogo(
+                    modifier = Modifier.width(96.dp).height(52.dp),
+                    contentDescription = if (arabic) "شعار سنجار" else "Sinjar TV logo"
                 )
                 Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.weight(1.4f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SinjarTabButton(liveLabel, section == SinjarSection.LIVE, gold) { section = SinjarSection.LIVE }
+                    SinjarTabButton(ramiLabel, section == SinjarSection.RAMI, gold) { section = SinjarSection.RAMI }
+                    SinjarTabButton(sourcesLabel, section == SinjarSection.SOURCES, gold) { section = SinjarSection.SOURCES }
+                    SinjarTabButton(favoritesLabel, section == SinjarSection.FAVORITES, gold) { section = SinjarSection.FAVORITES }
+                }
                 IconButton(
                     onClick = {
                         scope.launch {
@@ -482,24 +453,13 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                     Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = gold)
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SinjarTabButton(liveLabel, section == SinjarSection.LIVE, gold) { section = SinjarSection.LIVE }
-                SinjarTabButton(ramiLabel, section == SinjarSection.RAMI, gold) { section = SinjarSection.RAMI }
-                SinjarTabButton(sourcesLabel, section == SinjarSection.SOURCES, gold) { section = SinjarSection.SOURCES }
-                SinjarTabButton(favoritesLabel, section == SinjarSection.FAVORITES, gold) { section = SinjarSection.FAVORITES }
-            }
         }
 
         Box(
             modifier = Modifier.fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(if (isFullscreen) 0.dp else 15.dp))
-                .background(panel)
+                .background(if (section == SinjarSection.SOURCES || isFullscreen) panel else Color.Transparent)
         ) {
             if (section == SinjarSection.SOURCES) {
                 Column(
@@ -552,6 +512,101 @@ internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> U
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            } else if (!isFullscreen) {
+                val boardChannels = remember(visibleChannels, channelCategory) {
+                    if (channelCategory == SinjarChannelCategory.ALL) visibleChannels
+                    else visibleChannels.filter { sinjarCategoryOf(it) == channelCategory }
+                }
+                val frameShape = RoundedCornerShape(16.dp)
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(0.66f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SinjarPlayerPane(
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                                .clip(frameShape)
+                                .border(1.5.dp, gold, frameShape),
+                            player = player,
+                            selectedChannel = selectedChannel,
+                            visibleChannels = visibleChannels,
+                            favoriteUrls = favoriteUrls,
+                            status = status,
+                            arabic = arabic,
+                            gold = gold,
+                            muted = muted,
+                            favoritesLabel = favoritesLabel,
+                            isFullscreen = false,
+                            onPlayChannel = ::playChannel,
+                            onToggleFavorite = ::toggleFavorite,
+                            onToggleFullscreen = { isFullscreen = !isFullscreen },
+                            onStopPlayback = {
+                                player.stop()
+                                player.clearMediaItems()
+                                selectedChannel = null
+                            }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                                .background(Color(0xFF1A1812).copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                                .border(1.dp, gold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Campaign, contentDescription = null, tint = gold, modifier = Modifier.size(20.dp))
+                            Text(
+                                status,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(0.34f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SinjarChannelSidePanel(
+                            modifier = Modifier.weight(0.5f).fillMaxWidth(),
+                            channels = boardChannels,
+                            selectedChannel = selectedChannel,
+                            arabic = arabic,
+                            gold = gold,
+                            muted = muted,
+                            onPlayChannel = ::playChannel
+                        )
+                        SinjarProgramCard(
+                            channel = selectedChannel,
+                            isFavorite = selectedChannel?.let { it.streamUrl in favoriteUrls } ?: false,
+                            arabic = arabic,
+                            gold = gold,
+                            muted = muted,
+                            onToggleFavorite = ::toggleFavorite,
+                            modifier = Modifier.weight(0.22f).fillMaxWidth()
+                        )
+                        Column(
+                            modifier = Modifier.weight(0.28f).fillMaxWidth()
+                                .background(Color(0xFF151923), RoundedCornerShape(14.dp))
+                                .border(2.dp, gold, RoundedCornerShape(14.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (section == SinjarSection.LIVE) {
+                                SinjarCategoryPills(
+                                    selected = channelCategory,
+                                    arabic = arabic,
+                                    gold = gold,
+                                    onSelect = { channelCategory = it }
+                                )
                             }
                         }
                     }
@@ -610,6 +665,8 @@ private fun SinjarPlayerPane(
     var lastConfirmedAt by remember { mutableStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
     var controlsTimerKey by remember { mutableStateOf(0) }
+    var settingsVisible by remember { mutableStateOf(false) }
+    val speedMbps = rememberInternetSpeedMbps()
     val focusRequester = remember { FocusRequester() }
     val channelListState = rememberLazyListState()
 
@@ -622,10 +679,10 @@ private fun SinjarPlayerPane(
             infoChannel = null
         }
     }
-    LaunchedEffect(controlsTimerKey, channelMenuVisible, favoritePromptChannel) {
+    LaunchedEffect(controlsTimerKey, channelMenuVisible, favoritePromptChannel, settingsVisible) {
         controlsVisible = true
         delay(5000)
-        if (!channelMenuVisible && favoritePromptChannel == null) controlsVisible = false
+        if (!channelMenuVisible && !settingsVisible && favoritePromptChannel == null && SinjarPlayerPrefs.infoBarAutoHide) controlsVisible = false
     }
     LaunchedEffect(visibleChannels.size) {
         highlightedIndex = visibleChannels.indexOfFirst { it.streamUrl == selectedChannel?.streamUrl }
@@ -714,6 +771,10 @@ private fun SinjarPlayerPane(
                                     favoritePromptChannel = null
                                     true
                                 }
+                                settingsVisible -> {
+                                    settingsVisible = false
+                                    true
+                                }
                                 channelMenuVisible -> {
                                     channelMenuVisible = false
                                     true
@@ -734,6 +795,21 @@ private fun SinjarPlayerPane(
                 }
             }
             .focusable()
+            // Any touch interaction reveals the overlay and restarts its five-second timeout.
+            // Observe pointer events without consuming them so channel swipe gestures still work.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Press ||
+                            event.type == PointerEventType.Release ||
+                            event.changes.any { it.pressed }
+                        ) {
+                            controlsTimerKey++
+                        }
+                    }
+                }
+            }
             .pointerInput(visibleChannels, selectedChannel, channelMenuVisible) {
                 var horizontalDrag = 0f
                 detectHorizontalDragGestures(
@@ -771,7 +847,7 @@ private fun SinjarPlayerPane(
                 PlayerView(viewContext).apply {
                     this.player = player
                     useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = if (isFullscreen) SinjarPlayerPrefs.videoMode.resizeMode else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                     keepScreenOn = true
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
@@ -779,7 +855,7 @@ private fun SinjarPlayerPane(
             },
             update = { view ->
                 view.player = player
-                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                view.resizeMode = if (isFullscreen) SinjarPlayerPrefs.videoMode.resizeMode else AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 view.keepScreenOn = true
             }
         )
@@ -795,7 +871,7 @@ private fun SinjarPlayerPane(
                 .background(Color.Black.copy(alpha = 0.12f), RoundedCornerShape(5.dp))
         )
 
-        if (selectedChannel == null) {
+        if (selectedChannel == null && isFullscreen) {
             Column(
                 modifier = Modifier.align(Alignment.Center)
                     .background(Color(0xA6121822), RoundedCornerShape(14.dp))
@@ -823,9 +899,30 @@ private fun SinjarPlayerPane(
         }
 
         // Transparent controls are layered over the video; they never reserve a top strip.
-        if (controlsVisible) {
+        if (isFullscreen && (controlsVisible || settingsVisible)) {
             IconButton(
-                onClick = onToggleFullscreen,
+                onClick = {
+                    controlsTimerKey++
+                    channelMenuVisible = false
+                    settingsVisible = !settingsVisible
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 56.dp).size(42.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Settings",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
+        if (controlsVisible || !isFullscreen) {
+            IconButton(
+                onClick = {
+                    controlsTimerKey++
+                    onToggleFullscreen()
+                },
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(42.dp)
             ) {
                 Icon(
@@ -849,15 +946,40 @@ private fun SinjarPlayerPane(
                 .padding(horizontal = 8.dp, vertical = 5.dp)
         )
 
-        if (channelMenuVisible) {
+        if (settingsVisible && isFullscreen) {
+            SinjarSettingsPanel(
+                videoMode = SinjarPlayerPrefs.videoMode,
+                infoBarAutoHide = SinjarPlayerPrefs.infoBarAutoHide,
+                arabic = arabic,
+                gold = gold,
+                onCycleMode = {
+                    SinjarPlayerPrefs.videoMode = SinjarPlayerPrefs.videoMode.next()
+                    controlsTimerKey++
+                },
+                onToggleAutoHide = {
+                    SinjarPlayerPrefs.infoBarAutoHide = !SinjarPlayerPrefs.infoBarAutoHide
+                    controlsTimerKey++
+                },
+                onOpenChannels = {
+                    settingsVisible = false
+                    channelMenuVisible = visibleChannels.isNotEmpty()
+                    highlightedIndex = visibleChannels.indexOfFirst { it.streamUrl == selectedChannel?.streamUrl }
+                        .let { if (it >= 0) it else 0 }
+                    controlsTimerKey++
+                },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)
+            )
+        }
+
+        if (channelMenuVisible && isFullscreen) {
             Column(
-                modifier = Modifier.align(Alignment.CenterStart)
+                modifier = Modifier.align(Alignment.CenterEnd)
                     .fillMaxHeight(0.88f)
-                    .width(if (isFullscreen) 290.dp else 250.dp)
-                    .padding(start = 10.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xD90A8884))
+                    .width(if (isFullscreen) 330.dp else 250.dp)
+                    .padding(end = 10.dp)
+                    .border(1.5.dp, gold, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xE6101418))
                     .padding(horizontal = 9.dp, vertical = 8.dp)
             ) {
                 Text(
@@ -878,7 +1000,7 @@ private fun SinjarPlayerPane(
                             Row(
                                 modifier = Modifier.fillMaxWidth()
                                     .background(
-                                        if (highlightedIndex == index) Color(0x6653D7CE)
+                                        if (highlightedIndex == index) gold.copy(alpha = 0.28f)
                                         else Color.Transparent,
                                         RoundedCornerShape(5.dp)
                                     )
@@ -926,45 +1048,18 @@ private fun SinjarPlayerPane(
             }
         }
 
-        val info = infoChannel
-        if (info != null && favoritePromptChannel == null) {
-            Column(
-                modifier = Modifier.align(Alignment.Center)
-                    .widthIn(min = 250.dp, max = 390.dp)
-                    .border(1.dp, Color(0xFF46CFC5), RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xE8172029))
-                    .padding(horizontal = 22.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text(
-                    countryFlag(info.country),
-                    fontSize = 30.sp
-                )
-                Text(
-                    info.name,
-                    color = gold,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    info.country?.takeIf { it.isNotBlank() } ?: if (arabic) "الدولة غير محددة" else "Country not specified",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 11.sp
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("SD", color = Color(0xFFE34B4B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("HD", color = Color(0xFF42A5F5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("FHD", color = Color(0xFF37C879), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("4K", color = Color(0xFFD7B45A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+        val barChannel = infoChannel ?: selectedChannel
+        if (isFullscreen && barChannel != null && favoritePromptChannel == null && (controlsVisible || infoChannel != null || !SinjarPlayerPrefs.infoBarAutoHide)) {
+            SinjarBottomInfoBar(
+                speedMbps = speedMbps,
+                channel = barChannel,
+                number = visibleChannels.indexOfFirst { it.streamUrl == barChannel.streamUrl } + 1,
+                arabic = arabic,
+                gold = gold,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.82f)
+                    .padding(bottom = 22.dp)
+            )
         }
 
         val favoriteTarget = favoritePromptChannel
@@ -1000,7 +1095,249 @@ private fun SinjarPlayerPane(
     }
 }
 
-private fun countryFlag(country: String?): String {
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+enum class SinjarVideoMode(val resizeMode: Int) {
+    FIT(AspectRatioFrameLayout.RESIZE_MODE_FIT),
+    FILL(AspectRatioFrameLayout.RESIZE_MODE_ZOOM),
+    STRETCH(AspectRatioFrameLayout.RESIZE_MODE_FILL);
+
+    fun next(): SinjarVideoMode = values()[(ordinal + 1) % values().size]
+}
+
+/** Fullscreen display choices, kept across fullscreen sessions. */
+private object SinjarPlayerPrefs {
+    var videoMode by mutableStateOf(SinjarVideoMode.FIT)
+    var infoBarAutoHide by mutableStateOf(true)
+}
+
+@Composable
+private fun rememberSinjarNow(arabic: Boolean): Pair<String, String> {
+    var now by remember { mutableStateOf(Pair("", "")) }
+    LaunchedEffect(arabic) {
+        val locale = if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH
+        while (true) {
+            val date = java.util.Date()
+            val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH).format(date)
+            val day = java.text.SimpleDateFormat("EEEE d MMMM yyyy", locale).format(date)
+            now = Pair(clock, day)
+            delay(15_000L)
+        }
+    }
+    return now
+}
+
+/** Download rate in Mbps, sampled once per second from the device's received-byte counter. */
+@Composable
+private fun rememberInternetSpeedMbps(): Float? {
+    var mbps by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(Unit) {
+        var lastBytes = TrafficStats.getTotalRxBytes()
+        var lastTime = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            delay(1000L)
+            val bytes = TrafficStats.getTotalRxBytes()
+            val time = android.os.SystemClock.elapsedRealtime()
+            mbps = if (bytes < 0 || lastBytes < 0) {
+                null
+            } else {
+                val seconds = ((time - lastTime).coerceAtLeast(1L)) / 1000f
+                ((bytes - lastBytes) * 8f / 1_000_000f) / seconds
+            }
+            lastBytes = bytes
+            lastTime = time
+        }
+    }
+    return mbps
+}
+
+@Composable
+private fun SinjarSpeedGauge(mbps: Float?, gold: Color, modifier: Modifier) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 7.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = Color.White.copy(alpha = 0.15f),
+                startAngle = 135f,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            val fraction = ((mbps ?: 0f) / 100f).coerceIn(0f, 1f)
+            if (fraction > 0f) {
+                drawArc(
+                    color = gold,
+                    startAngle = 135f,
+                    sweepAngle = 270f * fraction,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                mbps?.let { String.format(java.util.Locale.ENGLISH, "%.1f", it) } ?: "--",
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text("Mbps", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun SinjarBottomInfoBar(
+    speedMbps: Float?,
+    channel: RSTVChannel,
+    number: Int,
+    arabic: Boolean,
+    gold: Color,
+    modifier: Modifier
+) {
+    val shape = RoundedCornerShape(40.dp)
+    val (clock, day) = rememberSinjarNow(arabic)
+    val details = listOfNotNull(
+        channel.country?.takeIf { it.isNotBlank() }?.let { if (arabic) "الدولة: $it" else it },
+        channel.group?.takeIf { it.isNotBlank() }?.let { if (arabic) "التصنيف: $it" else it }
+    ).joinToString("  •  ")
+    val muted = Color.White.copy(alpha = 0.7f)
+    // Children are ordered for RTL: the first child sits at the right edge.
+    Row(
+        modifier = modifier
+            .background(Color(0xD9101418), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(84.dp)
+                .background(Color(0xFF1A1F2B), CircleShape)
+                .border(1.dp, gold, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            SinjarChannelLogo(
+                url = channel.logoUrl,
+                fallback = channel.name.take(3),
+                gold = gold,
+                modifier = Modifier.size(64.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    number.toString().padStart(2, '0'),
+                    color = Color.Black,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(gold, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+                Text(
+                    channel.name,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+            if (details.isNotBlank()) {
+                Text(details, color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                if (arabic) "مباشر • LIVE" else "LIVE",
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .background(Color(0xFFD32F2F), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(clock, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light)
+            Text(day, color = muted, fontSize = 12.sp, maxLines = 1)
+        }
+        SinjarSpeedGauge(mbps = speedMbps, gold = gold, modifier = Modifier.size(96.dp))
+    }
+}
+
+@Composable
+private fun SinjarSettingsPanel(
+    videoMode: SinjarVideoMode,
+    infoBarAutoHide: Boolean,
+    arabic: Boolean,
+    gold: Color,
+    onCycleMode: () -> Unit,
+    onToggleAutoHide: () -> Unit,
+    onOpenChannels: () -> Unit,
+    modifier: Modifier
+) {
+    val shape = RoundedCornerShape(26.dp)
+    val modeLabel = when (videoMode) {
+        SinjarVideoMode.FIT -> if (arabic) "كاملة" else "Full frame"
+        SinjarVideoMode.FILL -> if (arabic) "ملء الإطار" else "Fill"
+        SinjarVideoMode.STRETCH -> if (arabic) "تمديد" else "Stretch"
+    }
+    Column(
+        modifier = modifier
+            .width(360.dp)
+            .border(1.5.dp, Color.White.copy(alpha = 0.7f), shape)
+            .clip(shape)
+            .background(Color(0xE6161B3A))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            if (arabic) "إعدادات العرض" else "Display settings",
+            color = gold,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        SinjarSettingRow(
+            label = if (arabic) "شكل الصورة" else "Picture shape",
+            value = modeLabel,
+            onClick = onCycleMode
+        )
+        SinjarSettingRow(
+            label = if (arabic) "شريط المعلومات" else "Info bar",
+            value = if (infoBarAutoHide) (if (arabic) "إخفاء تلقائي" else "Auto-hide")
+            else (if (arabic) "ثابت" else "Always on"),
+            onClick = onToggleAutoHide
+        )
+        SinjarSettingRow(
+            label = if (arabic) "قائمة القنوات" else "Channel list",
+            value = "›",
+            onClick = onOpenChannels
+        )
+    }
+}
+
+@Composable
+private fun SinjarSettingRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(Color(0x406E4FD6), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+    }
+}
+
+internal fun countryFlag(country: String?): String {
     val value = country?.trim().orEmpty()
     if (value.length == 2 && value.all { it.isLetter() }) {
         return value.uppercase().map { char ->
@@ -1038,4 +1375,28 @@ private fun SinjarTabButton(label: String, selected: Boolean, gold: Color, onCli
     ) {
         Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, fontSize = 10.sp)
     }
+}
+
+/**
+ * Sinjar logo: one 3D turn around its vertical axis, then it stands still for 15 seconds, then turns again.
+ */
+@Composable
+private fun SinjarRotatingLogo(modifier: Modifier, contentDescription: String) {
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            turn.snapTo(0f)
+            turn.animateTo(360f, animationSpec = tween(durationMillis = 1600, easing = FastOutSlowInEasing))
+            delay(15_000L)
+        }
+    }
+    Image(
+        painter = rememberRoyalBitmapPainter(R.drawable.royal_sinjar_rami_logo, maxEdgePx = 512, maxPixels = 262_144L),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.graphicsLayer {
+            rotationY = turn.value
+            cameraDistance = 16f * density
+        }
+    )
 }

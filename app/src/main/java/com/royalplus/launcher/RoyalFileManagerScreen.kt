@@ -1,5 +1,6 @@
 package com.royalplus.launcher
 
+import androidx.compose.ui.res.painterResource
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -203,161 +204,169 @@ internal fun RoyalFileManagerScreen(language: String) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        if (viewer != null) {
-            RoyalFilePreview(
-                entry = viewer!!,
-                language = language,
-                onBack = { viewer = null }
-            )
-        } else {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Rounded.FolderOpen, null, tint = RoyalColors.Blue, modifier = Modifier.size(30.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when (language) { "en" -> "ROYAL FILES"; "tr" -> "ROYAL DOSYALAR"; else -> "ملفات ROYAL+" },
-                        color = RoyalColors.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        currentDocumentDirectory?.name ?: if (currentDirectory == root) when (language) { "en" -> "Internal storage"; "tr" -> "Dahili depolama"; else -> "التخزين الداخلي" } else currentDirectory.name,
-                        color = RoyalColors.Pearl, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (selectedIds.isNotEmpty()) {
-                    IconButton(onClick = { deleteDialog = true }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "حذف المحدد", tint = Color(0xFFFF7777))
-                    }
-                }
-                IconButton(onClick = { refreshKey++; selectedIds = emptySet() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "تحديث", tint = RoyalColors.Gold)
-                }
-                if (canGoUp) {
-                    IconButton(onClick = {
-                        when {
-                            selectedIds.isNotEmpty() -> selectedIds = emptySet()
-                            documentStack.size > 1 -> documentStack = documentStack.dropLast(1)
-                            documentStack.isEmpty() && currentDirectory != root ->
-                                currentDirectory = currentDirectory.parentFile ?: root
-                        }
-                    }) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "رجوع", tint = RoyalColors.Pearl)
-                    }
-                }
-            }
-
-            RoyalStorageCard(storage, language)
-
-            if (!browsingAllowed) {
-                RoyalFileAccessPanel(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.royal_files_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Column(
+            Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (viewer != null) {
+                RoyalFilePreview(
+                    entry = viewer!!,
                     language = language,
-                    onGrantAllFiles = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            val appSettings = Intent(
-                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                Uri.parse("package:" + context.packageName)
-                            )
-                            val generalSettings = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                            try {
-                                allFilesSettingsLauncher.launch(appSettings)
-                            } catch (_: Exception) {
-                                try { allFilesSettingsLauncher.launch(generalSettings) } catch (_: Exception) { }
-                            }
-                        } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-                            val permissions = mutableListOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-                            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-                                permissions += Manifest.permission.WRITE_EXTERNAL_STORAGE
-                            }
-                            legacyPermissionLauncher.launch(permissions.toTypedArray())
-                        } else {
-                            folderPicker.launch(null)
-                        }
-                    },
-                    onChooseFolder = { folderPicker.launch(null) }
+                    onBack = { viewer = null }
                 )
             } else {
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    royalFileCategories.forEach { key ->
-                        val selected = category == key
-                        Surface(
-                            onClick = {
-                                category = key
-                                selectedIds = emptySet()
-                                if (key == "downloads" && documentStack.isEmpty()) {
-                                    currentDirectory = root
-                                }
-                            },
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (selected) RoyalColors.Gold.copy(alpha = 0.20f) else RoyalColors.Panel,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (selected) RoyalColors.Gold else RoyalColors.Muted.copy(alpha = 0.22f)
-                            )
-                        ) {
-                            Text(
-                                royalFileCategoryLabel(key, language),
-                                color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                    Icon(Icons.Rounded.FolderOpen, null, tint = RoyalColors.Blue, modifier = Modifier.size(30.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when (language) { "en" -> "ROYAL FILES"; "tr" -> "ROYAL DOSYALAR"; else -> "ملفات ROYAL+" },
+                            color = RoyalColors.Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            currentDocumentDirectory?.name ?: if (currentDirectory == root) when (language) { "en" -> "Internal storage"; "tr" -> "Dahili depolama"; else -> "التخزين الداخلي" } else currentDirectory.name,
+                            color = RoyalColors.Pearl, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (selectedIds.isNotEmpty()) {
+                        IconButton(onClick = { deleteDialog = true }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "حذف المحدد", tint = Color(0xFFFF7777))
+                        }
+                    }
+                    IconButton(onClick = { refreshKey++; selectedIds = emptySet() }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "تحديث", tint = RoyalColors.Gold)
+                    }
+                    if (canGoUp) {
+                        IconButton(onClick = {
+                            when {
+                                selectedIds.isNotEmpty() -> selectedIds = emptySet()
+                                documentStack.size > 1 -> documentStack = documentStack.dropLast(1)
+                                documentStack.isEmpty() && currentDirectory != root ->
+                                    currentDirectory = currentDirectory.parentFile ?: root
+                            }
+                        }) {
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = "رجوع", tint = RoyalColors.Pearl)
                         }
                     }
                 }
 
-                if (selectedIds.isNotEmpty()) {
-                    Text(
-                        if (language == "en") selectedIds.size.toString() + " selected — tap files to add or remove"
-                        else if (language == "tr") selectedIds.size.toString() + " seçildi"
-                        else "تم تحديد " + selectedIds.size + " ملف — اضغط لإضافة أو إزالة ملفات",
-                        color = RoyalColors.Turquoise, fontSize = 11.sp
-                    )
-                }
+                RoyalStorageCard(storage, language)
 
-                when {
-                    loading -> Text(
-                        if (language == "en") "Reading files…" else if (language == "tr") "Dosyalar okunuyor…" else "جارٍ قراءة الملفات…",
-                        color = RoyalColors.Muted, modifier = Modifier.padding(12.dp)
+                if (!browsingAllowed) {
+                    RoyalFileAccessPanel(
+                        language = language,
+                        onGrantAllFiles = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                val appSettings = Intent(
+                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:" + context.packageName)
+                                )
+                                val generalSettings = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                try {
+                                    allFilesSettingsLauncher.launch(appSettings)
+                                } catch (_: Exception) {
+                                    try { allFilesSettingsLauncher.launch(generalSettings) } catch (_: Exception) { }
+                                }
+                            } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                                val permissions = mutableListOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                                    permissions += Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                }
+                                legacyPermissionLauncher.launch(permissions.toTypedArray())
+                            } else {
+                                folderPicker.launch(null)
+                            }
+                        },
+                        onChooseFolder = { folderPicker.launch(null) }
                     )
-                    entries.isEmpty() -> Text(
-                        if (language == "en") "No files in this location" else if (language == "tr") "Bu konumda dosya yok" else "لا توجد ملفات في هذا الموقع",
-                        color = RoyalColors.Muted, modifier = Modifier.padding(12.dp)
-                    )
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        items(entries, key = { it.id }) { entry ->
-                            RoyalFileRow(
-                                entry = entry,
-                                selected = entry.id in selectedIds,
-                                selectionMode = selectedIds.isNotEmpty(),
-                                language = language,
+                        royalFileCategories.forEach { key ->
+                            val selected = category == key
+                            Surface(
                                 onClick = {
-                                    if (selectedIds.isNotEmpty()) {
-                                        selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
-                                    } else if (entry.directory) {
-                                        if (entry.document != null) documentStack = documentStack + entry.document
-                                        else entry.file?.let { currentDirectory = it }
-                                        category = "all"
-                                    } else {
-                                        viewer = entry
+                                    category = key
+                                    selectedIds = emptySet()
+                                    if (key == "downloads" && documentStack.isEmpty()) {
+                                        currentDirectory = root
                                     }
                                 },
-                                onLongClick = {
-                                    selectedIds = selectedIds + entry.id
-                                }
-                            )
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (selected) RoyalColors.Gold.copy(alpha = 0.20f) else RoyalColors.Panel,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (selected) RoyalColors.Gold else RoyalColors.Muted.copy(alpha = 0.22f)
+                                )
+                            ) {
+                                Text(
+                                    royalFileCategoryLabel(key, language),
+                                    color = if (selected) RoyalColors.Gold else RoyalColors.Pearl,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (selectedIds.isNotEmpty()) {
+                        Text(
+                            if (language == "en") selectedIds.size.toString() + " selected — tap files to add or remove"
+                            else if (language == "tr") selectedIds.size.toString() + " seçildi"
+                            else "تم تحديد " + selectedIds.size + " ملف — اضغط لإضافة أو إزالة ملفات",
+                            color = RoyalColors.Turquoise, fontSize = 11.sp
+                        )
+                    }
+
+                    when {
+                        loading -> Text(
+                            if (language == "en") "Reading files…" else if (language == "tr") "Dosyalar okunuyor…" else "جارٍ قراءة الملفات…",
+                            color = RoyalColors.Muted, modifier = Modifier.padding(12.dp)
+                        )
+                        entries.isEmpty() -> Text(
+                            if (language == "en") "No files in this location" else if (language == "tr") "Bu konumda dosya yok" else "لا توجد ملفات في هذا الموقع",
+                            color = RoyalColors.Muted, modifier = Modifier.padding(12.dp)
+                        )
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(entries, key = { it.id }) { entry ->
+                                RoyalFileRow(
+                                    entry = entry,
+                                    selected = entry.id in selectedIds,
+                                    selectionMode = selectedIds.isNotEmpty(),
+                                    language = language,
+                                    onClick = {
+                                        if (selectedIds.isNotEmpty()) {
+                                            selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                                        } else if (entry.directory) {
+                                            if (entry.document != null) documentStack = documentStack + entry.document
+                                            else entry.file?.let { currentDirectory = it }
+                                            category = "all"
+                                        } else {
+                                            viewer = entry
+                                        }
+                                    },
+                                    onLongClick = {
+                                        selectedIds = selectedIds + entry.id
+                                    }
+                                )
+                            }
                         }
                     }
                 }

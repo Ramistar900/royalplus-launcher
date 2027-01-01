@@ -46,14 +46,20 @@ assert "royal_sports_luxe" in home
 assert "ROYAL SPORTS" in home
 assert (ROOT / "app/src/main/res/drawable/royal_sports_luxe.xml").is_file()
 
-# The responsive dashboard presents fixtures in featured-match and today's-match panels.
-assert "RoyalSportsDashboard(" in screen
-assert "RoyalSportsTab.LIVE" in screen
-assert "RoyalSportsTab.UPCOMING" in screen
-assert "RoyalSportsTab.FINISHED" in screen
-assert 'round = league.optString("round", "")' in screen
-assert 'leg = fixture.optString("leg", item.optString("leg", ""))' in screen
-assert "private fun localizedFixtureLeg" in screen
+# The sports board is a three-column layout with its own sports-news ticker and source directory.
+assert "private fun SportsGlassCard" in screen
+assert "SportsFeaturedMatch(" in screen
+assert "SportsMatchListRow(" in screen
+assert "RoyalWriteLogo(R.drawable.royal_sports_brand_base" in screen
+assert "NewsSourcesDirectory(" in screen
+assert "sourceNamesFor(NewsTickerChannel.SPORTS)" in screen
+assert "RoyalNewsTicker(" in screen
+assert "channel = NewsTickerChannel.SPORTS" in screen
+assert "NewsRepository.loadCategoryFeed(" in screen
+assert "NewsCategory.SPORTS" in screen
+assert "loadSportsTablePreview(" in screen
+
+# Standings and match details remain available from the board.
 assert "SportsMatchDetailsPage(" in screen
 assert "localizedFootballRound" in screen
 for tab in ("LIVE", "UPCOMING", "FINISHED", "RANKINGS"):
@@ -86,9 +92,6 @@ assert "SportsPitchGlassBackground" in graphics
 assert "drawCircle(line" in graphics and "drawRect(line" in graphics
 assert "Brush.verticalGradient" in screen
 assert "RoyalSportsIconId" not in screen
-# Fixtures are parsed into a flat list and sorted by their actual date field.
-# The former grouped-map expression belonged to an older screen implementation.
-assert "fixtures.sortedBy { it.date }" in screen
 assert "SportsLeagueHeader(" in screen
 for glyph in ("FOOTBALL", "TODAY_MATCHES", "FIXTURES", "LIVE", "RESULTS", "TEAMS", "GOAL", "REFRESH"):
     assert "RoyalSportsGlyph." + glyph in screen or "RoyalSportsGlyph." + glyph in graphics
@@ -99,4 +102,4 @@ for forbidden in ("RoyalV20SportsIcon", "RoyalV20SportsIconId", "sports_v20", "p
 assert "verify-royal-sports-graphics.py" in workflow
 assert "com.caverock:androidsvg-aar:1.4" in gradle
 
-print("Verified native football and match illustrations, smooth rotating sidebar ball, fixture date ordering, and removal of V20 sports assets.")
+print("Verified native football and match illustrations, smooth rotating sidebar ball, grouped fixtures, and removal of V20 sports assets.")

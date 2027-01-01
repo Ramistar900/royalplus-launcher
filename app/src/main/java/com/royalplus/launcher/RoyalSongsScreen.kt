@@ -1,5 +1,9 @@
 package com.royalplus.launcher
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -141,81 +145,89 @@ internal fun RoyalSongsScreen() {
         }.onFailure { playbackError = "تعذّر فتح الملف الصوتي" }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding),
-        verticalArrangement = Arrangement.spacedBy(adaptiveProfile.sectionSpacing)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(28.dp)))
-            Text("الأغاني", color = RoyalColors.Pearl, fontSize = 23.sp)
-        }
-        Text("يبحث ROYAL AUDIO تلقائياً عن ملفات الصوت على الجهاز وذاكرة USB بعد منح الإذن", color = RoyalColors.Pearl.copy(alpha = 0.75f), fontSize = 13.sp)
-        Button(onClick = {
-            playLauncherUiSound(context, RoyalUiSound.ACTION_ADD)
-            if (context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED) {
-                refreshDeviceSongs()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.royal_songs_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding),
+            verticalArrangement = Arrangement.spacedBy(adaptiveProfile.sectionSpacing)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(28.dp)))
+                Text("الأغاني", color = RoyalColors.Pearl, fontSize = 23.sp)
+            }
+            Text("يبحث ROYAL AUDIO تلقائياً عن ملفات الصوت على الجهاز وذاكرة USB بعد منح الإذن", color = RoyalColors.Pearl.copy(alpha = 0.75f), fontSize = 13.sp)
+            Button(onClick = {
+                playLauncherUiSound(context, RoyalUiSound.ACTION_ADD)
+                if (context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED) {
+                    refreshDeviceSongs()
+                } else {
+                    permissionLauncher.launch(audioPermission)
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF76551F), contentColor = RoyalColors.Pearl)) {
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(royalAdaptiveIconSize(24.dp)))
+                Text(if (context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED) "  تحديث مكتبة الجهاز" else "  السماح بالوصول إلى الموسيقى")
+            }
+            if (songs.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xAA10131B)).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(46.dp)))
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED) "لا توجد ملفات موسيقى على الجهاز" else "اسمح بالوصول إلى ملفات الموسيقى لعرض مكتبتك تلقائياً", color = RoyalColors.Pearl, fontSize = 19.sp)
+                }
             } else {
-                permissionLauncher.launch(audioPermission)
-            }
-        }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF76551F), contentColor = RoyalColors.Pearl)) {
-            Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(royalAdaptiveIconSize(24.dp)))
-            Text(if (context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED) "  تحديث مكتبة الجهاز" else "  السماح بالوصول إلى الموسيقى")
-        }
-        if (songs.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0xAA10131B)).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-            ) {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(46.dp)))
-                Spacer(Modifier.height(12.dp))
-                Text(if (context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED) "لا توجد ملفات موسيقى على الجهاز" else "اسمح بالوصول إلى ملفات الموسيقى لعرض مكتبتك تلقائياً", color = RoyalColors.Pearl, fontSize = 19.sp)
-            }
-        } else {
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                itemsIndexed(songs, key = { _, song -> song.uri.toString() }) { index, song ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(if (index == currentIndex) Color(0xFF3B2D16) else Color(0xAA10131B))
-                            .clickable { playLauncherUiSound(context, RoyalUiSound.MEDIA_PLAY); playSong(index) }
-                            .focusable().padding(13.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(24.dp)))
-                        Text(song.title, color = RoyalColors.Pearl, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 2)
-                        Icon(if (index == currentIndex && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (index == currentIndex && isPlaying) "يعمل الآن" else "تشغيل",
-                            tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(24.dp)))
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    itemsIndexed(songs, key = { _, song -> song.uri.toString() }) { index, song ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (index == currentIndex) Color(0xFF3B2D16) else Color(0xAA10131B))
+                                .clickable { playLauncherUiSound(context, RoyalUiSound.MEDIA_PLAY); playSong(index) }
+                                .focusable().padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(24.dp)))
+                            Text(song.title, color = RoyalColors.Pearl, modifier = Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 2)
+                            Icon(if (index == currentIndex && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (index == currentIndex && isPlaying) "يعمل الآن" else "تشغيل",
+                                tint = RoyalColors.Gold, modifier = Modifier.size(royalAdaptiveIconSize(24.dp)))
+                        }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(RoyalColors.Panel).padding(10.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "السابق",
+                        tint = if (currentIndex > 0) RoyalColors.Gold else RoyalColors.Muted,
+                        modifier = Modifier.size(royalAdaptiveIconSize(34.dp)).clickable {
+                            controller?.let { if (it.hasPreviousMediaItem()) { playLauncherUiSound(context, RoyalUiSound.MEDIA_PREV); it.seekToPreviousMediaItem() } }
+                        })
+                    Spacer(Modifier.size(22.dp))
+                    Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isPlaying) "إيقاف مؤقت" else "تشغيل", tint = RoyalColors.Gold,
+                        modifier = Modifier.size(royalAdaptiveIconSize(38.dp)).clickable {
+                            val active = controller
+                            playLauncherUiSound(context, if (isPlaying) RoyalUiSound.MEDIA_PAUSE else RoyalUiSound.MEDIA_PLAY)
+                            if (active != null && currentIndex >= 0) {
+                                if (isPlaying) active.pause() else active.play()
+                            } else if (songs.isNotEmpty()) playSong(0)
+                        })
+                    Spacer(Modifier.size(22.dp))
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "التالي",
+                        tint = if (currentIndex < songs.lastIndex) RoyalColors.Gold else RoyalColors.Muted,
+                        modifier = Modifier.size(royalAdaptiveIconSize(34.dp)).clickable {
+                            controller?.let { if (it.hasNextMediaItem()) { playLauncherUiSound(context, RoyalUiSound.MEDIA_NEXT); it.seekToNextMediaItem() } }
+                        })
+                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(RoyalColors.Panel).padding(10.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "السابق",
-                    tint = if (currentIndex > 0) RoyalColors.Gold else RoyalColors.Muted,
-                    modifier = Modifier.size(royalAdaptiveIconSize(34.dp)).clickable {
-                        controller?.let { if (it.hasPreviousMediaItem()) { playLauncherUiSound(context, RoyalUiSound.MEDIA_PREV); it.seekToPreviousMediaItem() } }
-                    })
-                Spacer(Modifier.size(22.dp))
-                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "إيقاف مؤقت" else "تشغيل", tint = RoyalColors.Gold,
-                    modifier = Modifier.size(royalAdaptiveIconSize(38.dp)).clickable {
-                        val active = controller
-                        playLauncherUiSound(context, if (isPlaying) RoyalUiSound.MEDIA_PAUSE else RoyalUiSound.MEDIA_PLAY)
-                        if (active != null && currentIndex >= 0) {
-                            if (isPlaying) active.pause() else active.play()
-                        } else if (songs.isNotEmpty()) playSong(0)
-                    })
-                Spacer(Modifier.size(22.dp))
-                Icon(Icons.Rounded.SkipNext, contentDescription = "التالي",
-                    tint = if (currentIndex < songs.lastIndex) RoyalColors.Gold else RoyalColors.Muted,
-                    modifier = Modifier.size(royalAdaptiveIconSize(34.dp)).clickable {
-                        controller?.let { if (it.hasNextMediaItem()) { playLauncherUiSound(context, RoyalUiSound.MEDIA_NEXT); it.seekToNextMediaItem() } }
-                    })
-            }
+            playbackError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
         }
-        playbackError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
     }
 }
 

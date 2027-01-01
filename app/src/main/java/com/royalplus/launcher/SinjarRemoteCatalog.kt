@@ -25,7 +25,7 @@ internal data class SinjarRemoteCatalogSnapshot(
 /** Read-only shared catalog consumed by RS TV and ROYAL+ without APK updates. */
 internal object SinjarRemoteCatalog {
     private const val CATALOG_URL =
-        "https://raw.githubusercontent.com/Ramistar900/rs-tv/experiment/channel-position-resume/catalog/remote-sources.json"
+        "https://raw.githubusercontent.com/Ramistar900/rs-tv/main/catalog/remote-sources.json"
     private const val PREFS = "sinjar_remote_iptv_catalog"
     private const val CACHE_KEY = "catalog_json"
     private const val MAX_CATALOG_CHARS = 1_000_000
@@ -151,3 +151,4 @@ internal object SinjarRemoteCatalog {
         )
     }
 }
+// CI trigger: verify the Sinjar Android workflow on this PR head.
