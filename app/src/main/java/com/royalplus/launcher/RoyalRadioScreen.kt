@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import com.rami.client.remote.RoyalSharedAppConfigStore
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -211,6 +213,21 @@ private fun RoyalRadioWaves(modifier: Modifier, active: Boolean, gold: Color) {
 
 @Composable
 internal fun RoyalRadioScreen(language: String, gold: Color = Color(0xFFD5B878)) {
+    val sharedConfig by RoyalSharedAppConfigStore.config.collectAsState()
+    if (!sharedConfig.featureFlags.getOrDefault("enable_radio_section", true)) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C10)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (language == "en") "Radio is temporarily disabled." else "تم إيقاف قسم الراديو مؤقتاً من لوحة المطور.",
+                color = gold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        return
+    }
     val arabic = language != "en"
     val context = LocalContext.current
     var controller by remember { mutableStateOf<MediaController?>(null) }

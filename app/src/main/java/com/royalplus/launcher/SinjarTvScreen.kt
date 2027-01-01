@@ -95,6 +95,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.rami.client.remote.RoyalSharedAppConfigStore
+import androidx.compose.runtime.collectAsState
 import com.sinjartv.rstv.AdultContentPolicy
 import com.sinjartv.rstv.LocalLibraryStore
 import com.sinjartv.rstv.M3uPlaylistParser
@@ -118,6 +120,21 @@ private enum class SinjarSection { LIVE, RAMI, SOURCES, FAVORITES }
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 internal fun SinjarTvScreen(language: String, onFullscreenChange: (Boolean) -> Unit) {
+    val sharedConfig by RoyalSharedAppConfigStore.config.collectAsState()
+    if (!sharedConfig.featureFlags.getOrDefault("enable_live_tv", true)) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C10)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (language == "en") "Live TV is temporarily disabled." else "تم إيقاف البث المباشر مؤقتاً من لوحة المطور.",
+                color = Color(0xFFE5B94C),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember(context) { ExoPlayer.Builder(context).build() }

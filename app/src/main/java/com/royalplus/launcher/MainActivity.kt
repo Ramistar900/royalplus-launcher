@@ -1,5 +1,7 @@
 package com.royalplus.launcher
 
+import com.rami.client.remote.RoyalAppGatekeeper
+
 import com.royal.adaptive.RoyalAdaptiveHost
 import com.royalplus.launcher.royalsounds.RoyalUiSound
 import com.royalplus.launcher.royalsounds.RoyalUiSounds
@@ -181,6 +183,11 @@ class MainActivity : ComponentActivity() {
 
         RoyalPlusApplication.markStage(this, "MainActivity.onCreate: attaching Compose home screen")
         setContent {
+            RoyalAppGatekeeper(
+                appId = "royalplus",
+                currentVersion = BuildConfig.VERSION_NAME
+            ) {
+
             RoyalAdaptiveHost {
                 RoyalAppTheme {
                     RoyalHomeScreen(
@@ -227,7 +234,9 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-        }
+        
+            }
+}
 
         RoyalPlusApplication.markStage(this, "MainActivity.onCreate: Compose attached; loading weather")
         // Start weather without a mandatory GPS permission; the repository falls back to IP location.
