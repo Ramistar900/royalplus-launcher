@@ -67,6 +67,7 @@ internal fun RoyalSmartScreensaver(
     nextAlarmText: String = "",
     deviceMediaUri: String = "",
     deviceMediaIsVideo: Boolean = false,
+    notifications: List<RoyalScreensaverNotification> = emptyList(),
     timerEndMs: Long = 0L
 ) {
     val adaptiveProfile = LocalRoyalAdaptiveProfile.current
@@ -233,6 +234,22 @@ internal fun RoyalSmartScreensaver(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(timerLabel, color = Color(0xFFFFE8B0), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            if (notifications.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF111720).copy(alpha = 0.85f))
+                        .border(1.dp, RoyalColors.Gold.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    notifications.forEach { item ->
+                        Text(item.appLabel, color = RoyalColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(item.title, color = Color(0xFFFFF5DE), fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    }
+                }
             }
             Spacer(Modifier.height(28.dp))
             Box(
