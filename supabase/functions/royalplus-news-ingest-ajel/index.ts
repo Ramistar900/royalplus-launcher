@@ -83,6 +83,7 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
   const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ p_feed_url: policy.url, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!claimResp.ok) return { source: policy.key, ok: false, error: "claim_failed", httpStatus: claimResp.status };
   const claimed = await claimResp.json();
@@ -105,7 +106,7 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
   let response: Response;
   let xml: string;
   try {
-    response = await fetch(policy.url, { redirect: "error", headers: {
+    response = await fetch(policy.url, { redirect: "error", signal: AbortSignal.timeout(12_000), headers: {
       "User-Agent": "ROYALplus-News/1.1 (+https://royalplus.app/)",
       Accept: "application/rss+xml, application/xml, text/xml",
     }});
@@ -248,108 +249,125 @@ function validCountryCode(value: string): string | null {
 async function ingestGdelt(
   base: string,
   headers: Record<string, string>,
-  languagePolicy: (typeof GDELT_LANGUAGE_POLICIES)[number]
+  languagePolicy: (typeof GDELT_LANGUAGE_POLICIES)[number],
+  startDelayMs: number
 ): Promise<Record<string, unknown>> {
+  if (startDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, startDelayMs));
   const claimUrl = GDELT_FEED_URL + "?source_language=" + languagePolicy.code;
-  const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
-    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_feed_url: claimUrl, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
-  });
-  if (!claimResp.ok) return { source: "GDELT", ok: false, error: "claim_failed", httpStatus: claimResp.status };
+  let claimResp: Response;
+  try {
+    claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
+      method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_feed_url: claimUrl, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch (error) {
+    return { source: "GDELT-" + languagePolicy.code, ok: false, error: "claim_request_failed", details: String(error).slice(0, 180) };
+  }
+  if (!claimResp.ok) return { source: "GDELT-" + languagePolicy.code, ok: false, error: "claim_failed", httpStatus: claimResp.status };
   const claimed = await claimResp.json();
   const feed = Array.isArray(claimed) ? claimed[0] : null;
-  if (!feed) return { source: "GDELT", ok: true, skipped: true, reason: "cooldown" };
+  if (!feed) return { source: "GDELT-" + languagePolicy.code, ok: true, skipped: true, reason: "cooldown" };
 
   const startedAt = Date.now();
-  const rowsByUrl = new Map<string, Record<string, unknown>>();
-  const failures: string[] = [];
-  let totalSeen = 0;
-  for (let index = 0; index < GDELT_QUERIES.length; index++) {
-    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 5_200));
-    const config = GDELT_QUERIES[index];
-    const endpoint = new URL(GDELT_FEED_URL);
-    endpoint.searchParams.set("query", config.query + " sourcelang:" + languagePolicy.gdeltLanguage);
-    endpoint.searchParams.set("mode", "ArtList");
-    endpoint.searchParams.set("format", "json");
-    endpoint.searchParams.set("maxrecords", "100");
-    endpoint.searchParams.set("timespan", "2d");
-    endpoint.searchParams.set("sort", "DateDesc");
-    try {
-      let response: Response | null = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        response = await fetch(endpoint.toString(), {
-          redirect: "error",
-          signal: AbortSignal.timeout(25_000),
-          headers: { "User-Agent": "ROYALplus-News/1.2 (+https://royalplus.app/)", Accept: "application/json" },
-        });
-        if (response.status !== 429) break;
-        await new Promise((resolve) => setTimeout(resolve, 6_000 * (attempt + 1)));
-      }
-      if (!response || !response.ok) {
-        failures.push(config.category + ": HTTP " + (response?.status ?? "no_response"));
-        continue;
-      }
-      const payload = await response.json();
-      const articles = Array.isArray(payload.articles) ? payload.articles : [];
-      totalSeen += articles.length;
-      for (const article of articles) {
-        const title = String(article.title || "").trim().slice(0, 500);
-        const link = String(article.url || "");
-        let parsedUrl: URL;
-        try { parsedUrl = new URL(link); } catch { continue; }
-        if (!title || parsedUrl.protocol !== "https:" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) continue;
-        const domain = String(article.domain || parsedUrl.hostname).toLowerCase().replace(/^www\./, "");
-        if (gdeltLanguageCode(String(article.language || "")) !== languagePolicy.code) continue;
-        const summary = "";
-        const storyText = title + " " + summary;
-        const detected = category(storyText);
-        if (config.category === "economy" &&
-          (!isEconomicStory(storyText) || detected === "sports" || detected === "lifestyle")) continue;
-        const published = gdeltTimestamp(String(article.seendate || "")) || new Date().toISOString();
-        const assignedCategory = config.category === "economy"
-          ? "economy"
-          : (detected === "news" ? config.category : detected);
-        const countryCode = detectCountryCode(title) || validCountryCode(String(article.sourcecountry || ""));
-        const expiresAt = new Date(new Date(published).getTime() + 48 * 3600000).toISOString();
-        rowsByUrl.set(parsedUrl.toString(), {
-          agency_id: null,
-          feed_id: feed.id,
-          provider_name: domain,
-          external_id: parsedUrl.toString().slice(0, 500),
-          canonical_url: parsedUrl.toString(),
-          title,
-          summary: "",
-          image_url: null,
-          language_code: languagePolicy.code,
-          category: assignedCategory,
-          country_code: countryCode,
-          published_at: published,
-          fetched_at: new Date().toISOString(),
-          status: "published",
-          priority: "normal",
-          is_featured: false,
-          ticker_eligible_at: new Date().toISOString(),
-          expires_at: expiresAt,
-          attribution_text: domain + " — بيانات الروابط والعناوين: GDELT Project",
-          rights_status: "approved",
-          image_rights_status: "unverified",
-          image_reuse_allowed: false,
-          image_attribution: null,
-          metadata: {
-            ingestion: "gdelt_open_article_metadata",
-            attribution: "GDELT Project",
-            original_publisher_domain: domain,
-            original_url: parsedUrl.toString(),
-            source_country: article.sourcecountry || null,
-            source_language: article.language || null,
-            images_disabled: true,
-            content_stored: "headline_and_link_only",
-          },
-        });
-      }
-    } catch (error) {
-      failures.push(config.category + ": " + String(error).slice(0, 160));
+  const query = '(Syria OR Damascus OR Aleppo OR Homs OR Palestine OR Gaza OR Lebanon OR Iraq OR Jordan OR Yemen OR Egypt OR Sudan OR politics OR government OR culture OR technology OR economy OR currency OR inflation OR prices OR oil OR gold OR business OR markets OR sports OR football OR basketball OR tournament OR league) sourcelang:' + languagePolicy.gdeltLanguage;
+  const endpoint = new URL(GDELT_FEED_URL);
+  endpoint.searchParams.set("query", query);
+  endpoint.searchParams.set("mode", "ArtList");
+  endpoint.searchParams.set("format", "json");
+  endpoint.searchParams.set("maxrecords", "75");
+  endpoint.searchParams.set("timespan", "2d");
+  endpoint.searchParams.set("sort", "DateDesc");
+
+  let response: Response;
+  let body: string;
+  try {
+    response = await fetch(endpoint.toString(), {
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
+      headers: { "User-Agent": "ROYALplus-News/1.3 (+https://royalplus.app/)", Accept: "application/json" },
+    });
+    body = await response.text();
+    const contentType = response.headers.get("content-type") || "";
+    if (!response.ok) {
+      const details = "GDELT HTTP " + response.status + ": " + body.slice(0, 350);
+      await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ feed_id: feed.id, checked_at: new Date().toISOString(), http_status: response.status,
+          response_ms: Date.now() - startedAt, items_seen: 0, items_inserted: 0, outcome: "http_error", details }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      return { source: "GDELT-" + languagePolicy.code, ok: false, error: "origin_http_error", httpStatus: response.status, details: body.slice(0, 180) };
     }
+    if (contentType.includes("text/html") || !body.trim().startsWith("{")) {
+      const details = "GDELT returned non-JSON content (" + contentType + "): " + body.slice(0, 350);
+      await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ feed_id: feed.id, checked_at: new Date().toISOString(), http_status: response.status,
+          response_ms: Date.now() - startedAt, items_seen: 0, items_inserted: 0, outcome: "parse_error", details }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      return { source: "GDELT-" + languagePolicy.code, ok: false, error: "non_json_response", details: body.slice(0, 180) };
+    }
+  } catch (error) {
+    const details = "GDELT request failed: " + String(error).slice(0, 300);
+    try {
+      await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ feed_id: feed.id, checked_at: new Date().toISOString(), http_status: null,
+          response_ms: Date.now() - startedAt, items_seen: 0, items_inserted: 0, outcome: "timeout", details }),
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch { /* Preserve the source failure even if logging is unavailable. */ }
+    return { source: "GDELT-" + languagePolicy.code, ok: false, error: "origin_request_failed", details };
+  }
+
+  let payload: Record<string, unknown>;
+  try { payload = JSON.parse(body); }
+  catch {
+    return { source: "GDELT-" + languagePolicy.code, ok: false, error: "invalid_json", details: body.slice(0, 180) };
+  }
+  const articles = Array.isArray(payload.articles) ? payload.articles : [];
+  const rowsByUrl = new Map<string, Record<string, unknown>>();
+  let languageRejected = 0;
+  let invalidRejected = 0;
+  for (const article of articles) {
+    if (!article || typeof article !== "object") { invalidRejected++; continue; }
+    const item = article as Record<string, unknown>;
+    const title = String(item.title || "").trim().slice(0, 500);
+    const link = String(item.url || "");
+    let parsedUrl: URL;
+    try { parsedUrl = new URL(link); } catch { invalidRejected++; continue; }
+    if (!title || parsedUrl.protocol !== "https:" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) {
+      invalidRejected++; continue;
+    }
+    if (gdeltLanguageCode(String(item.language || "")) !== languagePolicy.code) {
+      languageRejected++; continue;
+    }
+    const detected = category(title);
+    const economic = isEconomicStory(title);
+    // A story is assigned to exactly one section; economy and sports never leak into general news.
+    const assignedCategory = economic ? "economy" : detected === "sports" ? "sports" : detected === "lifestyle" ? "lifestyle" : "news";
+    const published = gdeltTimestamp(String(item.seendate || "")) || new Date().toISOString();
+    const countryCode = detectCountryCode(title) || validCountryCode(String(item.sourcecountry || ""));
+    rowsByUrl.set(parsedUrl.toString(), {
+      agency_id: null, feed_id: feed.id,
+      provider_name: String(item.domain || parsedUrl.hostname).toLowerCase().replace(/^www\./, ""),
+      external_id: parsedUrl.toString().slice(0, 500), canonical_url: parsedUrl.toString(),
+      title, summary: "", image_url: null, language_code: languagePolicy.code,
+      category: assignedCategory, country_code: countryCode,
+      published_at: published, fetched_at: new Date().toISOString(),
+      status: "published", priority: "normal", is_featured: false,
+      ticker_eligible_at: new Date().toISOString(),
+      expires_at: new Date(new Date(published).getTime() + 48 * 3600000).toISOString(),
+      attribution_text: String(item.domain || parsedUrl.hostname) + " — بيانات الروابط والعناوين: GDELT Project",
+      rights_status: "approved", image_rights_status: "unverified", image_reuse_allowed: false,
+      image_attribution: null,
+      metadata: { ingestion: "gdelt_open_article_metadata", attribution: "GDELT Project",
+        original_publisher_domain: item.domain || parsedUrl.hostname, original_url: parsedUrl.toString(),
+        source_country: item.sourcecountry || null, source_language: item.language || null,
+        images_disabled: true, content_stored: "headline_and_link_only" },
+    });
   }
 
   const rows = [...rowsByUrl.values()];
@@ -358,69 +376,70 @@ async function ingestGdelt(
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify(rows),
+      signal: AbortSignal.timeout(8_000),
     });
-    const body = await save.text();
+    const saveBody = await save.text();
     if (!save.ok) {
       await fetch(base + "/rest/v1/royalplus_news_source_checks", {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({
-          feed_id: feed.id, checked_at: new Date().toISOString(), http_status: save.status,
-          response_ms: Date.now() - startedAt, items_seen: totalSeen, items_inserted: 0,
-          outcome: "http_error", details: "GDELT upsert failed: " + body.slice(0, 800),
-        }),
+        method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ feed_id: feed.id, checked_at: new Date().toISOString(), http_status: save.status,
+          response_ms: Date.now() - startedAt, items_seen: articles.length, items_inserted: 0,
+          outcome: "http_error", details: "GDELT upsert failed: " + saveBody.slice(0, 700) }),
+        signal: AbortSignal.timeout(5_000),
       });
-      return { source: "GDELT", ok: false, error: "database_upsert_failed", httpStatus: save.status };
+      return { source: "GDELT-" + languagePolicy.code, ok: false, error: "database_upsert_failed", httpStatus: save.status };
     }
-    const returned = body ? JSON.parse(body) : [];
+    const returned = saveBody ? JSON.parse(saveBody) : [];
     const checkedAt = new Date().toISOString();
     await fetch(base + "/rest/v1/royalplus_news_feeds?id=eq." + feed.id, {
       method: "PATCH", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ last_success_at: checkedAt, last_error: failures.length ? failures.join("; ") : null }),
+      body: JSON.stringify({ last_success_at: checkedAt, last_error: null }),
+      signal: AbortSignal.timeout(5_000),
     });
     await fetch(base + "/rest/v1/royalplus_news_source_checks", {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({
-        feed_id: feed.id, checked_at: checkedAt, http_status: 200,
-        response_ms: Date.now() - startedAt, items_seen: totalSeen,
-        items_inserted: Array.isArray(returned) ? returned.length : rows.length,
-        outcome: "success",
-        details: "GDELT " + languagePolicy.code + " open metadata only: original-language headlines and publisher links; no article body or images stored. " + failures.join("; "),
-      }),
+      method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ feed_id: feed.id, checked_at: checkedAt, http_status: 200,
+        response_ms: Date.now() - startedAt, items_seen: articles.length,
+        items_inserted: Array.isArray(returned) ? returned.length : rows.length, outcome: "success",
+        details: "GDELT " + languagePolicy.code + " original-language metadata only; one bounded query; language rejected: " + languageRejected + "; invalid rejected: " + invalidRejected + "; headlines and publisher links only." }),
+      signal: AbortSignal.timeout(5_000),
     });
-    return {
-      source: "GDELT-" + languagePolicy.code, ok: true, received: totalSeen, accepted: rows.length,
-      upserted: Array.isArray(returned) ? returned.length : null,
-      failedQueries: failures,
-      imagesImported: 0,
-    };
+    return { source: "GDELT-" + languagePolicy.code, ok: true, received: articles.length, accepted: rows.length,
+      upserted: Array.isArray(returned) ? returned.length : null, languageRejected, invalidRejected, imagesImported: 0 };
   }
-  await fetch(base + "/rest/v1/royalplus_news_source_checks", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
-    body: JSON.stringify({
-      feed_id: feed.id, checked_at: new Date().toISOString(), http_status: failures.length ? null : 200,
-      response_ms: Date.now() - startedAt, items_seen: totalSeen, items_inserted: 0,
-      outcome: failures.length ? "http_error" : "rights_blocked",
-      details: "GDELT returned no eligible Arabic headlines. " + failures.join("; "),
-    }),
-  });
-  return { source: "GDELT-" + languagePolicy.code, ok: false, received: totalSeen, accepted: 0, failedQueries: failures };
-}
 
+  await fetch(base + "/rest/v1/royalplus_news_source_checks", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ feed_id: feed.id, checked_at: new Date().toISOString(), http_status: 200,
+      response_ms: Date.now() - startedAt, items_seen: articles.length, items_inserted: 0,
+      outcome: "success", details: "GDELT " + languagePolicy.code + " returned no eligible article metadata; language rejected: " + languageRejected + "; invalid rejected: " + invalidRejected }),
+    signal: AbortSignal.timeout(5_000),
+  });
+  return { source: "GDELT-" + languagePolicy.code, ok: true, received: articles.length, accepted: 0, languageRejected, invalidRejected };
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  if (req.headers.get("apikey") !== PUBLISHABLE_KEY) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const base = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const cronSecret = Deno.env.get("ROYALPLUS_NEWS_CRON_SECRET");
+  const publishableCaller = req.headers.get("apikey") === PUBLISHABLE_KEY;
+  const scheduledCaller = Boolean(cronSecret) && req.headers.get("x-royalplus-cron-secret") === cronSecret;
+  if (!publishableCaller && !scheduledCaller) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!base || !serviceKey) return Response.json({ error: "Server configuration missing" }, { status: 500 });
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
   const results = [];
-  for (const policy of SOURCE_POLICIES) results.push(await ingestSource(base, headers, policy));
-  for (const languagePolicy of GDELT_LANGUAGE_POLICIES) {
-    results.push(await ingestGdelt(base, headers, languagePolicy));
+  const tasks = [
+    ...SOURCE_POLICIES.map((policy) => ingestSource(base, headers, policy)),
+    ...GDELT_LANGUAGE_POLICIES.map((languagePolicy, index) => ingestGdelt(base, headers, languagePolicy, index * 5_500)),
+  ];
+  const settled = await Promise.allSettled(tasks);
+  for (let index = 0; index < settled.length; index++) {
+    const item = settled[index];
+    results.push(item.status === "fulfilled" ? item.value : {
+      source: index < SOURCE_POLICIES.length ? SOURCE_POLICIES[index].key : "GDELT-" + GDELT_LANGUAGE_POLICIES[index - SOURCE_POLICIES.length].code,
+      ok: false, error: "unexpected_task_failure", details: String(item.reason).slice(0, 200),
+    });
   }
   const successCount = results.filter((r) => r.ok === true).length;
   return Response.json({

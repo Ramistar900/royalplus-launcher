@@ -122,18 +122,24 @@ assert "images_disabled: true" in INGEST
 assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
 assert "policy.removalSyncHours !== null" in INGEST
 assert "detectCountryCode(title + \" \" + summary)" in INGEST or "detectCountryCode(title)" in INGEST
+assert "ROYALPLUS_NEWS_CRON_SECRET" in INGEST and "x-royalplus-cron-secret" in INGEST
+assert "Promise.allSettled(tasks)" in INGEST
 assert "async function ingestGdelt" in INGEST
-assert "GDELT_QUERIES" in INGEST and "GDELT_LANGUAGE_POLICIES" in INGEST
+assert "GDELT_LANGUAGE_POLICIES" in INGEST
 assert 'gdeltLanguage: "arabic"' in INGEST and 'gdeltLanguage: "english"' in INGEST and 'gdeltLanguage: "turkish"' in INGEST
 assert 'language_code: languagePolicy.code' in INGEST
-assert 'gdeltLanguageCode(String(article.language || "")) !== languagePolicy.code' in INGEST
-assert "isEconomicStory(storyText)" in INGEST
+assert 'gdeltLanguageCode(String(item.language || "")) !== languagePolicy.code' in INGEST
+assert "isEconomicStory(title)" in INGEST
 assert "Syria OR Damascus OR Aleppo" in INGEST, "GDELT must query its English-translated index"
-assert "Syrian pound" in INGEST and '"Syrian league"' in INGEST
-assert "AbortSignal.timeout(25_000)" in INGEST
+assert "economy OR currency OR inflation" in INGEST and "sports OR football OR basketball" in INGEST
+assert "AbortSignal.timeout(12_000)" in INGEST
 assert r"(\d{4})(\d{2})(\d{2})T?" in INGEST, "GDELT native timestamp format must parse"
-assert "headline_and_link_only" in INGEST and "GDELT Project" in INGEST
-assert "attempt < 3" in INGEST and "status !== 429" in INGEST
+assert "GDELT Project" in INGEST
+assert "Promise.allSettled(tasks)" in INGEST, "source tasks must be isolated"
+assert "startDelayMs" in INGEST and "index * 5_500" in INGEST, "GDELT requests must be staggered"
+assert "non_json_response" in INGEST and 'contentType.includes("text/html")' in INGEST
+assert "unexpected_task_failure" in INGEST
+assert "attempt < 3" not in INGEST, "GDELT retries must not consume the worker wall-clock budget"
 assert 'language && language !== "ar"' not in INGEST
 assert "source_language=" in INGEST
 assert "royalplus_news_source_checks" in INGEST
@@ -150,6 +156,7 @@ alhurra_feed = migration_root / "20261215042210_royalplus_news_alhurra_feed.sql"
 kurdistan_candidate = migration_root / "20261215042717_royalplus_news_kurdistan24_candidate.sql"
 alhurra_notice = migration_root / "20261215042823_royalplus_news_alhurra_arabic_notice.sql"
 language_feeds = migration_root / "20261230074500_royalplus_news_language_feeds.sql"
+ingest_schedule = migration_root / "20270102044500_royalplus_news_ingest_schedule.sql"
 assert catalog.is_file(), "base news catalog migration missing"
 assert hero.is_file() and permissions.is_file(), "hero image rights migrations missing"
 assert fetch_claim.is_file(), "server-side feed cooldown migration missing"
@@ -165,6 +172,12 @@ language_sql = language_feeds.read_text(encoding="utf-8")
 for code in ("ar", "en", "tr"):
     assert f"source_language={code}" in language_sql
 assert "fetch_enabled = true" in language_sql
+assert ingest_schedule.is_file(), "secure recurring news ingestion migration missing"
+schedule_sql = ingest_schedule.read_text(encoding="utf-8")
+assert "royalplus_news_cron_secret" in schedule_sql and "ROYALPLUS_NEWS_CRON_SECRET" in schedule_sql
+assert "*/10 * * * *" in schedule_sql and "net.http_post" in schedule_sql
+assert "x-royalplus-cron-secret" in schedule_sql
+assert "publishable" in schedule_sql.lower(), "scheduler must document why a public key is not used"
 assert "حقوق الطبع محفوظة لشبكة الشرق الأوسط للإرسال 2015" in alhurra_notice.read_text(encoding="utf-8")
 assert "claim_royalplus_news_feed_fetch" in fetch_claim.read_text(encoding="utf-8")
 hero_sql = hero.read_text(encoding="utf-8").lower()
