@@ -2581,9 +2581,7 @@ private fun RoyalScenicBanner(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(when (language) { "en" -> "Welcome to"; "tr" -> "Hoş geldiniz"; else -> "مرحباً بك في" }, color = RoyalColors.Gold, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text("ROYAL+", color = Color(0xFFFFD76D), fontSize = 43.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, letterSpacing = 3.2.sp, maxLines = 1)
-                Text(when (language) { "en" -> "Entertainment at your fingertips"; "tr" -> "Eğlence parmaklarınızın ucunda"; else -> "عالم الترفيه بين يديك" }, color = RoyalColors.Pearl, fontSize = 16.sp, maxLines = 1)
+                RoyalPlusAnimatedLogo(Modifier.fillMaxWidth(), motionEnabled = motionEnabled)
             }
             WeatherGlassCard(
                 weather = weather,
