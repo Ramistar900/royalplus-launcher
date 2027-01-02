@@ -1607,6 +1607,21 @@ internal fun RoyalHomeScreen(
                             color = RoyalColors.Muted,
                             fontSize = 11.sp
                         )
+                        Spacer(Modifier.height(8.dp))
+                        RoyalScreensaverChip(
+                            when (selectedLanguage) {
+                                "en" -> "Open Android notification access"
+                                "tr" -> "Android bildirim erişimini aç"
+                                else -> "فتح إعدادات الوصول إلى الإشعارات"
+                            },
+                            false,
+                            {
+                                runCatching {
+                                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                }
+                            },
+                            Modifier.fillMaxWidth()
+                        )
                         Spacer(Modifier.height(14.dp))
                         }
                         if (selectedSettingsCategory == "icons") {
