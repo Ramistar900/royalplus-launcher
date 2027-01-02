@@ -83,6 +83,7 @@ async function ingestSource(base: string, headers: Record<string, string>, polic
   const claimResp = await fetch(base + "/rest/v1/rpc/claim_royalplus_news_feed_fetch", {
     method: "POST", headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({ p_feed_url: policy.url, p_min_interval_seconds: MIN_FETCH_INTERVAL_SECONDS }),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!claimResp.ok) return { source: policy.key, ok: false, error: "claim_failed", httpStatus: claimResp.status };
   const claimed = await claimResp.json();
