@@ -123,17 +123,21 @@ assert "image_url: null" in INGEST and "image_reuse_allowed: false" in INGEST
 assert "policy.removalSyncHours !== null" in INGEST
 assert "detectCountryCode(title + \" \" + summary)" in INGEST or "detectCountryCode(title)" in INGEST
 assert "async function ingestGdelt" in INGEST
-assert "GDELT_QUERIES" in INGEST and "GDELT_LANGUAGE_POLICIES" in INGEST
+assert "GDELT_LANGUAGE_POLICIES" in INGEST
 assert 'gdeltLanguage: "arabic"' in INGEST and 'gdeltLanguage: "english"' in INGEST and 'gdeltLanguage: "turkish"' in INGEST
 assert 'language_code: languagePolicy.code' in INGEST
-assert 'gdeltLanguageCode(String(article.language || "")) !== languagePolicy.code' in INGEST
-assert "isEconomicStory(storyText)" in INGEST
+assert 'gdeltLanguageCode(String(item.language || "")) !== languagePolicy.code' in INGEST
+assert "isEconomicStory(title)" in INGEST
 assert "Syria OR Damascus OR Aleppo" in INGEST, "GDELT must query its English-translated index"
-assert "Syrian pound" in INGEST and '"Syrian league"' in INGEST
-assert "AbortSignal.timeout(25_000)" in INGEST
+assert "economy OR currency OR inflation" in INGEST and "sports OR football OR basketball" in INGEST
+assert "AbortSignal.timeout(12_000)" in INGEST
 assert r"(\d{4})(\d{2})(\d{2})T?" in INGEST, "GDELT native timestamp format must parse"
-assert "headline_and_link_only" in INGEST and "GDELT Project" in INGEST
-assert "attempt < 3" in INGEST and "status !== 429" in INGEST
+assert "GDELT Project" in INGEST
+assert "Promise.allSettled(tasks)" in INGEST, "source tasks must be isolated"
+assert "startDelayMs" in INGEST and "index * 5_500" in INGEST, "GDELT requests must be staggered"
+assert "non_json_response" in INGEST and 'contentType.includes("text/html")' in INGEST
+assert "unexpected_task_failure" in INGEST
+assert "attempt < 3" not in INGEST, "GDELT retries must not consume the worker wall-clock budget"
 assert 'language && language !== "ar"' not in INGEST
 assert "source_language=" in INGEST
 assert "royalplus_news_source_checks" in INGEST
