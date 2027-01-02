@@ -1,5 +1,7 @@
 package com.royalplus.launcher
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.Box
 import com.royal.adaptive.LocalRoyalAdaptiveProfile
 
 import android.content.Intent
@@ -76,27 +78,35 @@ internal fun RoyalGalleryScreen() {
         items = withContext(Dispatchers.IO) { queryRoyalMedia(context.contentResolver) }
         loading = false
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding)) {
-        Text("المعرض", color = RoyalColors.Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text("الصور ومقاطع الفيديو على الجهاز", color = RoyalColors.Pearl.copy(alpha = .75f), fontSize = 12.sp)
-        when {
-            !granted -> GalleryEmpty("السماح بالوصول إلى الصور والفيديوهات", "يحتاج المعرض إلى إذن قراءة الوسائط", "منح الإذن", Icons.Rounded.Lock, ::requestAccess)
-            loading -> GalleryEmpty("جارٍ تحميل الوسائط…", "", null, Icons.Rounded.Collections, null)
-            items.isEmpty() -> GalleryEmpty("لا توجد وسائط", "لم يتم العثور على صور أو فيديوهات في الذاكرة المتاحة", null, Icons.Rounded.Collections, null)
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (adaptiveProfile.isTelevision) 220.dp else if (adaptiveProfile.isTablet) 170.dp else 132.dp), modifier = Modifier.fillMaxSize().padding(top = 12.dp),
-                contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(adaptiveProfile.itemSpacing),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(items, key = { it.id.toString() + it.mime }) { item ->
-                    RoyalMediaTile(item) {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(item.uri, item.mime)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            })
-                        } catch (_: Exception) {
-                            android.widget.Toast.makeText(context, "لا يوجد تطبيق مناسب لفتح هذا الملف", android.widget.Toast.LENGTH_SHORT).show()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.royal_media_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Column(Modifier.fillMaxSize().padding(horizontal = adaptiveProfile.pageHorizontalPadding, vertical = adaptiveProfile.pageVerticalPadding)) {
+            Text("المعرض", color = RoyalColors.Gold, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("الصور ومقاطع الفيديو على الجهاز", color = RoyalColors.Pearl.copy(alpha = .75f), fontSize = 12.sp)
+            when {
+                !granted -> GalleryEmpty("السماح بالوصول إلى الصور والفيديوهات", "يحتاج المعرض إلى إذن قراءة الوسائط", "منح الإذن", Icons.Rounded.Lock, ::requestAccess)
+                loading -> GalleryEmpty("جارٍ تحميل الوسائط…", "", null, Icons.Rounded.Collections, null)
+                items.isEmpty() -> GalleryEmpty("لا توجد وسائط", "لم يتم العثور على صور أو فيديوهات في الذاكرة المتاحة", null, Icons.Rounded.Collections, null)
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(if (adaptiveProfile.isTelevision) 220.dp else if (adaptiveProfile.isTablet) 170.dp else 132.dp), modifier = Modifier.fillMaxSize().padding(top = 12.dp),
+                    contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(adaptiveProfile.itemSpacing),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(items, key = { it.id.toString() + it.mime }) { item ->
+                        RoyalMediaTile(item) {
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(item.uri, item.mime)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                })
+                            } catch (_: Exception) {
+                                android.widget.Toast.makeText(context, "لا يوجد تطبيق مناسب لفتح هذا الملف", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                 }
