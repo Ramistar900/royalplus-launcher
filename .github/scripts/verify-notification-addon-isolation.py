@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import re
 
 launcher_manifest = Path("app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 addon_manifest = Path("notification-addon/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
