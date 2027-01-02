@@ -36,9 +36,8 @@ def fetch(url, optional_network=False):
         except json.JSONDecodeError as exc:
             raise AssertionError(f"Live provider returned invalid JSON: {url}: {exc}")
 
-    if optional_network and isinstance(last_error, HTTPError):
-        raise AssertionError(f"Optional calendar returned HTTP error: {url}: {last_error}")
-    if optional_network and isinstance(last_error, (URLError, TimeoutError)):
+    if optional_network and isinstance(last_error, (HTTPError, URLError, TimeoutError)):
+        # Optional providers that refuse or fail this runner are skipped, not treated as a build failure.
         return None
     raise ProviderUnreachable(f"{url}: {last_error}")
 
