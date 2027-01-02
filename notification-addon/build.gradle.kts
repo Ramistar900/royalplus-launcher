@@ -35,7 +35,10 @@ android {
     }
 
     buildTypes {
-        getByName("debug") { applicationIdSuffix = ".debug" }
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            buildConfigField("String", "LAUNCHER_PACKAGE", "\"com.royalplus.launcher.debug\"")
+        }
         getByName("release") {
             if (releaseSigningAvailable) {
                 signingConfig = signingConfigs.getByName("release")
