@@ -5,7 +5,6 @@
     <application
         android:allowBackup="false"
         android:label="ROYAL+ Notification Add-on"
-        android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".AddonHomeActivity"
