@@ -20,6 +20,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
         </intent>
+        <package android:name="com.royalplus.notificationaddon" />
     </queries>
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -55,6 +56,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+    <permission
+        android:name="com.royalplus.launcher.permission.RECEIVE_NOTIFICATION_FEED"
+        android:protectionLevel="signature" />
+
 
     <application
         android:name=".RoyalPlusApplication"
@@ -92,15 +98,14 @@
             </intent-filter>
         </activity>
 
-        <service
-            android:name=".RoyalNotificationListenerService"
+        <receiver
+            android:name=".RoyalNotificationFeedReceiver"
             android:exported="true"
-            android:label="ROYAL+ notifications"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            android:permission="com.royalplus.launcher.permission.RECEIVE_NOTIFICATION_FEED">
             <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
+                <action android:name="com.royalplus.launcher.action.NOTIFICATION_FEED" />
             </intent-filter>
-        </service>
+        </receiver>
 
         <service
             android:name=".RoyalCastSenderService"

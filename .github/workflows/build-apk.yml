@@ -252,12 +252,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: royalplus-debug-apk-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            notification-addon/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Build minified ABI-specific test APKs
+      - name: Build minified ABI-specific launcher and optional add-on test APKs
         run: /tmp/gradle-8.9/bin/gradle --no-daemon -PenableAbiSplits=true assembleRelease
+
+      - name: Upload optional notification add-on test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: royalplus-notification-addon-${{ github.run_number }}
+          path: notification-addon/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Verify notification access is isolated in the optional add-on
+        run: python3 .github/scripts/verify-notification-addon-isolation.py
 
       - name: Run Android API compatibility lint
         shell: bash
