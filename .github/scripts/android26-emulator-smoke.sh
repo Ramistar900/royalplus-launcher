@@ -51,11 +51,11 @@ fi
 
 mkdir -p "$ANDROID_AVD_HOME" "$RUN_TMP"
 echo "Ensuring Android ${API_LEVEL} Google APIs x86_64 system image is installed."
-yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+timeout --foreground --signal=TERM --kill-after=5s 60s bash -c 'yes | "$1" --licenses >/dev/null 2>&1' _ "$SDKMANAGER" || true
 timeout --foreground --signal=TERM --kill-after=10s 600s "$SDKMANAGER" --install "$SYSTEM_IMAGE"
 
 echo "Creating a fresh Android ${API_LEVEL} emulator."
-printf 'no\n' | "$AVDMANAGER" create avd --force --name "$AVD_NAME" --package "$SYSTEM_IMAGE" --device "Nexus 6"
+timeout --foreground --signal=TERM --kill-after=5s 120s bash -c 'printf "%s\n" no | "$1" create avd --force --name "$2" --package "$3" --device "Nexus 6"' _ "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE"
 AVD_CONFIG="$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
 if [[ -f "$AVD_CONFIG" ]]; then
   printf '\nhw.cpu.ncore=2\nhw.ramSize=2048\nhw.gpu.enabled=yes\n' >> "$AVD_CONFIG"
@@ -67,8 +67,8 @@ EMULATOR_PID=$!
 
 echo "Waiting for ADB device connection."
 CONNECTED=false
-for attempt in $(seq 1 90); do
-  DEVICE_STATE="$(timeout --foreground --signal=TERM --kill-after=3s 12s "$ADB" -s "$SERIAL" get-state 2>/dev/null || true)"
+for attempt in $(seq 1 30); do
+  DEVICE_STATE="$(timeout --foreground --signal=TERM --kill-after=2s 5s "$ADB" -s "$SERIAL" get-state 2>/dev/null || true)"
   if [[ "$DEVICE_STATE" == "device" ]]; then CONNECTED=true; break; fi
   if ! kill -0 "$EMULATOR_PID" >/dev/null 2>&1; then
     echo "::error::Android emulator exited before ADB became available."
@@ -78,15 +78,15 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 if [[ "$CONNECTED" != "true" ]]; then
-  echo "::error::ADB did not connect to Android ${API_LEVEL} within 180 seconds."
+  echo "::error::ADB did not connect to Android ${API_LEVEL} within the bounded 210-second startup window."
   fail_with_emulator_log
   exit 1
 fi
 
 echo "Waiting for Android ${API_LEVEL} boot completion."
 BOOTED=false
-for attempt in $(seq 1 100); do
-  BOOT_STATE="$(timeout --foreground --signal=TERM --kill-after=3s 15s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+for attempt in $(seq 1 60); do
+  BOOT_STATE="$(timeout --foreground --signal=TERM --kill-after=2s 8s "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   if [[ "$BOOT_STATE" == "1" ]]; then BOOTED=true; break; fi
   if ! kill -0 "$EMULATOR_PID" >/dev/null 2>&1; then
     echo "::error::Android emulator exited during boot."
@@ -96,15 +96,15 @@ for attempt in $(seq 1 100); do
   sleep 3
 done
 if [[ "$BOOTED" != "true" ]]; then
-  echo "::error::Android ${API_LEVEL} did not finish booting within 300 seconds."
+  echo "::error::Android ${API_LEVEL} did not finish booting within the bounded 600-second startup window."
   fail_with_emulator_log
   exit 1
 fi
 
 echo "Android ${API_LEVEL} emulator is ready; disabling animations and running install/start smoke test."
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
-  timeout --foreground --signal=TERM --kill-after=3s 15s "$ADB" -s "$SERIAL" shell settings put global "$setting" 0 || true
+  timeout --foreground --signal=TERM --kill-after=2s 8s "$ADB" -s "$SERIAL" shell settings put global "$setting" 0 || true
 done
-timeout --foreground --signal=TERM --kill-after=3s 15s "$ADB" -s "$SERIAL" shell input keyevent 82 || true
+timeout --foreground --signal=TERM --kill-after=2s 8s "$ADB" -s "$SERIAL" shell input keyevent 82 || true
 
 bash .github/scripts/android8-smoke-test.sh

@@ -13,7 +13,8 @@ screen = SCREEN.read_text(encoding="utf-8")
 audio_repository = AUDIO_REPOSITORY.read_text(encoding="utf-8")
 quran_reader = QURAN_READER.read_text(encoding="utf-8")
 
-# Preserve the existing selection catalog and include the seven full-surah recordings.
+# Preserve the existing selection catalog and include the seven full-surah recordings
+# published in Sheikh Abdulrahman Mossad's TVQuran collection.
 assert len(re.findall(r'QuranMossadSelection\("', repository)) == 23
 full_surahs = {
     "sajdah_full": "032.mp3",
@@ -28,8 +29,10 @@ for selection_id, filename in full_surahs.items():
     assert f'"{selection_id}"' in repository, f"Missing full recitation: {selection_id}"
     assert f"/download/recitations/372/303/{filename}" in repository, f"Missing verified audio URL: {filename}"
 
+# Counts stay tied to the catalog so future additions cannot leave a stale 17-item label.
 assert "QuranMossadSelectionsRepository.selections.size" in screen
 assert "7 سور كاملة" in screen
+
 assert "val fullSurahSelections = selections.filter" in repository
 assert "fun fullSurahSelection(surahNumber: Int)" in repository
 assert 'if (readerKey == "mossad")' in audio_repository
@@ -41,7 +44,7 @@ assert "تنزيل السور الكاملة المتاحة لهذا القار�
 assert "QuranMossadSelectionsRepository.selections.size" in quran_reader
 assert "/ 17" not in quran_reader
 
-# Downloaded audio must support pause/resume and protect asynchronous preparation.
+# Downloaded audio must support proper pause/resume and protect the async prepare state.
 assert "var isPreparing by remember" in screen
 assert "MediaController.Builder(context.applicationContext, token)" in screen
 assert "RoyalMusicPlaybackService::class.java" in screen
@@ -51,6 +54,8 @@ assert "MediaController.releaseFuture(future)" in screen
 assert 'setMediaId("mossad:" + selection.id)' in screen
 assert "onDispose" in screen
 assert "player.stop()" not in screen and "player.release()" not in screen
+# The Quran reader routes only Mossad audio through the same service; leaving the
+# Quran screen releases its controller but does not stop the service-owned player.
 assert "MediaController.Builder(context.applicationContext, token)" in quran_reader
 assert 'if (selectedReader == "mossad") mossadController?.pause() else audioPlayer.pause()' in quran_reader
 assert 'setMediaId("mossad:" + selection.id)' in quran_reader
@@ -60,7 +65,7 @@ assert "mossadController?.setVolume(volume)" in quran_reader
 assert "DisposableEffect(context.applicationContext, selectedReader)" in quran_reader
 assert "onDispose" in quran_reader
 assert "isPreparing = false" in screen
-assert "connection.contentType" in repository
+assert 'connection.contentType' in repository
 assert 'setRequestProperty("Referer", "https://tvquran.com/")' in repository
 
 print("Sheikh Abdulrahman Mossad audio catalog: 23 selections including seven full surahs; background playback and dynamic count guards passed.")
