@@ -20,6 +20,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
         </intent>
+        <package android:name="com.royalplus.notificationaddon" />
     </queries>
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -60,9 +61,6 @@
         android:name="com.royalplus.launcher.permission.RECEIVE_NOTIFICATION_FEED"
         android:protectionLevel="signature" />
 
-    <queries>
-        <package android:name="com.royalplus.notificationaddon" />
-    </queries>
 
     <application
         android:name=".RoyalPlusApplication"
