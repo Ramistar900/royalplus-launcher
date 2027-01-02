@@ -1,8 +1,8 @@
 package com.royalplus.launcher
 
-import android.app.Notification
-import android.service.notification.NotificationListenerService
-import android.service.notification.StatusBarNotification
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,8 +15,8 @@ internal data class RoyalScreensaverNotification(
 )
 
 /**
- * Keeps a short in-memory feed of notifications for the smart screensaver.
- * Only the app name and title are kept; notification body text is never stored.
+ * Receives notification metadata only from the separately signed ROYAL+ Notification Add-on.
+ * The signature-level permission prevents unrelated apps from injecting notification content.
  */
 internal object RoyalNotificationFeed {
     private const val MAX_ITEMS = 20
@@ -26,29 +26,15 @@ internal object RoyalNotificationFeed {
     fun add(item: RoyalScreensaverNotification) {
         _items.value = (listOf(item) + _items.value).take(MAX_ITEMS)
     }
-
-    fun seenPackages(): List<Pair<String, String>> =
-        _items.value.map { it.packageName to it.appLabel }.distinctBy { it.first }
 }
 
-class RoyalNotificationListenerService : NotificationListenerService() {
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        val notification = sbn ?: return
-        if (notification.packageName == packageName) return
-        if (notification.isOngoing) return
-        val extras = notification.notification.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() } ?: return
-        val label = runCatching {
-            val info = packageManager.getApplicationInfo(notification.packageName, 0)
-            packageManager.getApplicationLabel(info).toString()
-        }.getOrElse { notification.packageName }
-        RoyalNotificationFeed.add(
-            RoyalScreensaverNotification(
-                packageName = notification.packageName,
-                appLabel = label,
-                title = title,
-                postedAt = notification.postTime
-            )
-        )
+class RoyalNotificationFeedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != "com.royalplus.launcher.action.NOTIFICATION_FEED") return
+        val packageName = intent.getStringExtra("package_name")?.take(255)?.takeIf { it.isNotBlank() } ?: return
+        val appLabel = intent.getStringExtra("app_label")?.take(100)?.takeIf { it.isNotBlank() } ?: packageName
+        val title = intent.getStringExtra("title")?.take(180)?.takeIf { it.isNotBlank() } ?: return
+        val postedAt = intent.getLongExtra("posted_at", System.currentTimeMillis())
+        RoyalNotificationFeed.add(RoyalScreensaverNotification(packageName, appLabel, title, postedAt))
     }
 }
