@@ -47,7 +47,8 @@ internal object SinjarRemoteCatalog {
     }
 
     private fun downloadCatalog(): String {
-        val connection = (URL(CATALOG_URL).openConnection() as HttpURLConnection).apply {
+        // A unique query value bypasses GitHub's raw-file CDN cache, so each refresh reads the latest catalog.
+        val connection = (URL("$CATALOG_URL?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
             readTimeout = 15_000
