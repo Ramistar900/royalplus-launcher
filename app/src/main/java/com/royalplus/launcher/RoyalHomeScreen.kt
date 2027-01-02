@@ -119,6 +119,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
@@ -347,6 +348,8 @@ internal fun RoyalHomeScreen(
     var screensaverCustomText by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_custom_text", "") ?: "") }
     var screensaverDeviceUri by remember { mutableStateOf(wallpaperPreferences.getString("screensaver_device_uri", "") ?: "") }
     var screensaverDeviceIsVideo by remember { mutableStateOf(wallpaperPreferences.getBoolean("screensaver_device_is_video", false)) }
+    var screensaverAllowedNotifPackages by remember { mutableStateOf(wallpaperPreferences.getStringSet("screensaver_notif_packages", emptySet()) ?: emptySet()) }
+    val notificationFeed by RoyalNotificationFeed.items.collectAsState()
     var screensaverTimerEndMs by remember { mutableStateOf(wallpaperPreferences.getLong("screensaver_timer_end_ms", 0L)) }
     var screensaverTimerMinutes by remember { mutableStateOf(wallpaperPreferences.getInt("screensaver_timer_minutes", 5)) }
     val phoneWallpaperLoaded = remember { RoyalPhoneWallpaper.load(context); true }
@@ -1026,6 +1029,7 @@ internal fun RoyalHomeScreen(
                     timerEndMs = screensaverTimerEndMs,
                     deviceMediaUri = screensaverDeviceUri,
                     deviceMediaIsVideo = screensaverDeviceIsVideo,
+                    notifications = notificationFeed.filter { it.packageName in screensaverAllowedNotifPackages }.take(3),
                     onDismiss = {
                         showSmartScreensaver = false
                         lastUserInteraction = System.currentTimeMillis()
@@ -1622,6 +1626,32 @@ internal fun RoyalHomeScreen(
                             },
                             Modifier.fillMaxWidth()
                         )
+                        val seenApps = notificationFeed.map { it.packageName to it.appLabel }.distinctBy { it.first }.take(9)
+                        if (seenApps.isEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                when (selectedLanguage) {
+                                    "en" -> "After installing and enabling the optional add-on, apps that send notifications will appear here. Only app names and titles are shown."
+                                    "tr" -> "İsteğe bağlı eklentiyi yükleyip etkinleştirdikten sonra bildirim gönderen uygulamalar burada görünür. Yalnızca uygulama adları ve başlıklar gösterilir."
+                                    else -> "بعد تثبيت الإضافة الاختيارية وتفعيلها، ستظهر هنا التطبيقات التي ترسل إشعارات. يُعرض اسم التطبيق والعنوان فقط."
+                                },
+                                color = RoyalColors.Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        seenApps.chunked(3).forEach { appRow ->
+                            Spacer(Modifier.height(6.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                appRow.forEach { (pkg, label) ->
+                                    RoyalScreensaverChip(label, pkg in screensaverAllowedNotifPackages, {
+                                        val updated = if (pkg in screensaverAllowedNotifPackages) screensaverAllowedNotifPackages - pkg else screensaverAllowedNotifPackages + pkg
+                                        screensaverAllowedNotifPackages = updated
+                                        wallpaperPreferences.edit().putStringSet("screensaver_notif_packages", updated).apply()
+                                    }, Modifier.weight(1f))
+                                }
+                                repeat(3 - appRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                         Spacer(Modifier.height(14.dp))
                         }
                         if (selectedSettingsCategory == "icons") {
