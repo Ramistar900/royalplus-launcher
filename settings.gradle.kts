@@ -20,6 +20,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "ROYALPlusLauncher"
 include(":app")
+include(":notification-addon")
 include(":royal-adaptive-ui")
 include(":royal-ui-sounds" )
 
