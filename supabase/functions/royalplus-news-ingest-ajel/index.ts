@@ -420,9 +420,12 @@ async function ingestGdelt(
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-  if (req.headers.get("apikey") !== PUBLISHABLE_KEY) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const base = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const cronSecret = Deno.env.get("ROYALPLUS_NEWS_CRON_SECRET");
+  const publishableCaller = req.headers.get("apikey") === PUBLISHABLE_KEY;
+  const scheduledCaller = Boolean(cronSecret) && req.headers.get("x-royalplus-cron-secret") === cronSecret;
+  if (!publishableCaller && !scheduledCaller) return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!base || !serviceKey) return Response.json({ error: "Server configuration missing" }, { status: 500 });
   const headers = { apikey: serviceKey, Authorization: "Bearer " + serviceKey };
   const results = [];
